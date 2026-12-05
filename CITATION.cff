@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+type: software
+title: "SentinelRisk AI: Real-Time Fraud & Transaction Risk Detection Platform"
+message: "If you use this software or experimental notebooks, please cite it using the metadata below."
+authors:
+  - family-names: "Phan"
+    given-names: "Võ Minh Đồng"
+    orcid: "https://orcid.org/0009-0002-0608-8608"
+version: "2.0.0"
+date-released: "2026-12-05"
+repository-code: "https://github.com/minhdong-04/realtime-fraud-risk-ai"
+license: MIT
+keywords:
+  - fraud-detection
+  - transaction-risk
+  - machine-learning
+  - xgboost
+  - isolation-forest
+  - explainable-ai
+  - shap
+  - fastapi
+  - nextjs
+abstract: >-
+  Real-time financial fraud and transaction risk detection platform combining
+  XGBoost supervised classification, Isolation Forest anomaly detection,
+  cost-sensitive threshold optimization, Platt probability calibration, and
+  SHAP TreeExplainer explanations within a Clean Architecture FastAPI backend
+  and Next.js human-in-the-loop review workspace, evaluated on ULB CreditCard,
+  IEEE-CIS, and PaySim datasets.

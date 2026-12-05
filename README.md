@@ -1,7 +1,11 @@
 # Real-Time Fraud & Transaction Risk Detection Platform
 
-> **Version**: v2.0  
-> **Backend**: Python 3.11+ / FastAPI / XGBoost / Isolation Forest / SHAP  
+[![ORCID](https://img.shields.io/badge/ORCID-0009--0002--0608--8608-A6CE39?logo=orcid&logoColor=white)](https://orcid.org/0009-0002-0608-8608)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+> **Version**: v2.0.0  
+> **Author**: Phan Võ Minh Đồng ([ORCID: 0009-0002-0608-8608](https://orcid.org/0009-0002-0608-8608))  
+> **Backend**: Python 3.12 / FastAPI / XGBoost / Isolation Forest / SHAP  
 > **Frontend**: Next.js 16+ (App Router) / TypeScript / Tailwind CSS / Recharts  
 > **Architecture**: Clean Layered Architecture & SOLID Principles
 
@@ -36,7 +40,9 @@ The **Real-Time Fraud & Transaction Risk Detection Platform** is a Machine Learn
 │   ├── src/app/analyst/                        # Analyst Fraud Review Queue & Detail Page
 │   ├── src/app/manager/                        # Risk Manager Dashboard Page
 │   └── src/app/ml-engineer/                    # MLOps Model Registry Page
+├── notebooks/                                  # 01–07 Real-Data Experiment Notebooks (ULB, IEEE-CIS, PaySim)
 ├── tests/                                      # PyTest Suite (Unit, ML Data Leakage, Integration)
+├── CITATION.cff                                # Citation metadata (GitHub Cite & Zenodo DOI)
 └── docker-compose.yml
 ```
 
@@ -95,3 +101,20 @@ python -m pytest tests/ -v
 - **BR-04**: Fraud cases automatically generated for HIGH risk transactions only.
 - **BR-05**: Strict Idempotency — Duplicate `transaction_id` requests return HTTP 409 Conflict.
 - **BR-10**: Immutable Audit Logs — Audit trail entries cannot be updated or deleted.
+
+---
+
+## 📚 Author & Citation
+
+- **Author:** Phan Võ Minh Đồng — ORCID: [0009-0002-0608-8608](https://orcid.org/0009-0002-0608-8608)
+- **Metadata:** See [CITATION.cff](CITATION.cff) (or click **Cite this repository** on GitHub).
+
+```bibtex
+@software{phan2026sentinelrisk,
+  author  = {Phan, V{\~o} Minh {\DJ}{\^o}ng},
+  title   = {SentinelRisk AI: Real-Time Fraud \& Transaction Risk Detection Platform},
+  version = {2.0.0},
+  year    = {2026},
+  url     = {https://github.com/minhdong-04/realtime-fraud-risk-ai}
+}
+```
