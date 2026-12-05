@@ -1,9 +1,11 @@
 # Real-Time Fraud & Transaction Risk Detection Platform
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.2486591.svg)](https://doi.org/10.5281/zenodo.2486591)
 [![ORCID](https://img.shields.io/badge/ORCID-0009--0002--0608--8608-A6CE39?logo=orcid&logoColor=white)](https://orcid.org/0009-0002-0608-8608)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 > **Version**: v2.0.0  
+> **DOI**: [10.5281/zenodo.2486591](https://doi.org/10.5281/zenodo.2486591)  
 > **Author**: Phan Võ Minh Đồng ([ORCID: 0009-0002-0608-8608](https://orcid.org/0009-0002-0608-8608))  
 > **Backend**: Python 3.12 / FastAPI / XGBoost / Isolation Forest / SHAP  
 > **Frontend**: Next.js 16+ (App Router) / TypeScript / Tailwind CSS / Recharts  
@@ -88,9 +90,10 @@ python -m pytest tests/ -v
 ```
 
 ### Security notes
-- Login verifies bcrypt hashes; no auto-provisioning. RBAC: only `ANALYST` can assign/review cases, only `ML_ENGINEER` can promote/rollback/shadow models.
+- Login verifies bcrypt hashes; no auto-provisioning. RBAC: only `ANALYST` can assign/review cases, only `ML_ENGINEER` can promote/rollback/shadow models, and only `MANAGER`/`ML_ENGINEER` can export CSV reports.
+- WebSocket `/ws/fraud-cases` requires a valid JWT (`?token=<jwt>` or `Authorization: Bearer`).
 - `NEXT_PUBLIC_DEMO_MODE=true` enables one-click role login for local demos only; never enable it on a public deployment.
-- `staging`/`production` refuse to start without explicit `JWT_SECRET` and `INTERNAL_API_KEY`.
+- `staging`/`production` refuse to start without explicit `JWT_SECRET` and `INTERNAL_API_KEY`, and disable `/transactions/simulate-paysim`.
 
 ---
 
@@ -107,6 +110,7 @@ python -m pytest tests/ -v
 ## 📚 Author & Citation
 
 - **Author:** Phan Võ Minh Đồng — ORCID: [0009-0002-0608-8608](https://orcid.org/0009-0002-0608-8608)
+- **DOI:** [10.5281/zenodo.2486591](https://doi.org/10.5281/zenodo.2486591)
 - **Metadata:** See [CITATION.cff](CITATION.cff) (or click **Cite this repository** on GitHub).
 
 ```bibtex
@@ -115,6 +119,7 @@ python -m pytest tests/ -v
   title   = {SentinelRisk AI: Real-Time Fraud \& Transaction Risk Detection Platform},
   version = {2.0.0},
   year    = {2026},
+  doi     = {10.5281/zenodo.2486591},
   url     = {https://github.com/minhdong-04/realtime-fraud-risk-ai}
 }
 ```
