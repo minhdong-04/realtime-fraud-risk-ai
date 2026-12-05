@@ -125,7 +125,7 @@ export default function AnalystQueuePage() {
 
           {/* Status Filter */}
           <div className="flex items-center bg-[#080C14] p-1.5 rounded-2xl border border-[#30adcd]/25">
-            {["OPEN", "CLOSED", "ALL"].map((st) => (
+            {["OPEN", "UNDER_REVIEW", "CLOSED", "ALL"].map((st) => (
               <button
                 key={st}
                 onClick={() => setStatusFilter(st)}

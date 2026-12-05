@@ -131,3 +131,15 @@ class FraudLabelORM(Base):
     label: Mapped[int] = mapped_column(Integer, nullable=False)  # 1 = gian lận xác nhận, 0 = hợp lệ
     source: Mapped[str] = mapped_column(String(50), nullable=False, default="ANALYST_REVIEW")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+
+
+class OutboxEventORM(Base):
+    __tablename__ = "outbox_events"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    event_type: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    aggregate_id: Mapped[str] = mapped_column(String(100), nullable=False)
+    payload: Mapped[Any] = mapped_column(JSON, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="PENDING", index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

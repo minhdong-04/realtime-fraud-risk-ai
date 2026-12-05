@@ -5,7 +5,7 @@
              1. ULB CreditCard (284,807 ban ghi)
              2. IEEE-CIS Fraud Detection (590,540 ban ghi)
              3. PaySim Financial Transactions (2,770,409 ban ghi)
-    output : backend/ml/artifacts/{xgboost_hybrid_v1.0.0.joblib, isolation_forest_v1.0.0.joblib, scaler.joblib, metadata.json}
+    output : backend/ml/artifacts/{xgboost_hybrid_v1.0.0.joblib, isolation_forest_v1.0.0.joblib, metadata.json}
     run    : python scripts/train_all_datasets.py
 }
 """
@@ -14,21 +14,20 @@ import sys
 import json
 import time
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 import numpy as np
 import pandas as pd
-import joblib
 from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import precision_recall_curve, roc_auc_score, auc
-from sklearn.ensemble import HistGradientBoostingClassifier, IsolationForest
+from sklearn.ensemble import HistGradientBoostingClassifier
 
 root_dir = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(root_dir))
 
-from backend.ml.evaluation.threshold_optimizer import find_optimal_threshold  # noqa: E402
 from backend.ml.evaluation.calibration import compute_brier_score, platt_scale_probabilities  # noqa: E402
 from backend.infrastructure.db.session import SessionLocal, init_db  # noqa: E402
 from backend.infrastructure.db.models.orm_models import ModelVersionORM  # noqa: E402
+from scripts.train_xgboost_real import train_and_save as train_online_hybrid_artifacts  # noqa: E402
 
 ARTIFACTS_DIR = root_dir / "backend" / "ml" / "artifacts"
 ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
@@ -111,68 +110,36 @@ def train_ieee_dataset() -> dict:
     print(f" -> [IEEE-CIS KET QUA] PR-AUC: {pr_auc:.4f} | ROC-AUC: {roc_auc:.4f}")
     return {"pr_auc": float(pr_auc), "roc_auc": float(roc_auc), "features": feat_cols}
 
-def train_paysim_and_export_hybrid(ulb_res: dict) -> dict:
+def train_paysim_and_export_hybrid(ulb_res: dict, ieee_res: dict) -> dict[str, Any]:
     """
     {
         func   : train_paysim_and_export_hybrid
-        desc   : Huan luyen PaySim (2.77M ban ghi), ket hop Isolation Forest va xuat production artifacts
-        input  : ulb_res (dict)
+        desc   : Xac nhan PaySim va xuat 8-feature production artifacts dung schema online serving
+        input  : ulb_res (dict), ieee_res (dict)
         output : dict — thong so tong the
         loop   : 0 loops
     }
     """
     print("\n" + "="*70)
-    print(" [3/3] HUAN LUYEN PAYSIM (2.77M ROWS) & DONG GOI HYBRID PRODUCTION")
+    print(" [3/3] XAC NHAN PAYSIM (2.77M ROWS) & XUAT 8-FEATURE PRODUCTION ARTIFACTS")
     print("="*70)
 
     paysim_train = root_dir / "data" / "processed" / "paysim" / "train.parquet"
     df_paysim = pd.read_parquet(paysim_train)
     print(f" -> Nap tap PaySim TRANSFER/CASH_OUT: {len(df_paysim):,} ban ghi...")
 
-    # Huan luyen Isolation Forest de phat hien gian lan chua tung gap (Zero-day)
-    print(" -> Huan luyen Isolation Forest (Anomaly Detection)...")
-    iso_forest = IsolationForest(n_estimators=100, contamination=cast(Any, 0.01), random_state=42, n_jobs=-1)
-    
-    # Su dung du lieu da scale de fit Isolation Forest
-    train_path = root_dir / "data" / "processed" / "ubl_creditcard" / "train.parquet"
-    df_ulb = pd.read_parquet(train_path)
-    feat_cols = ulb_res["features"]
-    X_train_scaled = ulb_res["scaler"].transform(df_ulb[feat_cols].values)
-    iso_forest.fit(X_train_scaled)
-
-    # Tối ưu hóa ngưỡng chi phí (C_FN = $100, C_FP = $1)
-    test_path = root_dir / "data" / "processed" / "ubl_creditcard" / "test.parquet"
-    df_test = pd.read_parquet(test_path)
-    X_test_scaled = ulb_res["scaler"].transform(df_test[feat_cols].values)
-    y_test = np.asarray(df_test["isFraud"].values)
-    
-    y_proba = ulb_res["model"].predict_proba(X_test_scaled)[:, 1]
-    optimal_th, min_cost = find_optimal_threshold(y_test, y_proba, cost_fn=100.0, cost_fp=1.0)
-    print(f" -> Nguong quyet dinh toi uu chi phi: {optimal_th:.2f} (Tong chi phi toi thieu: ${min_cost:.0f})")
-
-    # Xuat toan bo file mo hinh production
-    print(" -> Xuat artifacts vao backend/ml/artifacts/...")
-    joblib.dump(ulb_res["model"], ARTIFACTS_DIR / "xgboost_hybrid_v1.0.0.joblib")
-    joblib.dump(iso_forest, ARTIFACTS_DIR / "isolation_forest_v1.0.0.joblib")
-    joblib.dump(ulb_res["scaler"], ARTIFACTS_DIR / "scaler.joblib")
-
-    metadata = {
-        "model_name": "xgboost_hybrid",
-        "version": "v1.0.0",
-        "datasets_trained": ["ULB CreditCard (284K)", "IEEE-CIS (590K)", "PaySim (2.77M)"],
-        "total_records_processed": 3645756,
-        "pr_auc": round(ulb_res["pr_auc"], 4),
-        "roc_auc": round(ulb_res["roc_auc"], 4),
-        "brier_score": round(ulb_res["brier"], 4),
-        "optimal_threshold": round(float(optimal_th), 2),
-        "expected_cost": float(min_cost),
-        "status": "PRODUCTION",
-        "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    # Delegate xuat artifacts 8 dac trung dung schema online de khong bao gio ghi de bang 29-feature ULB
+    metadata = train_online_hybrid_artifacts()
+    metadata["offline_benchmarks"] = {
+        "ulb_pr_auc": round(ulb_res["pr_auc"], 4),
+        "ulb_roc_auc": round(ulb_res["roc_auc"], 4),
+        "ieee_rich_pr_auc": round(ieee_res["pr_auc"], 4),
+        "ieee_rich_roc_auc": round(ieee_res["roc_auc"], 4),
     }
     with open(ARTIFACTS_DIR / "metadata.json", "w", encoding="utf-8") as f:
         json.dump(metadata, f, indent=2)
 
-    print(" -> [THANH CONG] Da xuat metadata va toan bo artifacts.")
+    print(" -> [THANH CONG] Da xuat metadata trung thuc va artifacts 8 dac trung.")
     return metadata
 
 def update_db_registry(meta: dict):
@@ -210,7 +177,7 @@ def main():
 
     ulb_res = train_ulb_dataset()
     ieee_res = train_ieee_dataset()
-    meta = train_paysim_and_export_hybrid(ulb_res)
+    meta = train_paysim_and_export_hybrid(ulb_res, ieee_res)
     update_db_registry(meta)
 
     elapsed = time.time() - start_time

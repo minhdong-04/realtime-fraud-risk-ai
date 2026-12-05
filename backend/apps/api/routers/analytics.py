@@ -5,13 +5,13 @@
 }
 """
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 from backend.infrastructure.db.session import get_db
 from backend.services.analytics_service import AnalyticsService
 from backend.services.report_service import ReportService
 from backend.services.drift_service import DriftService
-from backend.apps.api.dependencies import get_current_user
+from backend.apps.api.dependencies import get_current_user, roles_required
 from backend.apps.api.middleware.latency_tracker import get_latency_stats
 
 router = APIRouter(prefix="/api/v1/analytics", tags=["Analytics"])
@@ -53,11 +53,14 @@ def get_model_drift_metrics(
 
     drift_service = DriftService(db)
 
-    # Lay score tu DB de tinh PSI thuc te
-    predictions = db.query(ModelPredictionORM.fraud_probability).order_by(
-        ModelPredictionORM.id.desc()
-    ).limit(2000).all()
-    scores = [p[0] for p in predictions if p[0] is not None]
+    # Lay score theo dung thu tu thoi gian created_at (cu -> moi) de so sanh baseline vs hien tai
+    predictions = (
+        db.query(ModelPredictionORM.fraud_probability)
+        .order_by(ModelPredictionORM.created_at.desc())
+        .limit(2000)
+        .all()
+    )
+    scores = [p[0] for p in reversed(predictions) if p[0] is not None]
 
     if len(scores) >= 100:
         mid = len(scores) // 2
@@ -104,20 +107,21 @@ def get_inference_latency_metrics(
 @router.get("/export")
 @router.post("/export")
 def export_csv_report(
+    days: int = Query(default=30, ge=1, le=365),
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
+    current_user=Depends(roles_required("MANAGER", "ML_ENGINEER")),
 ):
     """
     {
         func   : export_csv_report
         desc   : Trích xuất tệp báo cáo tổng hợp gian lận định dạng CSV (US-10)
-        input  : db (Session)
+        input  : days (int), db (Session)
         output : Response đính kèm file CSV để tải về
         loop   : 0 loops
     }
     """
     report_service = ReportService(db)
-    csv_data = report_service.export_csv_report()
+    csv_data = report_service.export_csv_report(days=days)
     return Response(
         content=csv_data,
         media_type="text/csv",

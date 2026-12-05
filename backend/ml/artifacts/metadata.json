@@ -1,17 +1,27 @@
 {
   "model_name": "xgboost_hybrid",
   "version": "v1.0.0",
-  "datasets_trained": [
-    "ULB CreditCard (284K)",
-    "IEEE-CIS (590K)",
-    "PaySim (2.77M)"
+  "dataset": "IEEE-CIS Fraud Detection (8 causal online features)",
+  "feature_names": [
+    "txn_count_5m",
+    "txn_count_1h",
+    "amount_sum_1h",
+    "unique_merchants_1h",
+    "avg_amount_30d",
+    "amount_ratio",
+    "new_device_flag",
+    "new_merchant_flag"
   ],
-  "total_records_processed": 3645756,
-  "pr_auc": 0.7548,
-  "roc_auc": 0.9603,
-  "brier_score": 0.0013,
-  "optimal_threshold": 0.23,
-  "expected_cost": 1463.0,
+  "features_count": 8,
+  "total_records_processed": 590540,
+  "train_rows": 354324,
+  "val_rows": 118108,
+  "test_rows": 118108,
+  "pr_auc": 0.0945,
+  "roc_auc": 0.7123,
+  "brier_score": 0.0323,
+  "optimal_threshold": 0.1,
+  "expected_cost": 347470.0,
   "status": "PRODUCTION",
-  "timestamp": "2026-08-16T14:58:48Z"
+  "timestamp": "2026-12-05T15:20:35Z"
 }

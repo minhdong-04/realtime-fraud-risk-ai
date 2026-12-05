@@ -1,7 +1,7 @@
 /**
  * {
  *   module : api.ts
- *   desc   : Client goi API tap trung giao tiep voi Backend FastAPI kem Bearer JWT & Cursor Pagination
+ *   desc   : Client gọi API tập trung giao tiếp với Backend FastAPI kèm Bearer JWT, xử lý 401 và báo lỗi trung thực
  * }
  */
 
@@ -20,58 +20,52 @@ export function getAuthHeaders(): Record<string, string> {
   return headers;
 }
 
-/**
- * {
- *   func   : fetchFraudCases
- *   desc   : Truy van phan trang ca gian lan dung Cursor-based Keyset toi uu O(1)
- *   input  : level (string | undefined), status (string | undefined), cursor (string | undefined), limit (number)
- *   output : Promise<PaginatedFraudCases>
- *   loop   : 0 loops
- * }
- */
+async function apiFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  const res = await fetch(url, {
+    ...init,
+    headers: { ...getAuthHeaders(), ...(init.headers as Record<string, string> | undefined) },
+    cache: "no-store",
+  });
+
+  if (res.status === 401 && typeof window !== "undefined") {
+    localStorage.removeItem("sentinel_token");
+    localStorage.removeItem("sentinel_user");
+    if (window.location.pathname !== "/login") {
+      window.location.href = "/login";
+    }
+    throw new Error("Phiên đăng nhập hết hạn hoặc không hợp lệ (HTTP 401)");
+  }
+
+  if (!res.ok) {
+    const errBody = await res.text();
+    throw new Error(errBody || `HTTP ${res.status}`);
+  }
+  return res;
+}
+
 export async function fetchFraudCases(
   level?: string,
   status?: string,
   cursor?: string | null,
   limit: number = 20
 ): Promise<PaginatedFraudCases> {
-  try {
-    const params = new URLSearchParams();
-    if (level && level !== "ALL") params.append("level", level);
-    if (status && status !== "ALL") params.append("status", status);
-    if (cursor) params.append("cursor", cursor);
-    params.append("limit", limit.toString());
+  const params = new URLSearchParams();
+  if (level && level !== "ALL") params.append("level", level);
+  if (status && status !== "ALL") params.append("status", status);
+  if (cursor) params.append("cursor", cursor);
+  params.append("limit", limit.toString());
 
-    const res = await fetch(`${API_BASE_URL}/fraud-cases?${params.toString()}`, {
-      headers: getAuthHeaders(),
-      cache: "no-store",
-    });
-
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    if (Array.isArray(data)) {
-      return { items: data, next_cursor: null, has_more: false, total_count: data.length };
-    }
-    return data as PaginatedFraudCases;
-  } catch (err) {
-    console.warn("API Backend chua khoi dong, dang dung du lieu gia lap dia phuong", err);
-    const mock = getMockFraudCases();
-    return { items: mock, next_cursor: null, has_more: false, total_count: mock.length };
+  const res = await apiFetch(`${API_BASE_URL}/fraud-cases?${params.toString()}`);
+  const data = await res.json();
+  if (Array.isArray(data)) {
+    return { items: data, next_cursor: null, has_more: false, total_count: data.length };
   }
+  return data as PaginatedFraudCases;
 }
 
 export async function fetchFraudCaseById(id: string): Promise<FraudCase> {
-  try {
-    const res = await fetch(`${API_BASE_URL}/fraud-cases/${id}`, {
-      headers: getAuthHeaders(),
-      cache: "no-store",
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
-  } catch (err) {
-    const cases = getMockFraudCases();
-    return cases.find(c => c.id === id) || cases[0];
-  }
+  const res = await apiFetch(`${API_BASE_URL}/fraud-cases/${id}`);
+  return await res.json();
 }
 
 export async function submitAnalystReview(
@@ -79,124 +73,33 @@ export async function submitAnalystReview(
   decision: AnalystDecision,
   reason: string
 ): Promise<void> {
-  const res = await fetch(`${API_BASE_URL}/fraud-cases/${caseId}/review`, {
+  await apiFetch(`${API_BASE_URL}/fraud-cases/${caseId}/review`, {
     method: "POST",
-    headers: getAuthHeaders(),
     body: JSON.stringify({ decision, reason }),
   });
-
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Gui ket qua that bai: ${errText}`);
-  }
 }
 
 export async function simulatePaySimTransactions(count: number = 5, fraudOnly: boolean = false): Promise<any> {
-  const res = await fetch(`${API_BASE_URL}/transactions/simulate-paysim?count=${count}&fraud_only=${fraudOnly}`, {
+  const res = await apiFetch(`${API_BASE_URL}/transactions/simulate-paysim?count=${count}&fraud_only=${fraudOnly}`, {
     method: "POST",
-    headers: getAuthHeaders(),
   });
-  if (!res.ok) throw new Error("Mô phỏng giao dịch PaySim thất bại");
   return await res.json();
 }
 
 export async function fetchDashboardMetrics(): Promise<DashboardMetrics> {
-  try {
-    const res = await fetch(`${API_BASE_URL}/analytics/fraud`, {
-      headers: getAuthHeaders(),
-      cache: "no-store",
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
-  } catch (err) {
-    return {
-      fraud_rate: 1.84,
-      fp_rate: 6.2,
-      cases_reviewed_today: 42,
-      total_cases: 128,
-      total_transactions: 14250,
-      risk_distribution: [
-        { level: "HIGH", count: 18, color: "#d1556c" },
-        { level: "MEDIUM", count: 45, color: "#f4d4b2" },
-        { level: "LOW", count: 110, color: "#2cb285" },
-      ],
-      trend: [
-        { date: "2026-08-01", fraud_rate: 2.1, fp_rate: 7.5, volume: 110 },
-        { date: "2026-08-05", fraud_rate: 1.9, fp_rate: 6.8, volume: 135 },
-        { date: "2026-08-10", fraud_rate: 1.8, fp_rate: 6.2, volume: 150 },
-      ],
-    };
-  }
+  const res = await apiFetch(`${API_BASE_URL}/analytics/fraud`);
+  return await res.json();
 }
 
 export async function fetchModelVersions(): Promise<ModelVersion[]> {
-  try {
-    const res = await fetch(`${API_BASE_URL}/models`, {
-      headers: getAuthHeaders(),
-      cache: "no-store",
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
-  } catch (err) {
-    return [
-      {
-        id: "m-1",
-        name: "xgboost_hybrid",
-        version: "v1.0.0",
-        prAuc: 0.7548,
-        recall: 0.89,
-        precision: 0.82,
-        f1Score: 0.85,
-        brierScore: 0.0013,
-        expectedCost: 1463.0,
-        status: "PRODUCTION",
-        isShadow: false,
-        createdAt: "2026-08-01T10:00:00Z",
-      },
-    ];
-  }
+  const res = await apiFetch(`${API_BASE_URL}/models`);
+  return await res.json();
 }
 
 export async function promoteModelVersion(version: string): Promise<void> {
-  const res = await fetch(`${API_BASE_URL}/models/${version}/promote`, {
-    method: "POST",
-    headers: getAuthHeaders(),
-  });
-  if (!res.ok) throw new Error("Thang cap phien ban mo hinh that bai");
+  await apiFetch(`${API_BASE_URL}/models/${version}/promote`, { method: "POST" });
 }
 
 export async function toggleShadowMode(version: string): Promise<void> {
-  const res = await fetch(`${API_BASE_URL}/models/${version}/shadow`, {
-    method: "POST",
-    headers: getAuthHeaders(),
-  });
-  if (!res.ok) throw new Error("Bat/Tat che do shadow that bai");
-}
-
-function getMockFraudCases(): FraudCase[] {
-  return [
-    {
-      id: "case-001",
-      transactionId: "PAYSIM-88912",
-      riskLevel: "HIGH",
-      riskScore: 92,
-      status: "OPEN",
-      assignedTo: null,
-      createdAt: "2026-08-13T23:10:00Z",
-      closedAt: null,
-      transaction: {
-        amount: 45000000,
-        currency: "VND",
-        channel: "TRANSFER",
-        createdAt: "2026-08-13T23:10:00Z",
-        accountId: "ACC-PAYSIM-102",
-        merchantId: "MERCH-PAYSIM-VN",
-      },
-      shapValues: [
-        { featureName: "new_device_flag", featureValue: 1, shapValue: 0.28, label: "Thiet bi moi chua tung ghi nhan" },
-        { featureName: "txn_count_5m", featureValue: 7, shapValue: 0.24, label: "So luong giao dich trong 5 phut" },
-        { featureName: "amount_ratio", featureValue: 8.5, shapValue: 0.19, label: "Ty le so tien so voi TB 30 ngay" },
-      ],
-    },
-  ];
+  await apiFetch(`${API_BASE_URL}/models/${version}/shadow`, { method: "POST" });
 }

@@ -6,17 +6,8 @@ import { useRouter } from "next/navigation";
 import { useAuth, DEMO_MODE } from "@/components/AuthProvider";
 import { useNotification } from "@/components/NotificationProvider";
 import { UserRole } from "@/types/fraud.types";
-import { ShieldCheck, Lock, Mail, ArrowRight, UserCheck, BarChart3, Cpu, Sparkles } from "lucide-react";
+import { Lock, Mail, ArrowRight, UserCheck, BarChart3, Cpu, Sparkles } from "lucide-react";
 
-/**
- * {
- *   func   : LoginPage
- *   desc   : Trang Dang nhap Xac thuc JWT Token va Chuyen doi Vai tro 1-cham (RBAC)
- *   input  : None
- *   output : JSX.Element
- *   loop   : 1 loop — hien thi 3 nut quick login theo vai tro
- * }
- */
 export default function LoginPage() {
   const router = useRouter();
   const { login, quickLogin } = useAuth();
@@ -92,10 +83,7 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-[80vh] flex flex-col items-center justify-center p-4">
-      
       <div className="w-full max-w-4xl space-y-8">
-        
-        {/* Header Title */}
         <div className="text-center space-y-3">
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#30adcd]/15 border border-[#30adcd]/30 text-[#30adcd] text-xs font-bold shadow-glow-blue">
             <Sparkles className="w-3.5 h-3.5" /> SentinelRisk AI • Hệ Thống Xác Thực & Phân Quyền RBAC
@@ -108,9 +96,7 @@ export default function LoginPage() {
           </p>
         </div>
 
-        {/* 3 Quick Role Switchers */}
         {DEMO_MODE && <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          {/* { loop-1: render 3 the chon vai tro demo 1-cham } */}
           {demoRoles.map((item) => {
             const Icon = item.icon;
             return (
@@ -143,7 +129,6 @@ export default function LoginPage() {
           })}
         </div>}
 
-        {/* Manual Login Form */}
         <div className="glass-panel p-6 sm:p-8 rounded-3xl border border-[#30adcd]/25 max-w-md mx-auto shadow-glow-blue space-y-5">
           <div className="border-b border-[#30adcd]/20 pb-3 flex items-center gap-2 text-sm font-bold text-white">
             <Lock className="w-4 h-4 text-[#30adcd]" /> Đăng Nhập Thủ Công Bằng Tài Khoản
@@ -156,6 +141,7 @@ export default function LoginPage() {
                 <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                 <input
                   type="email"
+                  name="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="analyst@fraud-platform.com"
@@ -171,6 +157,7 @@ export default function LoginPage() {
                 <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                 <input
                   type="password"
+                  name="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••••••"
@@ -189,9 +176,7 @@ export default function LoginPage() {
             </button>
           </form>
         </div>
-
       </div>
-
     </div>
   );
 }

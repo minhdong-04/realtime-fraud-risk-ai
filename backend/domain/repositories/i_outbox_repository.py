@@ -8,37 +8,21 @@
 from abc import ABC, abstractmethod
 from typing import Any
 
+
 class IOutboxRepository(ABC):
-    """
-    {
-        class  : IOutboxRepository
-        desc   : Interface định nghĩa việc lưu và truy xuất các sự kiện trong bảng Transactional Outbox
-        pattern: Transactional Outbox Pattern
-    }
-    """
+    """Domain interface định nghĩa việc lưu, lấy và xác nhận xuất bản sự kiện Transactional Outbox."""
 
     @abstractmethod
     def enqueue(self, event_type: str, aggregate_id: str, payload: dict[str, Any]) -> None:
-        """
-        {
-            func   : enqueue
-            desc   : Thêm một sự kiện mới vào hàng đợi outbox cùng phiên làm việc DB transaction
-            input  : event_type (str), aggregate_id (str), payload (dict)
-            output : None
-            loop   : 0 loops
-        }
-        """
+        """Thêm một sự kiện mới vào hàng đợi outbox cùng phiên làm việc DB transaction."""
         ...
 
     @abstractmethod
     def fetch_pending(self, limit: int = 50) -> list[dict[str, Any]]:
-        """
-        {
-            func   : fetch_pending
-            desc   : Lấy danh sách các sự kiện chưa được xuất bản tới Kafka
-            input  : limit (int)
-            output : list[dict]
-            loop   : 0 loops
-        }
-        """
+        """Lấy danh sách các sự kiện chưa được xuất bản tới Kafka."""
+        ...
+
+    @abstractmethod
+    def mark_published(self, event_id: str) -> None:
+        """Đánh dấu sự kiện outbox đã được xuất bản thành công để tránh gửi lặp."""
         ...

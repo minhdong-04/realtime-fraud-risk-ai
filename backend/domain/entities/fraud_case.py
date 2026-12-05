@@ -58,6 +58,12 @@ class FraudCase:
         self.assigned_to = analyst_id
         self.status = CaseStatus.ASSIGNED
 
+    def mark_under_review(self) -> None:
+        """Chuyển case sang trạng thái UNDER_REVIEW khi Analyst cần bổ sung thông tin."""
+        if self.status == CaseStatus.CLOSED:
+            raise CaseAlreadyClosedError(f"Fraud case {self.id} đã được đóng trước đó")
+        self.status = CaseStatus.UNDER_REVIEW
+
     def close(self) -> None:
         """
         {

@@ -70,7 +70,7 @@ class FraudCaseService:
         analyst_id: UUID,
         decision: AnalystDecision,
         reason: str,
-    ) -> None:
+    ) -> CaseStatus:
         """
         {
             func   : submit_review
@@ -91,10 +91,13 @@ class FraudCaseService:
         if case.status == CaseStatus.CLOSED:
             raise CaseAlreadyClosedError(f"Fraud case {case_id} đã được đóng trước đó")
 
-        # 1. Cập nhật Thực thể Domain
+        # 1. Cập nhật Thực thể Domain (NEED_MORE_INFO giữ case mở ở trạng thái UNDER_REVIEW)
         before_state = {"status": case.status.value, "assigned_to": str(case.assigned_to) if case.assigned_to else None}
         case.assign(analyst_id)
-        case.close()
+        if decision == AnalystDecision.NEED_MORE_INFO:
+            case.mark_under_review()
+        else:
+            case.close()
         self._repo.save(case)
 
         # 2. Lưu bản ghi Analyst Review
@@ -134,3 +137,4 @@ class FraudCaseService:
         )
         self._db.add(audit_orm)
         self._db.commit()
+        return case.status

@@ -40,15 +40,7 @@ def list_fraud_cases(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
-    """
-    {
-        func   : list_fraud_cases
-        desc   : Lay danh sach ca gian lan dung Cursor-based Keyset Pagination toi uu toc do O(1)
-        input  : level (str | None), status (str | None), cursor (str | None), limit (int), db (Session)
-        output : PaginatedFraudCasesSchema
-        loop   : 1 loop — dinh dang cac ca gian lan thanh response schema
-    }
-    """
+    """Lay danh sach ca gian lan dung Cursor-based Keyset Pagination O(1) va batch-fetch chong N+1."""
     repo = PostgresFraudCaseRepository(db)
     cases, next_cursor, has_more, total_count = repo.find_paginated(
         risk_level=level,
@@ -57,18 +49,41 @@ def list_fraud_cases(
         limit=limit,
     )
 
-    results = []
-    # { loop-1: bo sung chi tiet giao dich cho tung fraud case }
-    for c in cases:
-        orm_case = db.query(FraudCaseORM).filter_by(id=str(c.id)).first()
-        raw_txn_id = orm_case.transaction_id if orm_case else str(c.transaction_id)
+    # Batch-fetch ORM, Transaction va Prediction de loai bo N+1 queries (3 truy van IN co dinh)
+    case_ids = [str(c.id) for c in cases]
+    orm_map: dict[str, FraudCaseORM] = {}
+    txn_map: dict[str, TransactionORM] = {}
+    pred_map: dict[str, ModelPredictionORM] = {}
 
-        txn_orm = db.query(TransactionORM).filter(
-            or_(TransactionORM.id == raw_txn_id, TransactionORM.transaction_id == raw_txn_id)
-        ).first()
-        pred_orm = db.query(ModelPredictionORM).filter(
-            or_(ModelPredictionORM.transaction_id == raw_txn_id, ModelPredictionORM.id == raw_txn_id)
-        ).first()
+    if case_ids:
+        for row in db.query(FraudCaseORM).filter(FraudCaseORM.id.in_(case_ids)).all():
+            orm_map[row.id] = row
+
+        raw_txn_ids = {
+            orm_map[str(c.id)].transaction_id if str(c.id) in orm_map else str(c.transaction_id)
+            for c in cases
+        }
+        txns = db.query(TransactionORM).filter(
+            or_(TransactionORM.id.in_(raw_txn_ids), TransactionORM.transaction_id.in_(raw_txn_ids))
+        ).all()
+        for t in txns:
+            txn_map[t.id] = t
+            txn_map[t.transaction_id] = t
+
+        preds = db.query(ModelPredictionORM).filter(
+            or_(ModelPredictionORM.transaction_id.in_(raw_txn_ids), ModelPredictionORM.id.in_(raw_txn_ids))
+        ).all()
+        for p in preds:
+            pred_map[p.transaction_id] = p
+            pred_map[p.id] = p
+
+    results = []
+    # { loop-1: bo sung chi tiet giao dich cho tung fraud case tu map da batch-fetch }
+    for c in cases:
+        orm_case = orm_map.get(str(c.id))
+        raw_txn_id = orm_case.transaction_id if orm_case else str(c.transaction_id)
+        txn_orm = txn_map.get(raw_txn_id)
+        pred_orm = pred_map.get(raw_txn_id)
 
         txn_human_id = txn_orm.transaction_id if txn_orm else f"TXN-{str(c.transaction_id)[:8].upper()}"
         r_level = c.risk_score.level.value
@@ -117,15 +132,7 @@ def get_overdue_fraud_cases(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
-    """
-    {
-        func   : get_overdue_fraud_cases
-        desc   : Lay danh sach cac Fraud Case vi pham SLA 24 gio (BR-06)
-        input  : db (Session)
-        output : list[FraudCaseResponseSchema]
-        loop   : 1 loop — dinh dang danh sach case qua han SLA
-    }
-    """
+    """Lay danh sach cac Fraud Case vi pham SLA 24 gio (BR-06)."""
     sla_service = SLAMonitoringService(db)
     overdue_cases = sla_service.get_overdue_cases()
 
@@ -155,15 +162,7 @@ def get_fraud_case_detail(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
-    """
-    {
-        func   : get_fraud_case_detail
-        desc   : Lay chi tiet ca gian lan cung giai thich dac trung SHAP va lich su 30 ngay (US-02, US-09)
-        input  : id (str)
-        output : FraudCaseResponseSchema
-        loop   : 1 loop — dinh dang lich su giao dich cu cua tai khoan
-    }
-    """
+    """Lay chi tiet ca gian lan cung giai thich dac trung SHAP va lich su 30 ngay (US-02, US-09)."""
     case_orm = db.query(FraudCaseORM).filter_by(id=id).first()
     if not case_orm:
         raise HTTPException(status_code=404, detail="Khong tim thay ca gian lan rui ro")
@@ -235,19 +234,16 @@ def assign_fraud_case(
     db: Session = Depends(get_db),
     current_user=Depends(roles_required("ANALYST")),
 ):
-    """
-    {
-        func   : assign_fraud_case
-        desc   : Nhan phan cong Case cho Analyst hien tai dang dang nhap
-        input  : id (str)
-        output : dict
-        loop   : 0 loops
-    }
-    """
+    """Nhan phan cong Case cho Analyst hien tai dang dang nhap."""
+    try:
+        case_uuid = UUID(id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="ID ca gian lan khong hop le")
+
     repo = PostgresFraudCaseRepository(db)
     service = FraudCaseService(repo=repo, db=db)
     try:
-        service.assign_case(case_id=UUID(id), analyst_id=UUID(current_user.id))
+        service.assign_case(case_id=case_uuid, analyst_id=UUID(current_user.id))
         return {"message": "Nhan phan cong ca kiem duyet thanh cong", "assigned_to": str(current_user.id)}
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -259,27 +255,23 @@ def submit_case_review(
     db: Session = Depends(get_db),
     current_user=Depends(roles_required("ANALYST")),
 ):
-    """
-    {
-        func   : submit_case_review
-        desc   : Gui ket qua danh gia kiem tra ca gian lan cua Analyst (US-03)
-        input  : id (str), payload (ReviewSubmissionSchema)
-        output : dict
-        loop   : 0 loops
-    }
-    """
+    """Gui ket qua danh gia kiem tra ca gian lan cua Analyst (US-03)."""
+    try:
+        case_uuid = UUID(id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="ID ca gian lan khong hop le")
+
     repo = PostgresFraudCaseRepository(db)
     service = FraudCaseService(repo=repo, db=db)
-
     try:
         decision_enum = AnalystDecision(payload.decision)
-        service.submit_review(
-            case_id=UUID(id),
+        new_status = service.submit_review(
+            case_id=case_uuid,
             analyst_id=UUID(current_user.id),
             decision=decision_enum,
             reason=payload.reason,
         )
-        return {"message": "Gui ket qua danh gia kiem tra thanh cong", "status": "CLOSED"}
+        return {"message": "Gui ket qua danh gia kiem tra thanh cong", "status": new_status.value}
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e))
     except Exception as e:

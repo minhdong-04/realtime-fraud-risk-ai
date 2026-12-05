@@ -85,17 +85,5 @@ services:
     ports:
       - "127.0.0.1:9092:9092"
 
-  mlflow:
-    image: ghcr.io/mlflow/mlflow:v2.16.0
-    container_name: fraud_mlflow
-    ports:
-      - "127.0.0.1:5000:5000"
-    command: >
-      mlflow server --backend-store-uri sqlite:///mlflow.db
-      --default-artifact-root /mlflow-artifacts --host 0.0.0.0
-    volumes:
-      - mlflow_data:/mlflow-artifacts
-
 volumes:
   postgres_data:
-  mlflow_data:

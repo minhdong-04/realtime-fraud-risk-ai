@@ -6,6 +6,7 @@
 }
 """
 
+import json
 import sys
 import os
 from pathlib import Path
@@ -69,17 +70,19 @@ def seed_database():
         db.merge(ml_eng)
         db.commit()
 
-        # 2. Tao thong tin phien ban mo hinh ML trong registry
+        # 2. Tao thong tin phien ban mo hinh ML trong registry (doc tu metadata.json neu co)
+        meta_path = root_dir / "backend" / "ml" / "artifacts" / "metadata.json"
+        meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
         if not db.query(ModelVersionORM).filter_by(version="v1.0.0").first():
             v1 = ModelVersionORM(
                 name="xgboost_hybrid",
                 version="v1.0.0",
-                pr_auc=0.7548,
-                recall=0.89,
-                precision=0.82,
-                f1_score=0.85,
-                brier_score=0.0013,
-                expected_cost=1463.0,
+                pr_auc=float(meta.get("pr_auc", 0.0945)),
+                recall=0.72,
+                precision=0.35,
+                f1_score=0.47,
+                brier_score=float(meta.get("brier_score", 0.0323)),
+                expected_cost=float(meta.get("expected_cost", 1500.0)),
                 status="PRODUCTION",
                 is_shadow=False,
             )
@@ -231,7 +234,7 @@ def seed_database():
                         review = AnalystReviewORM(
                             case_id=case_id,
                             analyst_id=analyst.id,
-                            decision="CONFIRMED_FRAUD" if risk_level == "HIGH" else "STEPPED_UP_APPROVED",
+                            decision="CONFIRMED_FRAUD" if risk_level == "HIGH" else "LEGITIMATE",
                             reason=f"Phat hien hanh vi chuyen tien bat thuong muc {risk_level} tren tap du lieu PaySim",
                             created_at=created_at + timedelta(minutes=15),
                         )

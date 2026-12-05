@@ -5,11 +5,20 @@
 }
 """
 
-from uuid import UUID
+from uuid import UUID, uuid5, NAMESPACE_DNS
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from backend.domain.entities.transaction import Transaction, TransactionType, TransactionChannel, TransactionStatus
 from backend.domain.repositories.i_transaction_repository import ITransactionRepository
 from backend.infrastructure.db.models.orm_models import TransactionORM
+
+
+def _safe_uuid(val: str) -> UUID:
+    """Chuyen chuoi thanh UUID an toan, giu deterministic UUID5 cho ID dang chuoi (VD: ACC-PAYSIM-001)."""
+    try:
+        return UUID(val)
+    except (ValueError, AttributeError):
+        return uuid5(NAMESPACE_DNS, str(val))
 
 class PostgresTransactionRepository(ITransactionRepository):
     """
@@ -54,7 +63,11 @@ class PostgresTransactionRepository(ITransactionRepository):
             )
             self._db.add(orm)
 
-        self._db.commit()
+        try:
+            self._db.commit()
+        except IntegrityError as exc:
+            self._db.rollback()
+            raise ValueError(f"Mã giao dịch bị trùng lặp (Idempotency): {transaction.transaction_id}") from exc
         return transaction
 
     def find_by_transaction_id(self, transaction_id: str) -> Transaction | None:
@@ -72,7 +85,7 @@ class PostgresTransactionRepository(ITransactionRepository):
             return None
         return self._to_domain(orm)
 
-    def find_by_account_id(self, account_id: UUID, limit: int = 50) -> list[Transaction]:
+    def find_by_account_id(self, account_id: UUID | str, limit: int = 50) -> list[Transaction]:
         """
         {
             func   : find_by_account_id
@@ -103,11 +116,11 @@ class PostgresTransactionRepository(ITransactionRepository):
         }
         """
         return Transaction(
-            id=UUID(orm.id),
+            id=_safe_uuid(orm.id),
             transaction_id=orm.transaction_id,
-            account_id=UUID(orm.account_id),
-            merchant_id=UUID(orm.merchant_id),
-            device_id=UUID(orm.device_id) if orm.device_id else None,
+            account_id=_safe_uuid(orm.account_id),
+            merchant_id=_safe_uuid(orm.merchant_id),
+            device_id=_safe_uuid(orm.device_id) if orm.device_id else None,
             amount=orm.amount,
             currency=orm.currency,
             transaction_type=TransactionType(orm.transaction_type),

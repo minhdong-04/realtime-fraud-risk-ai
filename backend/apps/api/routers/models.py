@@ -5,14 +5,17 @@
 }
 """
 
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from backend.infrastructure.db.models.orm_models import ModelVersionORM
 from backend.infrastructure.db.session import get_db
 from backend.infrastructure.db.repositories.postgres_model_repository import PostgresModelRepository
 from backend.domain.entities.model_version import ModelVersion, ModelStatus
 from backend.apps.api.dependencies import get_current_user, roles_required
+from backend.ml.inference.model_loader import set_active_model_version
 
 router = APIRouter(prefix="/api/v1/models", tags=["Models"])
 
@@ -94,35 +97,38 @@ def list_models(
         for m in models
     ]
 
+def _switch_production_atomic(db: Session, version: str, *, clear_shadow: bool) -> None:
+    """Chuyen PRODUCTION sang version muc tieu trong 1 transaction DB nguyen tu duy nhat."""
+    target = db.query(ModelVersionORM).filter_by(version=version).first()
+    if not target:
+        raise HTTPException(status_code=404, detail=f"Không tìm thấy phiên bản mô hình {version}")
+
+    try:
+        (
+            db.query(ModelVersionORM)
+            .filter(ModelVersionORM.status == ModelStatus.PRODUCTION.value, ModelVersionORM.version != version)
+            .update({"status": ModelStatus.RETIRED.value}, synchronize_session=False)
+        )
+        target.status = ModelStatus.PRODUCTION.value
+        if clear_shadow:
+            target.is_shadow = False
+        target.promoted_at = datetime.now(timezone.utc)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+
+    set_active_model_version(version)
+
+
 @router.post("/{version}/promote")
 def promote_model(
     version: str,
     db: Session = Depends(get_db),
     current_user=Depends(roles_required("ML_ENGINEER")),
 ):
-    """
-    {
-        func   : promote_model
-        desc   : Thăng cấp phiên bản mô hình ứng viên sang chạy thực tế PRODUCTION (US-05)
-        input  : version (str) — chuỗi mã phiên bản
-        output : dict — { message, version, status }
-        loop   : 1 loop — chuyển các phiên bản PRODUCTION cũ sang RETIRED
-    }
-    """
-    repo = PostgresModelRepository(db)
-    target = repo.find_by_version(version)
-    if not target:
-        raise HTTPException(status_code=404, detail=f"Không tìm thấy phiên bản mô hình {version}")
-
-    all_models = repo.list_all()
-    # { loop-1: chuyển đổi các mô hình PRODUCTION cũ sang trạng thái RETIRED }
-    for m in all_models:
-        if m.status == ModelStatus.PRODUCTION:
-            m.retire()
-            repo.save(m)
-
-    target.promote()
-    repo.save(target)
+    """Thăng cấp phiên bản mô hình ứng viên sang chạy thực tế PRODUCTION (US-05)."""
+    _switch_production_atomic(db, version, clear_shadow=True)
     return {"message": f"Mô hình phiên bản {version} đã được thăng cấp lên PRODUCTION", "version": version, "status": "PRODUCTION"}
 
 @router.post("/{version}/rollback")
@@ -131,29 +137,8 @@ def rollback_model(
     db: Session = Depends(get_db),
     current_user=Depends(roles_required("ML_ENGINEER")),
 ):
-    """
-    {
-        func   : rollback_model
-        desc   : Khôi phục lại phiên bản mô hình trước đó làm Champion (BR-09)
-        input  : version (str)
-        output : dict — { message, version, status }
-        loop   : 1 loop — cập nhật trạng thái các model khác
-    }
-    """
-    repo = PostgresModelRepository(db)
-    target = repo.find_by_version(version)
-    if not target:
-        raise HTTPException(status_code=404, detail=f"Không tìm thấy phiên bản mô hình {version}")
-
-    all_models = repo.list_all()
-    # { loop-1: đưa các model hiện tại về trạng thái RETIRED }
-    for m in all_models:
-        if m.version != version and m.status == ModelStatus.PRODUCTION:
-            m.retire()
-            repo.save(m)
-
-    target.status = ModelStatus.PRODUCTION
-    repo.save(target)
+    """Khôi phục lại phiên bản mô hình trước đó làm Champion (BR-09)."""
+    _switch_production_atomic(db, version, clear_shadow=False)
     return {"message": f"Đã rollback thành công về phiên bản {version}", "version": version, "status": "PRODUCTION"}
 
 @router.post("/{version}/shadow")

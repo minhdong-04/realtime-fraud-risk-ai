@@ -11,6 +11,15 @@ import logging
 from typing import Any
 
 logger = logging.getLogger(__name__)
+_shared_adapter: "RedisAdapter | None" = None
+
+
+def get_shared_redis_adapter() -> "RedisAdapter":
+    """Tra ve singleton RedisAdapter dung chung (lazy-connect Redis 1 lan, fallback RAM neu offline)."""
+    global _shared_adapter
+    if _shared_adapter is None:
+        _shared_adapter = RedisAdapter(redis_client=create_redis_client())
+    return _shared_adapter
 
 
 def create_redis_client() -> Any:
@@ -90,6 +99,18 @@ class RedisAdapter:
             except Exception:
                 pass
         self._memory_store[key] = str(value)
+
+    def incr_window(self, key: str, window_seconds: int) -> int | None:
+        """Tang bo dem rate-limit tren Redis voi TTL cua so; tra None neu dang chay in-memory fallback."""
+        if not self._client:
+            return None
+        try:
+            count = int(self._client.incr(key))
+            if count == 1:
+                self._client.expire(key, window_seconds)
+            return count
+        except Exception:
+            return None
 
     def set_features(self, account_id: str, features: dict[str, Any], ttl: int = 86400) -> None:
         """

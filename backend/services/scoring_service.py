@@ -5,6 +5,7 @@
 }
 """
 
+import logging
 from typing import Any
 from uuid import uuid4
 import numpy as np
@@ -19,10 +20,13 @@ from backend.ml.features.velocity_features import (
 )
 from backend.ml.features.behavioural_features import compute_avg_amount_30d, compute_amount_ratio
 from backend.ml.features.novelty_features import compute_new_device_flag, compute_new_merchant_flag
+from backend.ml.inference.model_loader import get_active_model_version
 from backend.ml.inference.risk_engine import RiskEngine
 from backend.ml.inference.shap_explainer import generate_shap_explanation
 from backend.infrastructure.db.models.orm_models import ModelPredictionORM, TransactionORM, FraudCaseORM
-from backend.infrastructure.cache.redis_adapter import RedisAdapter
+from backend.infrastructure.cache.redis_adapter import RedisAdapter, get_shared_redis_adapter
+
+logger = logging.getLogger(__name__)
 
 class ScoringService:
     """
@@ -36,7 +40,7 @@ class ScoringService:
     def __init__(self, db: Session, engine: RiskEngine | None = None, cache: RedisAdapter | None = None) -> None:
         self._db = db
         self._engine = engine or RiskEngine()
-        self._cache = cache or RedisAdapter()
+        self._cache = cache or get_shared_redis_adapter()
 
     def score_transaction(
         self,
@@ -107,11 +111,13 @@ class ScoringService:
             # 3. Tạo giải thích SHAP
             shap_list = generate_shap_explanation(features_dict, fraud_proba)
 
-            # 4. Lưu bản ghi kết quả dự đoán
+            # 4. Lưu bản ghi kết quả dự đoán (đồng bộ phiên bản champion hiện tại)
+            active_ver = get_active_model_version()
+            model_ver = active_ver if self._engine._supervised.model_name == "xgboost" else self._engine._supervised.model_version
             pred_orm = ModelPredictionORM(
                 transaction_id=str(getattr(transaction, 'id', txn_id)),
                 model_name=self._engine._supervised.model_name,
-                model_version=self._engine._supervised.model_version,
+                model_version=model_ver,
                 fraud_probability=fraud_proba,
                 anomaly_score=anomaly_score,
                 risk_score=risk_score.value,
@@ -127,8 +133,8 @@ class ScoringService:
             if txn_orm:
                 txn_orm.status = "SCORED"
 
-            # 6. Tự động tạo Fraud Case nếu rủi ro HIGH hoặc MEDIUM (BR-04)
-            if risk_score.level in [RiskLevel.HIGH, RiskLevel.MEDIUM]:
+            # 6. Tự động tạo Fraud Case chỉ khi rủi ro HIGH (BR-04)
+            if risk_score.level == RiskLevel.HIGH:
                 existing_case = self._db.query(FraudCaseORM).filter_by(transaction_id=str(getattr(transaction, 'id', txn_id))).first()
                 if not existing_case:
                     case_orm = FraudCaseORM(
@@ -154,8 +160,8 @@ class ScoringService:
                                 "risk_level": risk_score.level.value,
                                 "risk_score": risk_score.value,
                             }))
-                    except Exception:
-                        pass
+                    except Exception as ws_exc:
+                        logger.debug("Bo qua broadcast WebSocket: %s", ws_exc)
 
             self._db.commit()
             return risk_score, shap_list, pred_orm

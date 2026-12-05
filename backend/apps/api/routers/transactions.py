@@ -20,6 +20,7 @@ from backend.services.scoring_service import ScoringService
 from backend.ml.inference.risk_engine import RiskEngine
 from backend.apps.api.schemas.transaction_schema import TransactionCreateSchema, TransactionResponseSchema
 from backend.apps.api.dependencies import get_current_user
+from backend.core.settings import settings
 
 router = APIRouter(prefix="/api/v1", tags=["Transactions"])
 
@@ -86,6 +87,12 @@ def simulate_paysim_transactions(
         loop   : 1 loop — duyệt qua các dòng dữ liệu PaySim
     }
     """
+    if settings.app_env in {"staging", "production"}:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Endpoint mô phỏng PaySim bị tắt ở môi trường staging/production",
+        )
+
     root = Path(__file__).resolve().parent.parent.parent.parent.parent
     sample_path = root / "data" / "features" / "paysim" / "streaming_sample.parquet"
     if not sample_path.exists():
@@ -97,22 +104,25 @@ def simulate_paysim_transactions(
     df = pd.read_parquet(sample_path)
     if fraud_only:
         df = df[df["isFraud"] == 1]
-    
+
     sample_df = pd.DataFrame(df.sample(n=min(count, len(df)), random_state=None))
+    repo = PostgresTransactionRepository(db)
     scoring_svc = ScoringService(db=db, engine=risk_engine_instance)
     results = []
 
-    # { loop-1: duyệt qua từng bản ghi PaySim, chấm điểm và đánh giá độ chính xác }
+    # { loop-1: duyệt qua từng bản ghi PaySim, nạp lịch sử tài khoản, chấm điểm và đánh giá }
     for row in sample_df.to_dict("records"):
         txn_id = f"PAYSIM-{uuid4().hex[:8].upper()}"
         amount = float(row.get("amount", 15000000.0))
         is_fraud = int(row.get("isFraud", 0))
         is_transfer = bool(row.get("is_transfer", 1))
+        account_id = f"ACC-PAYSIM-{int(row.get('step', 1)) % 999:03d}"
+        history = repo.find_by_account_id(account_id, limit=50)
 
         txn_orm = TransactionORM(
             id=str(uuid4()),
             transaction_id=txn_id,
-            account_id=f"ACC-PAYSIM-{int(row.get('step', 1)) % 999:03d}",
+            account_id=account_id,
             merchant_id="MERCH-PAYSIM-VN",
             device_id=str(uuid4()) if is_fraud else "device-known-001",
             amount=amount,
@@ -124,16 +134,19 @@ def simulate_paysim_transactions(
         db.add(txn_orm)
         db.commit()
 
-        score_res, shap_res, pred_orm = scoring_svc.score_transaction({
-            "id": txn_orm.id,
-            "transaction_id": txn_id,
-            "account_id": txn_orm.account_id,
-            "amount": amount,
-            "device_id": txn_orm.device_id,
-            "merchant_id": txn_orm.merchant_id,
-        })
+        score_res, shap_res, pred_orm = scoring_svc.score_transaction(
+            {
+                "id": txn_orm.id,
+                "transaction_id": txn_id,
+                "account_id": txn_orm.account_id,
+                "amount": amount,
+                "device_id": txn_orm.device_id,
+                "merchant_id": txn_orm.merchant_id,
+            },
+            history=history,
+        )
 
-        is_pred_fraud = score_res.level.value in ["HIGH", "MEDIUM"]
+        is_pred_fraud = score_res.level.value == "HIGH"
         if is_fraud == 1:
             eval_status = "TRUE_POSITIVE" if is_pred_fraud else "FALSE_NEGATIVE"
         else:
@@ -152,7 +165,7 @@ def simulate_paysim_transactions(
             "ground_truth": "GIAN LẬN" if is_fraud == 1 else "HỢP LỆ",
             "evaluation_status": eval_status,
             "is_correct": is_correct,
-            "created_case": score_res.level.value in ["HIGH", "MEDIUM"],
+            "created_case": score_res.level.value == "HIGH",
             "top_shap_feature": top_shap,
         })
 
@@ -226,7 +239,7 @@ def get_account_transaction_history(
     }
     """
     repo = PostgresTransactionRepository(db)
-    history = repo.find_by_account_id(UUID(id), limit=30)
+    history = repo.find_by_account_id(id, limit=30)
     # { loop-1: định dạng các đối tượng transaction domain trong lịch sử }
     return [
         {

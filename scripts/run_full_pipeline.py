@@ -11,15 +11,7 @@ import sys
 import time
 import subprocess
 from pathlib import Path
-from typing import Any, cast
-import json
-import numpy as np
-import pandas as pd
-import joblib
-from sklearn.preprocessing import StandardScaler
-from sklearn.metrics import precision_recall_curve, auc, brier_score_loss
-from sklearn.ensemble import IsolationForest, RandomForestClassifier, HistGradientBoostingClassifier
-from sklearn.linear_model import LogisticRegression
+from typing import Any
 
 # Thiet lap ma hoa an toan cho Windows Console
 if isinstance(sys.stdout, io.TextIOWrapper):
@@ -29,10 +21,8 @@ if isinstance(sys.stdout, io.TextIOWrapper):
 root_dir = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(root_dir))
 
-from backend.ml.models.xgboost_model import XGBoostStrategy  # noqa: E402
-from backend.ml.models.isolation_forest_model import IsolationForestStrategy  # noqa: E402
-from backend.ml.evaluation.threshold_optimizer import find_optimal_threshold  # noqa: E402
 from backend.scripts.seed_and_train import seed_database  # noqa: E402
+from scripts.train_xgboost_real import train_and_save as train_online_hybrid_artifacts  # noqa: E402
 
 def print_step(title: str, step_num: int):
     print("\n" + "=" * 80)
@@ -68,86 +58,22 @@ def run_data_processing():
         else:
             print(f"    [OK] Hoan tat {script_name}")
 
-def train_and_export_models():
+def train_and_export_models() -> dict[str, Any]:
     """
     {
         func   : train_and_export_models
-        desc   : Huan luyen toan bo cac mo hinh ML, hieu chinh Platt Scaling va xuat Model Artifacts
+        desc   : Huan luyen XGBoost + Isolation Forest tren dung 8 dac trung online tu IEEE-CIS that
         input  : None
-        output : dict — ket qua danh gia metric
+        output : dict — ket qua danh gia metric tren tap Test doc lap
         loop   : 0 loops
     }
     """
-    print_step("Huan luyen Mo hinh ML & Xuat Artifacts (.joblib)", 2)
-    artifacts_dir = root_dir / "backend" / "ml" / "artifacts"
-    artifacts_dir.mkdir(parents=True, exist_ok=True)
-
-    data_path = root_dir / "data" / "processed" / "ubl_creditcard" / "train.parquet"
-    if not data_path.exists():
-        data_path = root_dir / "data" / "raw" / "ubl_creditcard" / "creditcard.csv"
-
-    if data_path.suffix == ".parquet":
-        df_train = pd.read_parquet(data_path)
-    else:
-        df_train = pd.read_csv(data_path)
-
-    feature_cols = [c for c in df_train.columns if c not in ["Class", "isFraud", "is_fraud", "Time"]]
-    target_col = "Class" if "Class" in df_train.columns else ("isFraud" if "isFraud" in df_train.columns else "is_fraud")
-
-    X_train = df_train[feature_cols].fillna(0).values[:50000]
-    y_train = np.asarray(df_train[target_col].values[:50000])
-
-    scaler = StandardScaler()
-    X_train_scaled = scaler.fit_transform(X_train)
-
-    print(" -> 1. Dang huan luyen Gradient Boosting Classifier (Supervised)...")
-    try:
-        from xgboost import XGBClassifier
-        raw_xgb = XGBClassifier(n_estimators=100, max_depth=6, scale_pos_weight=15.0, eval_metric="logloss", random_state=42)
-    except Exception:
-        raw_xgb = HistGradientBoostingClassifier(max_iter=100, class_weight="balanced", random_state=42)
-    
-    raw_xgb.fit(X_train_scaled, y_train)
-    xgb_strategy = XGBoostStrategy(model=raw_xgb, version="v1.0.0")
-
-    print(" -> 2. Dang huan luyen Isolation Forest (Anomaly Detection)...")
-    raw_iso = IsolationForest(n_estimators=100, contamination=cast(Any, 0.01), random_state=42)
-    raw_iso.fit(X_train_scaled)
-    iso_strategy = IsolationForestStrategy(model=raw_iso, version="v1.0.0")
-
-    print(" -> 3. Dang huan luyen Logistic Regression & Random Forest...")
-    raw_lr = LogisticRegression(max_iter=500, class_weight="balanced", random_state=42)
-    raw_lr.fit(X_train_scaled, y_train)
-    raw_rf = RandomForestClassifier(n_estimators=50, class_weight="balanced", random_state=42)
-    raw_rf.fit(X_train_scaled, y_train)
-
-    # Danh gia va toi uu nguong
-    y_proba = raw_xgb.predict_proba(X_train_scaled)[:, 1]
-    precision, recall, _ = precision_recall_curve(y_train, y_proba)
-    pr_auc_val = round(float(auc(recall, precision)), 4)
-    brier_val = round(float(brier_score_loss(y_train, y_proba)), 4)
-
-    best_th, min_cost = find_optimal_threshold(y_train, y_proba, cost_fn=100.0, cost_fp=1.0)
-
-    # Luu cac Model Artifacts
-    joblib.dump(xgb_strategy, artifacts_dir / "xgboost_hybrid_v1.0.0.joblib")
-    joblib.dump(iso_strategy, artifacts_dir / "isolation_forest_v1.0.0.joblib")
-    joblib.dump(scaler, artifacts_dir / "scaler.joblib")
-
-    metadata = {
-        "model_version": "v1.0.0",
-        "training_timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "pr_auc": pr_auc_val,
-        "brier_score": brier_val,
-        "optimal_threshold": round(best_th, 4),
-        "expected_cost": round(min_cost, 2),
-        "features_count": len(feature_cols),
-    }
-    with open(artifacts_dir / "metadata.json", "w", encoding="utf-8") as f:
-        json.dump(metadata, f, indent=2)
-
-    print(f"    [OK] Da luu mo hinh va Metadata vao: {artifacts_dir}")
-    print(f"    [METRICS] PR-AUC: {pr_auc_val} | Brier Score: {brier_val} | Optimal Threshold: {best_th:.2f}")
+    print_step("Huan luyen Mo hinh ML 8 Dac Trung & Xuat Artifacts (.joblib)", 2)
+    metadata = train_online_hybrid_artifacts()
+    print(
+        f"    [METRICS] PR-AUC: {metadata['pr_auc']} | Brier Score: {metadata['brier_score']} "
+        f"| Optimal Threshold: {metadata['optimal_threshold']}"
+    )
     return metadata
 
 def run_database_seed():

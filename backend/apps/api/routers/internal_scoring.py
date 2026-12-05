@@ -9,12 +9,15 @@ import hmac
 
 from fastapi import APIRouter, Header, HTTPException, Depends
 from sqlalchemy.orm import Session
-from backend.infrastructure.db.session import get_db
+from backend.apps.api.routers.transactions import risk_engine_instance
 from backend.apps.api.schemas.transaction_schema import TransactionCreateSchema
 from backend.core.settings import settings
+from backend.infrastructure.db.repositories.postgres_transaction_repository import PostgresTransactionRepository
+from backend.infrastructure.db.session import get_db
 from backend.services.scoring_service import ScoringService
 
 router = APIRouter(prefix="/internal/v1", tags=["Internal Scoring"])
+
 
 @router.post("/score")
 def internal_score_transaction(
@@ -27,13 +30,23 @@ def internal_score_transaction(
         func   : internal_score_transaction
         desc   : Endpoint chấm điểm rủi ro trực tiếp cho Core Banking qua API Key
         input  : payload (TransactionCreateSchema), x_internal_api_key (str)
-        output : dict — kết quả chấm điểm
+        output : dict — kết quả chấm điểm có cấu trúc rõ ràng
         loop   : 0 loops
     }
     """
     if not hmac.compare_digest(x_internal_api_key.encode(), settings.internal_api_key.encode()):
         raise HTTPException(status_code=403, detail="Xác thực Internal API Key thất bại")
 
-    service = ScoringService(db)
-    result = service.score_transaction(payload.model_dump())
-    return result
+    repo = PostgresTransactionRepository(db)
+    history = repo.find_by_account_id(payload.account_id, limit=50)
+    service = ScoringService(db=db, engine=risk_engine_instance)
+    risk_score, shap_values, pred = service.score_transaction(payload.model_dump(), history=history)
+    return {
+        "transaction_id": payload.transaction_id,
+        "risk_score": risk_score.value,
+        "risk_level": risk_score.level.value,
+        "fraud_probability": pred.fraud_probability,
+        "anomaly_score": pred.anomaly_score,
+        "model_version": pred.model_version,
+        "shap_values": shap_values,
+    }

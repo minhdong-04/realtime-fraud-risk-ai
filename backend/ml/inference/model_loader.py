@@ -5,20 +5,22 @@
 }
 """
 
-import os
+import json
 import logging
-from typing import Any, cast
-import numpy as np
+import os
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
-_xgb_model = None
-_if_model = None
+_xgb_model: Any = None
+_if_model: Any = None
 _models_loaded = False
+_active_version = "v1.0.0"
 
 ARTIFACTS_DIR = os.path.join(os.path.dirname(__file__), "..", "artifacts")
 XGB_PATH = os.path.join(ARTIFACTS_DIR, "xgboost_hybrid_v1.0.0.joblib")
 IF_PATH = os.path.join(ARTIFACTS_DIR, "isolation_forest_v1.0.0.joblib")
+METADATA_PATH = os.path.join(ARTIFACTS_DIR, "metadata.json")
 
 
 def _ensure_models_loaded() -> None:
@@ -31,7 +33,7 @@ def _ensure_models_loaded() -> None:
         loop   : 0 loops
     }
     """
-    global _xgb_model, _if_model, _models_loaded
+    global _xgb_model, _if_model, _models_loaded, _active_version
     if _models_loaded:
         return
 
@@ -51,38 +53,44 @@ def _ensure_models_loaded() -> None:
             _if_model = joblib.load(IF_PATH)
             logger.info("Da load Isolation Forest model tu %s", IF_PATH)
         else:
-            _if_model = _train_default_isolation_forest()
+            logger.warning("Khong tim thay Isolation Forest artifact tai %s", IF_PATH)
     except Exception as exc:
         logger.error("Loi khi load Isolation Forest: %s", exc)
+
+    if os.path.exists(METADATA_PATH):
+        try:
+            with open(METADATA_PATH, "r", encoding="utf-8") as f:
+                _active_version = str(json.load(f).get("version", _active_version))
+        except Exception as exc:
+            logger.warning("Khong doc duoc metadata model: %s", exc)
 
     _models_loaded = True
 
 
-def _train_default_isolation_forest():
-    """
-    {
-        func   : _train_default_isolation_forest
-        desc   : Train Isolation Forest mac dinh tren phan phoi chuan de phat hien di thuong
-        input  : None
-        output : IsolationForest model
-        loop   : 0 loops
-    }
-    """
-    from sklearn.ensemble import IsolationForest
-    import joblib
+def get_active_model_version() -> str:
+    """Tra ve phien ban champion hien tai dang phuc vu inference."""
+    _ensure_models_loaded()
+    return _active_version
 
-    rng = np.random.RandomState(42)
-    X_normal = rng.randn(5000, 8) * 0.5
-    model = IsolationForest(
-        n_estimators=100,
-        contamination=cast(Any, 0.02),
-        random_state=42,
-    )
-    model.fit(X_normal)
-    os.makedirs(os.path.dirname(IF_PATH), exist_ok=True)
-    joblib.dump(model, IF_PATH)
-    logger.info("Da train va luu Isolation Forest mac dinh tai %s", IF_PATH)
-    return model
+
+def set_active_model_version(version: str) -> None:
+    """
+    Cap nhat phien ban champion dang phuc vu khi promote/rollback model registry.
+    shortcut: reuses base joblib artifact when no version-specific file exists; train and load per-version artifacts when multi-version binaries are deployed.
+    """
+    global _xgb_model, _if_model, _models_loaded, _active_version
+    _active_version = version
+    versioned_xgb = os.path.join(ARTIFACTS_DIR, f"xgboost_hybrid_{version}.joblib")
+    versioned_if = os.path.join(ARTIFACTS_DIR, f"isolation_forest_{version}.joblib")
+    try:
+        import joblib
+        if os.path.exists(versioned_xgb):
+            _xgb_model = joblib.load(versioned_xgb)
+        if os.path.exists(versioned_if):
+            _if_model = joblib.load(versioned_if)
+    except Exception as exc:
+        logger.error("Loi khi nap artifact phien ban %s: %s", version, exc)
+    _models_loaded = True
 
 
 def load_xgboost_model():
@@ -103,7 +111,7 @@ def load_isolation_forest_model():
     """
     {
         func   : load_isolation_forest_model
-        desc   : Tra ve Isolation Forest model da load hoac train mac dinh
+        desc   : Tra ve Isolation Forest model da load (None neu khong co artifact)
         input  : None
         output : IsolationForest model hoac None
         loop   : 0 loops

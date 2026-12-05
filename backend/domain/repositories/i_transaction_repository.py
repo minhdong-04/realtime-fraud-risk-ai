@@ -45,7 +45,7 @@ class ITransactionRepository(ABC):
         ...
 
     @abstractmethod
-    def find_by_account_id(self, account_id: UUID, limit: int = 50) -> list[Transaction]:
+    def find_by_account_id(self, account_id: UUID | str, limit: int = 50) -> list[Transaction]:
         """
         {
             func   : find_by_account_id

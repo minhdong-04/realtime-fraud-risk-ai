@@ -1,7 +1,7 @@
 "use client";
 
 import "@/lib/suppress-hydration";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import { fetchDashboardMetrics, getAuthHeaders, API_BASE_URL } from "@/lib/api";
 import { DashboardMetrics } from "@/types/fraud.types";
 import { useNotification } from "@/components/NotificationProvider";
@@ -10,26 +10,28 @@ import {
 } from "recharts";
 import { BarChart3, TrendingUp, AlertOctagon, CheckSquare, Download, Calendar, Activity, Sparkles } from "lucide-react";
 
-/**
- * {
- *   func   : ManagerDashboardPage
- *   desc   : Dashboard Thong ke Manager kem thong bao Notification Toast va Tooltip ro net
- *   input  : None
- *   output : JSX.Element
- *   loop   : 1 loop — hien thi phan bo rui ro
- * }
- */
 export default function ManagerDashboardPage() {
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
   const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const { showNotification } = useNotification();
 
-  useEffect(() => {
+  const loadMetrics = useCallback(() => {
+    setLoading(true);
+    setErrorMsg(null);
     fetchDashboardMetrics()
       .then(setMetrics)
-      .catch((err) => console.error(err))
+      .catch((err: unknown) => {
+        const msg = err instanceof Error ? err.message : "Không thể tải dữ liệu KPI từ máy chủ API.";
+        setErrorMsg(msg);
+        showNotification("error", "Lỗi Tải Dashboard", msg);
+      })
       .finally(() => setLoading(false));
-  }, []);
+  }, [showNotification]);
+
+  useEffect(() => {
+    loadMetrics();
+  }, [loadMetrics]);
 
   const handleExportCSV = async () => {
     try {
@@ -45,13 +47,27 @@ export default function ManagerDashboardPage() {
       a.click();
       a.remove();
       showNotification("success", "Xuất File Thành Công", "Đã tải xuống tệp fraud_summary_report.csv.");
-    } catch (err) {
+    } catch {
       showNotification("error", "Lỗi Xuất File", "Không thể kết xuất dữ liệu báo cáo CSV.");
     }
   };
 
-  if (loading || !metrics) {
+  if (loading) {
     return <div className="p-12 text-center text-slate-400 font-sans">Đang tải dữ liệu KPI Manager Dashboard...</div>;
+  }
+
+  if (errorMsg || !metrics) {
+    return (
+      <div className="p-12 text-center space-y-4 font-sans">
+        <p className="text-[#d1556c] font-semibold">{errorMsg || "Không thể tải dữ liệu KPI Manager Dashboard."}</p>
+        <button
+          onClick={loadMetrics}
+          className="px-4 py-2 rounded-xl bg-[#30adcd] hover:bg-[#2b9cb9] text-white text-xs font-bold"
+        >
+          Thử Tải Lại
+        </button>
+      </div>
+    );
   }
 
   const donutColors: Record<string, string> = {
@@ -62,8 +78,6 @@ export default function ManagerDashboardPage() {
 
   return (
     <div className="space-y-6">
-      
-      {/* Header Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5 glass-panel p-6 sm:p-8 rounded-3xl border border-[#30adcd]/25 shadow-glow-blue">
         <div className="flex items-center gap-3.5">
           <div className="w-12 h-12 rounded-2xl bg-[#30adcd]/20 border border-[#30adcd]/40 flex items-center justify-center shadow-md">
@@ -88,10 +102,7 @@ export default function ManagerDashboardPage() {
         </button>
       </div>
 
-      {/* Top 3 KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-        
-        {/* Fraud Rate */}
         <div className="glass-panel p-6 rounded-3xl border border-[#d1556c]/30 space-y-2 shadow-glow-red">
           <div className="flex items-center justify-between text-slate-400 text-xs font-semibold">
             <span>Tỷ Lệ Gian Lận Tổng Thể</span>
@@ -105,7 +116,6 @@ export default function ManagerDashboardPage() {
           </div>
         </div>
 
-        {/* False Positive Rate */}
         <div className="glass-panel p-6 rounded-3xl border border-[#30adcd]/25 space-y-2 shadow-glow-blue">
           <div className="flex items-center justify-between text-slate-400 text-xs font-semibold">
             <span>Tỷ Lệ Cảnh Báo Sai (FPR)</span>
@@ -119,7 +129,6 @@ export default function ManagerDashboardPage() {
           </div>
         </div>
 
-        {/* Reviewed Today */}
         <div className="glass-panel p-6 rounded-3xl border border-[#2cb285]/30 space-y-2 shadow-glow-green">
           <div className="flex items-center justify-between text-slate-400 text-xs font-semibold">
             <span>Số Ca Đã Thẩm Định Hôm Nay</span>
@@ -132,13 +141,9 @@ export default function ManagerDashboardPage() {
             SLA xử lý trung bình: 3.4 phút / ca
           </div>
         </div>
-
       </div>
 
-      {/* Charts Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
-        {/* Line Chart */}
         <div className="lg:col-span-2 glass-panel p-6 rounded-3xl border border-[#30adcd]/25 space-y-4 shadow-glow-blue">
           <h3 className="text-sm font-bold text-white flex items-center gap-2 border-b border-[#30adcd]/20 pb-3">
             <Calendar className="w-4 h-4 text-[#30adcd]" /> Biểu Đồ Xu Hướng Fraud Rate & FPR 14 Ngày (%)
@@ -167,7 +172,6 @@ export default function ManagerDashboardPage() {
           </div>
         </div>
 
-        {/* Donut Chart */}
         <div className="glass-panel p-6 rounded-3xl border border-[#30adcd]/25 space-y-4 shadow-glow-blue">
           <h3 className="text-sm font-bold text-white border-b border-[#30adcd]/20 pb-3">
             Phân Bố Mức Độ Rủi Ro
@@ -199,14 +203,13 @@ export default function ManagerDashboardPage() {
                   }}
                   itemStyle={{ color: "#FFFFFF", fontWeight: "bold", fontSize: "12px" }}
                   labelStyle={{ color: "#30adcd", fontWeight: "bold", fontSize: "12px" }}
-                  formatter={(val: any, name: any) => [`${val} ca`, `Mức ${name}`]}
+                  formatter={(val: unknown, name: unknown) => [`${val} ca`, `Mức ${name}`]}
                 />
               </PieChart>
             </ResponsiveContainer>
           </div>
-          
+
           <div className="space-y-2 text-xs">
-            {/* { loop-1: hien thi phan bo tung muc do } */}
             {metrics.risk_distribution.map((item, idx) => {
               const itemColor = donutColors[item.level] || item.color;
               return (
@@ -221,9 +224,7 @@ export default function ManagerDashboardPage() {
             })}
           </div>
         </div>
-
       </div>
-
     </div>
   );
 }

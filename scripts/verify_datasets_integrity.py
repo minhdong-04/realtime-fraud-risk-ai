@@ -76,9 +76,8 @@ def main():
     print("="*85)
 
     artifacts = [
-        ("XGBoost / HistGB Model", ROOT / "backend/ml/artifacts/xgboost_hybrid_v1.0.0.joblib"),
-        ("Isolation Forest Anomaly Model", ROOT / "backend/ml/artifacts/isolation_forest_v1.0.0.joblib"),
-        ("StandardScaler Transformer", ROOT / "backend/ml/artifacts/scaler.joblib"),
+        ("XGBoost 8-Feature Model", ROOT / "backend/ml/artifacts/xgboost_hybrid_v1.0.0.joblib"),
+        ("Isolation Forest 8-Feature Model", ROOT / "backend/ml/artifacts/isolation_forest_v1.0.0.joblib"),
         ("Model Metadata JSON", ROOT / "backend/ml/artifacts/metadata.json"),
     ]
 

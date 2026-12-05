@@ -14,15 +14,6 @@ import {
   ArrowLeft, ShieldCheck, AlertTriangle, CheckCircle2, HelpCircle, Send, User, CreditCard, Clock, Lock, Eye
 } from "lucide-react";
 
-/**
- * {
- *   func   : CaseDetailPage
- *   desc   : Chi tiet ca rui ro kem Waterfall SHAP va form tham dinh kiem tra quyen RBAC
- *   input  : None
- *   output : JSX.Element
- *   loop   : 0 loops
- * }
- */
 export default function CaseDetailPage() {
   const params = useParams();
   const router = useRouter();
@@ -42,7 +33,10 @@ export default function CaseDetailPage() {
   useEffect(() => {
     fetchFraudCaseById(caseId)
       .then(setFraudCase)
-      .catch((err) => console.error(err))
+      .catch((err: unknown) => {
+        const msg = err instanceof Error ? err.message : "Không thể tải hồ sơ ca rủi ro.";
+        setErrorMsg(msg);
+      })
       .finally(() => setLoading(false));
   }, [caseId]);
 
@@ -65,9 +59,10 @@ export default function CaseDetailPage() {
       await submitAnalystReview(caseId, decision, reason);
       showNotification("success", "Thẩm Định Thành Công", `Đã ghi nhận kết quả ${decision} vào hồ sơ kiểm toán.`);
       router.push("/analyst");
-    } catch (err: any) {
-      setErrorMsg(err.message || "Gửi kết quả thẩm định thất bại.");
-      showNotification("error", "Lỗi Thao Tác", err.message || "Không thể lưu kết quả thẩm định.");
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Gửi kết quả thẩm định thất bại.";
+      setErrorMsg(msg);
+      showNotification("error", "Lỗi Thao Tác", msg);
     } finally {
       setSubmitting(false);
     }
@@ -78,7 +73,7 @@ export default function CaseDetailPage() {
   }
 
   if (!fraudCase) {
-    return <div className="p-12 text-center text-[#d1556c] font-sans">Không tìm thấy ca rủi ro tương ứng.</div>;
+    return <div className="p-12 text-center text-[#d1556c] font-sans">{errorMsg || "Không tìm thấy ca rủi ro tương ứng."}</div>;
   }
 
   const txn = fraudCase.transaction;
@@ -93,8 +88,6 @@ export default function CaseDetailPage() {
 
   return (
     <div className="space-y-6" suppressHydrationWarning>
-      
-      {/* RBAC Notice if not Analyst */}
       {!isAnalyst && (
         <div className="p-4 rounded-2xl bg-[#565ac4]/15 border border-[#565ac4]/40 flex items-center justify-between text-xs text-[#eeeff9]">
           <span className="flex items-center gap-2 font-bold">
@@ -107,7 +100,6 @@ export default function CaseDetailPage() {
         </div>
       )}
 
-      {/* Header Bar */}
       <div className="flex items-center justify-between glass-panel p-6 rounded-3xl border border-[#30adcd]/25 shadow-glow-blue">
         <div className="flex items-center gap-4">
           <Link
@@ -130,13 +122,8 @@ export default function CaseDetailPage() {
         </div>
       </div>
 
-      {/* Grid: 2 Columns */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
-        {/* Left Column: Transaction Details & SHAP */}
         <div className="lg:col-span-2 space-y-6">
-          
-          {/* Card Info */}
           <div className="glass-panel p-6 rounded-3xl border border-[#30adcd]/25 space-y-4 shadow-glow-blue">
             <h2 className="text-sm font-bold text-white border-b border-[#30adcd]/20 pb-3 flex items-center gap-2">
               <User className="w-4 h-4 text-[#30adcd]" /> Chi Tiết Giao Dịch
@@ -150,11 +137,11 @@ export default function CaseDetailPage() {
               </div>
               <div>
                 <span className="text-slate-400 block mb-1">Tài Khoản Gửi</span>
-                <span className="font-mono text-white font-bold">{txn?.accountId || "ACC-89104"}</span>
+                <span className="font-mono text-white font-bold">{txn?.accountId || txn?.account_id || "N/A"}</span>
               </div>
               <div>
                 <span className="text-slate-400 block mb-1">Mã Đơn Vị (Merchant)</span>
-                <span className="font-mono text-white font-bold">{txn?.merchantId || "MERCH-VN-92"}</span>
+                <span className="font-mono text-white font-bold">{txn?.merchantId || txn?.merchant_id || "N/A"}</span>
               </div>
               <div>
                 <span className="text-slate-400 block mb-1">Trạng Thái Ca</span>
@@ -165,22 +152,16 @@ export default function CaseDetailPage() {
             </div>
           </div>
 
-          {/* SHAP Chart */}
           <ShapChart features={fraudCase.shapValues || fraudCase.shap_values || []} />
-
         </div>
 
-        {/* Right Column: Review Submission Form */}
         <div className="glass-panel p-6 rounded-3xl border border-[#30adcd]/25 h-fit space-y-5 shadow-glow-blue">
           <div className="flex items-center gap-2 border-b border-[#30adcd]/20 pb-3">
             <ShieldCheck className="w-5 h-5 text-[#30adcd]" />
-            <h2 className="text-base font-bold text-white">
-              Quyết Định Thẩm Định
-            </h2>
+            <h2 className="text-base font-bold text-white">Quyết Định Thẩm Định</h2>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-5">
-            
             <div className="space-y-2">
               <label className="text-xs font-bold uppercase tracking-wider text-[#30adcd] block">
                 Chọn Kết Quả Phê Duyệt
@@ -230,12 +211,12 @@ export default function CaseDetailPage() {
               </div>
             </div>
 
-            {/* Textarea Reason */}
             <div className="space-y-1.5">
               <label className="text-xs font-bold uppercase tracking-wider text-[#30adcd] block">
                 Lý Do Giải Trình (Audit Trail) <span className="text-[#d1556c]">*</span>
               </label>
               <textarea
+                name="reason"
                 rows={4}
                 disabled={!isAnalyst}
                 value={reason}
@@ -252,7 +233,6 @@ export default function CaseDetailPage() {
               </div>
             )}
 
-            {/* Submit Button */}
             <button
               type="submit"
               disabled={submitting || !isAnalyst}
@@ -270,13 +250,9 @@ export default function CaseDetailPage() {
                 </>
               )}
             </button>
-
           </form>
-
         </div>
-
       </div>
-
     </div>
   );
 }
