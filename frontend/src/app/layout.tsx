@@ -1,14 +1,29 @@
 import "@/lib/suppress-hydration";
 import "./globals.css";
+import { Be_Vietnam_Pro, JetBrains_Mono } from "next/font/google";
 import { Navbar } from "@/components/Navbar";
 import { NotificationProvider } from "@/components/NotificationProvider";
 import { AuthProvider } from "@/components/AuthProvider";
 import { ClientOnly } from "@/components/ClientOnly";
 
+const beVietnamPro = Be_Vietnam_Pro({
+  subsets: ["vietnamese", "latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-sans",
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["vietnamese", "latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-mono",
+  display: "swap",
+});
+
 /**
  * {
  *   func   : RootLayout
- *   desc   : Khung giao dien goc bao boc toan bo he thong, su dung module suppress-hydration va ClientOnly
+ *   desc   : Khung giao dien goc bao boc toan bo he thong, tai font Be Vietnam Pro va JetBrains Mono qua next/font
  *   input  : children (React.ReactNode)
  *   output : JSX.Element
  *   loop   : 0 loops
@@ -20,7 +35,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="vi" className="dark" suppressHydrationWarning>
+    <html
+      lang="vi"
+      className={`dark ${beVietnamPro.variable} ${jetbrainsMono.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         <title>SentinelRisk AI — Real-Time Fraud Detection Platform</title>
         <meta
@@ -29,22 +48,25 @@ export default function RootLayout({
         />
       </head>
       <body
-        className="min-h-screen bg-[#080C14] text-white antialiased selection:bg-[#30adcd] selection:text-white relative overflow-x-hidden font-sans"
+        className="min-h-screen bg-[#0B111B] text-[#F1F5F9] antialiased selection:bg-[#0E7490] selection:text-[#F1F5F9] relative overflow-x-hidden font-sans"
         suppressHydrationWarning
       >
         <ClientOnly>
-          {/* Background Ambient Glow tu ma mau Blue #30adcd & Purple #565ac4 */}
-          <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden" suppressHydrationWarning>
-            <div className="absolute -top-40 left-1/4 w-96 h-96 bg-[#30adcd]/15 rounded-full blur-3xl" suppressHydrationWarning />
-            <div className="absolute top-1/3 -right-20 w-80 h-80 bg-[#565ac4]/15 rounded-full blur-3xl" suppressHydrationWarning />
-            <div className="absolute bottom-10 left-10 w-96 h-96 bg-[#2cb285]/10 rounded-full blur-3xl" suppressHydrationWarning />
-          </div>
-
           <AuthProvider>
             <NotificationProvider>
               <div className="relative z-10" suppressHydrationWarning>
+                <a
+                  href="#main-content"
+                  className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-[#0E7490] focus:text-white focus:text-sm focus:font-semibold"
+                >
+                  Bỏ qua đến nội dung chính
+                </a>
                 <Navbar />
-                <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8" suppressHydrationWarning>
+                <main
+                  id="main-content"
+                  className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8"
+                  suppressHydrationWarning
+                >
                   {children}
                 </main>
               </div>

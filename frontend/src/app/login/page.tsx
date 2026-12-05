@@ -6,8 +6,17 @@ import { useRouter } from "next/navigation";
 import { useAuth, DEMO_MODE } from "@/components/AuthProvider";
 import { useNotification } from "@/components/NotificationProvider";
 import { UserRole } from "@/types/fraud.types";
-import { Lock, Mail, ArrowRight, UserCheck, BarChart3, Cpu, Sparkles } from "lucide-react";
+import { Lock, Mail, ArrowRight, UserCheck, BarChart3, Cpu } from "lucide-react";
 
+/**
+ * {
+ *   func   : LoginPage
+ *   desc   : Trang xac thuc JWT va chon vai tro demo RBAC (chuan WCAG AA)
+ *   input  : None
+ *   output : JSX.Element
+ *   loop   : 1 loop — duyet danh sach 3 vai tro demo
+ * }
+ */
 export default function LoginPage() {
   const router = useRouter();
   const { login, quickLogin } = useAuth();
@@ -16,35 +25,42 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
 
   const handleManualLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || !password) return;
+    if (!email.trim() || !password) return;
 
     setLoading(true);
-    const success = await login(email, password);
+    setErrorMsg("");
+    const success = await login(email.trim(), password);
     setLoading(false);
 
     if (success) {
-      showNotification("success", "Đăng Nhập Thành Công", `Chào mừng bạn trở lại, ${email}! Mã JWT Token đã được cấp.`);
+      showNotification("success", "Đăng Nhập Thành Công", `Chào mừng ${email.trim()}! Mã JWT Token đã được cấp.`);
       if (email.includes("manager")) router.push("/manager");
       else if (email.includes("ml")) router.push("/ml-engineer");
       else router.push("/analyst");
     } else {
-      showNotification("error", "Đăng Nhập Thất Bại", "Email hoặc mật khẩu không chính xác.");
+      const msg = "Email hoặc mật khẩu không chính xác. Vui lòng kiểm tra lại thông tin.";
+      setErrorMsg(msg);
+      showNotification("error", "Đăng Nhập Thất Bại", msg);
     }
   };
 
   const handleQuickRoleSelect = async (role: UserRole, targetRoute: string, roleName: string) => {
     setLoading(true);
+    setErrorMsg("");
     const success = await quickLogin(role);
     setLoading(false);
 
     if (success) {
-      showNotification("success", `Kích Hoạt Vai Trò: ${roleName}`, "Đã tạo phiên làm việc JWT hợp lệ và cấp quyền RBAC tương ứng.");
+      showNotification("success", `Kích Hoạt Vai Trò: ${roleName}`, "Đã tạo phiên làm việc JWT hợp lệ và cấp quyền RBAC.");
       router.push(targetRoute);
     } else {
-      showNotification("error", "Lỗi Cấp Quyền", "Không thể tạo phiên làm việc JWT cho vai trò này.");
+      const msg = "Không thể tạo phiên làm việc JWT cho vai trò này.";
+      setErrorMsg(msg);
+      showNotification("error", "Lỗi Cấp Quyền", msg);
     }
   };
 
@@ -52,127 +68,144 @@ export default function LoginPage() {
     {
       role: "ANALYST" as UserRole,
       title: "Fraud Analyst",
-      email: "analyst@fraud-platform.com",
       route: "/analyst",
       icon: UserCheck,
-      color: "border-[#30adcd]/40 hover:border-[#30adcd] shadow-glow-blue",
-      btnBg: "bg-[#30adcd]/20 text-[#30adcd] hover:bg-[#30adcd] hover:text-white",
-      desc: "Kiểm tra hàng đợi, thẩm định ca rủi ro và xem giải thích SHAP",
+      accentText: "text-[#60B6DF]",
+      btnClass: "bg-[#0E7490] hover:bg-[#155E75] text-white",
+      desc: "Kiểm tra hàng đợi, thẩm định ca rủi ro và xem giải thích SHAP.",
     },
     {
       role: "MANAGER" as UserRole,
       title: "Risk Manager",
-      email: "manager@fraud-platform.com",
       route: "/manager",
       icon: BarChart3,
-      color: "border-[#2cb285]/40 hover:border-[#2cb285] shadow-glow-green",
-      btnBg: "bg-[#2cb285]/20 text-[#2cb285] hover:bg-[#2cb285] hover:text-white",
-      desc: "Theo dõi KPI thời gian thực, Fraud Rate, FPR và xuất báo cáo CSV",
+      accentText: "text-[#4ADE9E]",
+      btnClass: "bg-[#047857] hover:bg-[#065F46] text-white",
+      desc: "Theo dõi KPI thời gian thực, Fraud Rate, FPR và xuất báo cáo CSV.",
     },
     {
       role: "ML_ENGINEER" as UserRole,
       title: "MLOps Engineer",
-      email: "mlengineer@fraud-platform.com",
       route: "/ml-engineer",
       icon: Cpu,
-      color: "border-[#565ac4]/40 hover:border-[#565ac4] shadow-glow-purple",
-      btnBg: "bg-[#565ac4]/20 text-[#9b9eed] hover:bg-[#565ac4] hover:text-white",
-      desc: "Quản lý Model Registry, đối sánh Champion vs Candidate và Promote",
+      accentText: "text-[#A5B4FC]",
+      btnClass: "bg-[#4338CA] hover:bg-[#3730A3] text-white",
+      desc: "Quản lý Model Registry, đối sánh Champion vs Candidate và Promote.",
     },
   ];
 
   return (
-    <div className="min-h-[80vh] flex flex-col items-center justify-center p-4">
-      <div className="w-full max-w-4xl space-y-8">
-        <div className="text-center space-y-3">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#30adcd]/15 border border-[#30adcd]/30 text-[#30adcd] text-xs font-bold shadow-glow-blue">
-            <Sparkles className="w-3.5 h-3.5" /> SentinelRisk AI • Hệ Thống Xác Thực & Phân Quyền RBAC
-          </div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
+    <div className="w-full min-w-0 min-h-[80vh] flex flex-col items-center justify-center py-6 px-0 sm:px-2 overflow-x-hidden">
+      <div className="w-full max-w-4xl min-w-0 space-y-8">
+        <div className="text-center space-y-2.5">
+          <h1 className="text-2xl sm:text-3xl font-bold text-[#F1F5F9] tracking-tight">
             Đăng Nhập Cổng Điều Hành Rủi Ro
           </h1>
-          <p className="text-sm text-slate-400 max-w-lg mx-auto">
-            Hệ thống bảo mật ngân hàng sử dụng chuẩn mã hóa JWT Token (HS256) và phân quyền 3 tầng vai trò độc lập
+          <p className="text-sm text-[#94A3B8] max-w-lg mx-auto">
+            Hệ thống bảo mật sử dụng chuẩn mã hóa JWT Token (HS256) và phân quyền 3 tầng vai trò độc lập
           </p>
         </div>
 
-        {DEMO_MODE && <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          {demoRoles.map((item) => {
-            const Icon = item.icon;
-            return (
-              <div
-                key={item.role}
-                className={`glass-panel p-5 rounded-3xl border transition-all duration-300 flex flex-col justify-between space-y-4 ${item.color}`}
-              >
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="p-2.5 rounded-2xl bg-white/5 border border-white/10">
-                      <Icon className="w-5 h-5 text-white" />
-                    </span>
-                    <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-white/10 text-slate-300 font-bold">
-                      {item.role}
-                    </span>
-                  </div>
-                  <h3 className="text-base font-extrabold text-white">{item.title}</h3>
-                  <p className="text-xs text-slate-400 leading-relaxed">{item.desc}</p>
-                </div>
-
-                <button
-                  disabled={loading}
-                  onClick={() => handleQuickRoleSelect(item.role, item.route, item.title)}
-                  className={`w-full py-2.5 px-4 rounded-2xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${item.btnBg}`}
+        {DEMO_MODE && (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 min-w-0">
+            {/* { loop-1: duyet qua 3 vai tro demo } */}
+            {demoRoles.map((item) => {
+              const Icon = item.icon;
+              return (
+                <div
+                  key={item.role}
+                  className="surface-card w-full min-w-0 p-5 rounded-xl hover:border-[#334764] transition-colors flex flex-col justify-between space-y-4"
                 >
-                  Đăng Nhập 1-Chạm <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            );
-          })}
-        </div>}
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="p-2 rounded-lg bg-[#182233] border border-[#243247]">
+                        <Icon className={`w-5 h-5 ${item.accentText}`} strokeWidth={1.75} />
+                      </span>
+                      <span className="text-[11px] font-mono uppercase px-2 py-0.5 rounded-md bg-[#182233] border border-[#243247] text-[#CBD5E1] font-semibold">
+                        {item.role}
+                      </span>
+                    </div>
+                    <h2 className="text-base font-bold text-[#F1F5F9]">{item.title}</h2>
+                    <p className="text-xs text-[#94A3B8] leading-relaxed">{item.desc}</p>
+                  </div>
 
-        <div className="glass-panel p-6 sm:p-8 rounded-3xl border border-[#30adcd]/25 max-w-md mx-auto shadow-glow-blue space-y-5">
-          <div className="border-b border-[#30adcd]/20 pb-3 flex items-center gap-2 text-sm font-bold text-white">
-            <Lock className="w-4 h-4 text-[#30adcd]" /> Đăng Nhập Thủ Công Bằng Tài Khoản
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => handleQuickRoleSelect(item.role, item.route, item.title)}
+                    className={`w-full py-2.5 px-4 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed ${item.btnClass}`}
+                  >
+                    Đăng Nhập 1-Chạm <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        <div className="surface-card w-full min-w-0 p-5 sm:p-8 rounded-xl max-w-md mx-auto space-y-5">
+          <div className="border-b border-[#243247] pb-3 flex items-center gap-2 text-sm font-bold text-[#F1F5F9]">
+            <Lock className="w-4 h-4 text-[#60B6DF]" strokeWidth={1.75} />
+            <span>Đăng Nhập Thủ Công Bằng Tài Khoản</span>
           </div>
 
           <form onSubmit={handleManualLogin} className="space-y-4">
             <div className="space-y-1.5">
-              <label className="text-xs text-slate-300 font-medium">Địa chỉ Email</label>
+              <label htmlFor="login-email" className="block text-xs text-[#CBD5E1] font-semibold">
+                Địa chỉ Email
+              </label>
               <div className="relative">
-                <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                <Mail className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-3 pointer-events-none" strokeWidth={1.75} />
                 <input
+                  id="login-email"
                   type="email"
                   name="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="analyst@fraud-platform.com"
-                  className="w-full bg-[#080C14] border border-[#30adcd]/30 rounded-2xl py-2.5 pl-10 pr-4 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[#30adcd] transition-all"
+                  autoComplete="email"
+                  className="w-full min-w-0 bg-[#182233] border border-[#5B7192] rounded-lg py-2.5 pl-10 pr-4 text-sm text-[#F1F5F9] placeholder-[#94A3B8] focus:border-[#60B6DF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60B6DF] transition-colors"
                   required
                 />
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs text-slate-300 font-medium">Mật khẩu xác thực</label>
+              <label htmlFor="login-password" className="block text-xs text-[#CBD5E1] font-semibold">
+                Mật khẩu xác thực
+              </label>
               <div className="relative">
-                <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                <Lock className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-3 pointer-events-none" strokeWidth={1.75} />
                 <input
+                  id="login-password"
                   type="password"
                   name="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••••••"
+                  autoComplete="current-password"
                   required
-                  className="w-full bg-[#080C14] border border-[#30adcd]/30 rounded-2xl py-2.5 pl-10 pr-4 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[#30adcd] transition-all"
+                  className="w-full min-w-0 bg-[#182233] border border-[#5B7192] rounded-lg py-2.5 pl-10 pr-4 text-sm text-[#F1F5F9] placeholder-[#94A3B8] focus:border-[#60B6DF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60B6DF] transition-colors"
                 />
               </div>
             </div>
 
+            {errorMsg && (
+              <div
+                role="alert"
+                className="p-3 rounded-lg bg-[#BE123C]/15 border border-[#F28B9C]/40 text-[#F28B9C] text-xs font-medium"
+              >
+                {errorMsg}
+              </div>
+            )}
+
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3 bg-[#30adcd] hover:bg-[#2b9cb9] text-white rounded-2xl text-xs font-extrabold shadow-glow-blue transition-all flex items-center justify-center gap-2"
+              className="w-full py-2.5 px-4 bg-[#0E7490] hover:bg-[#155E75] text-white rounded-lg text-sm font-semibold transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
             >
-              {loading ? "Đang xác thực JWT..." : "Cấp Quyền & Vào Dashboard"} <ArrowRight className="w-4 h-4" />
+              {loading ? "Đang xác thực JWT..." : "Cấp Quyền & Vào Dashboard"}
+              <ArrowRight className="w-4 h-4" strokeWidth={1.75} />
             </button>
           </form>
         </div>

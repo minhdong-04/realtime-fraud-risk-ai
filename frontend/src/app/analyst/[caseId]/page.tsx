@@ -1,7 +1,7 @@
 "use client";
 
 import "@/lib/suppress-hydration";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { fetchFraudCaseById, submitAnalystReview } from "@/lib/api";
@@ -12,9 +12,48 @@ import { AccountHistoryCard } from "@/components/AccountHistoryCard";
 import { useNotification } from "@/components/NotificationProvider";
 import { useAuth } from "@/components/AuthProvider";
 import {
-  ArrowLeft, ShieldCheck, AlertTriangle, CheckCircle2, HelpCircle, Send, User, CreditCard, Clock, Lock, Eye
+  ArrowLeft, ShieldCheck, AlertTriangle, CheckCircle2, HelpCircle, Send, User, Lock, Eye, RefreshCw,
 } from "lucide-react";
 
+const DECISION_OPTIONS: Array<{
+  value: AnalystDecision;
+  label: string;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+  activeStyle: string;
+  iconColor: string;
+}> = [
+  {
+    value: "CONFIRMED_FRAUD",
+    label: "Xác Nhận Gian Lận (Confirmed Fraud)",
+    icon: AlertTriangle,
+    activeStyle: "bg-[#BE123C]/20 border-[#F28B9C] text-[#F1F5F9]",
+    iconColor: "text-[#F28B9C]",
+  },
+  {
+    value: "LEGITIMATE",
+    label: "Giao Dịch Hợp Lệ (Legitimate)",
+    icon: CheckCircle2,
+    activeStyle: "bg-[#047857]/20 border-[#4ADE9E] text-[#F1F5F9]",
+    iconColor: "text-[#4ADE9E]",
+  },
+  {
+    value: "NEED_MORE_INFO",
+    label: "Cần Thêm Thông Tin / Escalate",
+    icon: HelpCircle,
+    activeStyle: "bg-[#F3C669]/15 border-[#F3C669] text-[#F1F5F9]",
+    iconColor: "text-[#F3C669]",
+  },
+];
+
+/**
+ * {
+ *   func   : CaseDetailPage
+ *   desc   : Trang chi tiet ca gian lan, giai thich SHAP, lich su giao dich va phe duyet HITL
+ *   input  : None
+ *   output : JSX.Element
+ *   loop   : 1 loop — danh sach 3 lua chon quyet dinh tham dinh
+ * }
+ */
 export default function CaseDetailPage() {
   const params = useParams();
   const router = useRouter();
@@ -27,19 +66,26 @@ export default function CaseDetailPage() {
   const [submitting, setSubmitting] = useState(false);
   const [decision, setDecision] = useState<AnalystDecision>("CONFIRMED_FRAUD");
   const [reason, setReason] = useState("");
-  const [errorMsg, setErrorMsg] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [submitError, setSubmitError] = useState("");
 
   const isAnalyst = user?.role === "ANALYST";
 
-  useEffect(() => {
-    fetchFraudCaseById(caseId)
-      .then(setFraudCase)
-      .catch((err: unknown) => {
-        const msg = err instanceof Error ? err.message : "Không thể tải hồ sơ ca rủi ro.";
-        setErrorMsg(msg);
-      })
-      .finally(() => setLoading(false));
+  const loadCase = useCallback(async () => {
+    setLoading(true);
+    setLoadError("");
+    try {
+      setFraudCase(await fetchFraudCaseById(caseId));
+    } catch (err: unknown) {
+      setLoadError(err instanceof Error ? err.message : "Không thể tải hồ sơ ca rủi ro.");
+    } finally {
+      setLoading(false);
+    }
   }, [caseId]);
+
+  useEffect(() => {
+    loadCase();
+  }, [loadCase]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -47,22 +93,20 @@ export default function CaseDetailPage() {
       showNotification("error", "Quyền Hạn Bị Từ Chối (RBAC)", "Chỉ Chuyên viên Fraud Analyst mới có quyền thẩm định ca rủi ro!");
       return;
     }
-
     if (reason.trim().length < 10) {
-      setErrorMsg("Vui lòng nhập lý do giải trình thẩm định chi tiết (Tối thiểu 10 ký tự).");
+      setSubmitError("Vui lòng nhập lý do giải trình thẩm định chi tiết (Tối thiểu 10 ký tự).");
       return;
     }
 
     setSubmitting(true);
-    setErrorMsg("");
-
+    setSubmitError("");
     try {
-      await submitAnalystReview(caseId, decision, reason);
+      await submitAnalystReview(caseId, decision, reason.trim());
       showNotification("success", "Thẩm Định Thành Công", `Đã ghi nhận kết quả ${decision} vào hồ sơ kiểm toán.`);
       router.push("/analyst");
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Gửi kết quả thẩm định thất bại.";
-      setErrorMsg(msg);
+      setSubmitError(msg);
       showNotification("error", "Lỗi Thao Tác", msg);
     } finally {
       setSubmitting(false);
@@ -70,11 +114,32 @@ export default function CaseDetailPage() {
   };
 
   if (loading) {
-    return <div className="p-12 text-center text-slate-400 font-sans">Đang tải hồ sơ điều tra ca rủi ro...</div>;
+    return (
+      <div role="status" className="surface-card rounded-xl p-12 text-center space-y-3">
+        <RefreshCw className="w-6 h-6 animate-spin text-[#60B6DF] mx-auto" strokeWidth={1.75} />
+        <p className="text-sm font-medium text-[#CBD5E1]">Đang tải hồ sơ điều tra ca rủi ro...</p>
+      </div>
+    );
   }
 
   if (!fraudCase) {
-    return <div className="p-12 text-center text-[#d1556c] font-sans">{errorMsg || "Không tìm thấy ca rủi ro tương ứng."}</div>;
+    return (
+      <div className="surface-card rounded-xl p-10 text-center space-y-4 max-w-lg mx-auto">
+        <AlertTriangle className="w-8 h-8 text-[#F28B9C] mx-auto" strokeWidth={1.75} />
+        <div className="space-y-1">
+          <h1 className="text-lg font-bold text-[#F1F5F9]">Không Thể Mở Hồ Sơ Ca Rủi Ro</h1>
+          <p className="text-sm text-[#94A3B8]">{loadError || "Không tìm thấy ca rủi ro tương ứng."}</p>
+        </div>
+        <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+          <button type="button" onClick={loadCase} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0E7490] hover:bg-[#155E75] text-white text-xs font-semibold transition-colors cursor-pointer">
+            <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} /> Thử Lại
+          </button>
+          <Link href="/analyst" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#182233] hover:bg-[#1E2B40] border border-[#5B7192] text-[#F1F5F9] text-xs font-semibold transition-colors">
+            <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.75} /> Quay Lại Hàng Đợi
+          </Link>
+        </div>
+      </div>
+    );
   }
 
   const txn = fraudCase.transaction;
@@ -82,7 +147,7 @@ export default function CaseDetailPage() {
   const rLevel = fraudCase.riskLevel || fraudCase.risk_level || "HIGH";
   const rScore = fraudCase.riskScore ?? fraudCase.risk_score ?? 85;
   const createdStr = fraudCase.createdAt || fraudCase.created_at;
-  const validTime = createdStr && !isNaN(new Date(createdStr).getTime()) ? new Date(createdStr).toLocaleString() : "Vừa xong";
+  const validTime = createdStr && !isNaN(new Date(createdStr).getTime()) ? new Date(createdStr).toLocaleString("vi-VN") : "Vừa xong";
   const amount = Number(txn?.amount ?? 0);
   const currency = txn?.currency || "VND";
   const channel = txn?.channel || "MOBILE";
@@ -90,65 +155,52 @@ export default function CaseDetailPage() {
   return (
     <div className="space-y-6" suppressHydrationWarning>
       {!isAnalyst && (
-        <div className="p-4 rounded-2xl bg-[#565ac4]/15 border border-[#565ac4]/40 flex items-center justify-between text-xs text-[#eeeff9]">
-          <span className="flex items-center gap-2 font-bold">
-            <Eye className="w-4 h-4 text-[#9b9eed]" />
-            Chế độ Quan Sát Viên — Bạn đang đăng nhập với vai trò {user?.role}. Chỉ Chuyên viên Fraud Analyst mới có quyền thẩm định ca này.
+        <div className="p-4 rounded-xl bg-[#4338CA]/15 border border-[#A5B4FC]/40 flex flex-wrap items-center justify-between gap-3 text-xs text-[#CBD5E1]">
+          <span className="flex items-center gap-2 font-semibold text-[#F1F5F9]">
+            <Eye className="w-4 h-4 text-[#A5B4FC]" strokeWidth={1.75} />
+            Chế độ Quan Sát Viên — Vai trò hiện tại: {user?.role || "Chưa đăng nhập"}. Chỉ Fraud Analyst mới có quyền thẩm định.
           </span>
-          <span className="px-2.5 py-1 rounded-full bg-[#565ac4]/30 text-white font-mono font-bold">
-            Read-Only
-          </span>
+          <span className="px-2.5 py-1 rounded-md bg-[#4338CA]/30 text-[#A5B4FC] border border-[#A5B4FC]/40 font-mono font-semibold">Read-Only</span>
         </div>
       )}
 
-      <div className="flex items-center justify-between glass-panel p-6 rounded-3xl border border-[#30adcd]/25 shadow-glow-blue">
-        <div className="flex items-center gap-4">
-          <Link
-            href="/analyst"
-            className="p-2.5 rounded-2xl bg-[#080C14] hover:bg-[#30adcd]/15 border border-[#30adcd]/30 text-slate-300 hover:text-white transition-all shadow-sm"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </Link>
-          <div>
-            <h1 className="text-xl font-extrabold text-white flex items-center gap-3">
-              Hồ Sơ Ca Gian Lận: {txnId}
-              <RiskBadge level={rLevel} score={rScore} />
-            </h1>
-            <p className="text-xs text-slate-400 mt-1 flex items-center gap-3" suppressHydrationWarning>
-              <span className="flex items-center gap-1"><Clock className="w-3.5 h-3.5 text-[#30adcd]" /> {validTime}</span>
-              <span className="text-slate-600">•</span>
-              <span className="flex items-center gap-1"><CreditCard className="w-3.5 h-3.5 text-[#30adcd]" /> Kênh: {channel}</span>
-            </p>
+      <div className="flex flex-wrap items-center gap-4 surface-card p-6 rounded-xl">
+        <Link href="/analyst" aria-label="Quay lại hàng đợi thẩm định" className="p-2.5 rounded-lg bg-[#182233] hover:bg-[#1E2B40] border border-[#5B7192] text-[#CBD5E1] hover:text-[#F1F5F9] transition-colors">
+          <ArrowLeft className="w-4 h-4" strokeWidth={1.75} />
+        </Link>
+        <div>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-lg sm:text-xl font-bold text-[#F1F5F9] font-mono tabular-nums">Hồ Sơ Ca Gian Lận: {txnId}</h1>
+            <RiskBadge level={rLevel} score={rScore} />
           </div>
+          <p className="text-xs text-[#94A3B8] mt-1 tabular-nums" suppressHydrationWarning>
+            Thời điểm tạo: {validTime} • Kênh: <span className="text-[#CBD5E1] font-semibold">{channel}</span>
+          </p>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">
-          <div className="glass-panel p-6 rounded-3xl border border-[#30adcd]/25 space-y-4 shadow-glow-blue">
-            <h2 className="text-sm font-bold text-white border-b border-[#30adcd]/20 pb-3 flex items-center gap-2">
-              <User className="w-4 h-4 text-[#30adcd]" /> Chi Tiết Giao Dịch
+          <div className="surface-card p-6 rounded-xl space-y-4">
+            <h2 className="text-sm font-bold text-[#F1F5F9] border-b border-[#243247] pb-3 flex items-center gap-2">
+              <User className="w-4 h-4 text-[#60B6DF]" strokeWidth={1.75} /> Chi Tiết Giao Dịch
             </h2>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
               <div>
-                <span className="text-slate-400 block mb-1">Số Tiền</span>
-                <span className="font-extrabold text-[#30adcd] font-mono text-sm" suppressHydrationWarning>
-                  {amount.toLocaleString("vi-VN")} {currency}
-                </span>
+                <span className="text-[#94A3B8] block mb-1">Số Tiền</span>
+                <span className="font-bold text-[#60B6DF] font-sans tabular-nums text-sm" suppressHydrationWarning>{amount.toLocaleString("vi-VN")} {currency}</span>
               </div>
               <div>
-                <span className="text-slate-400 block mb-1">Tài Khoản Gửi</span>
-                <span className="font-mono text-white font-bold">{txn?.accountId || txn?.account_id || "N/A"}</span>
+                <span className="text-[#94A3B8] block mb-1">Tài Khoản Gửi</span>
+                <span className="font-mono tabular-nums text-[#F1F5F9] font-semibold">{txn?.accountId || txn?.account_id || "N/A"}</span>
               </div>
               <div>
-                <span className="text-slate-400 block mb-1">Mã Đơn Vị (Merchant)</span>
-                <span className="font-mono text-white font-bold">{txn?.merchantId || txn?.merchant_id || "N/A"}</span>
+                <span className="text-[#94A3B8] block mb-1">Mã Đơn Vị (Merchant)</span>
+                <span className="font-mono tabular-nums text-[#F1F5F9] font-semibold">{txn?.merchantId || txn?.merchant_id || "N/A"}</span>
               </div>
               <div>
-                <span className="text-slate-400 block mb-1">Trạng Thái Ca</span>
-                <span className="font-mono px-2.5 py-0.5 rounded-full bg-[#30adcd]/15 text-[#30adcd] border border-[#30adcd]/30 font-bold">
-                  {fraudCase.status}
-                </span>
+                <span className="text-[#94A3B8] block mb-1">Trạng Thái Ca</span>
+                <span className="inline-block font-mono px-2.5 py-0.5 rounded-md bg-[#0E7490]/20 text-[#60B6DF] border border-[#60B6DF]/35 font-semibold">{fraudCase.status}</span>
               </div>
             </div>
           </div>
@@ -157,99 +209,74 @@ export default function CaseDetailPage() {
           <AccountHistoryCard history={fraudCase.history || []} />
         </div>
 
-        <div className="glass-panel p-6 rounded-3xl border border-[#30adcd]/25 h-fit space-y-5 shadow-glow-blue">
-          <div className="flex items-center gap-2 border-b border-[#30adcd]/20 pb-3">
-            <ShieldCheck className="w-5 h-5 text-[#30adcd]" />
-            <h2 className="text-base font-bold text-white">Quyết Định Thẩm Định</h2>
+        <div className="surface-card p-6 rounded-xl h-fit space-y-5">
+          <div className="flex items-center gap-2 border-b border-[#243247] pb-3">
+            <ShieldCheck className="w-5 h-5 text-[#60B6DF]" strokeWidth={1.75} />
+            <h2 className="text-base font-bold text-[#F1F5F9]">Quyết Định Thẩm Định</h2>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-5">
             <div className="space-y-2">
-              <label className="text-xs font-bold uppercase tracking-wider text-[#30adcd] block">
+              <span id="decision-group-label" className="text-xs font-semibold uppercase tracking-wider text-[#94A3B8] block">
                 Chọn Kết Quả Phê Duyệt
-              </label>
-              <div className="space-y-2.5">
-                <button
-                  type="button"
-                  disabled={!isAnalyst}
-                  onClick={() => setDecision("CONFIRMED_FRAUD")}
-                  className={`w-full flex items-center gap-3 p-3.5 rounded-2xl border text-xs font-bold transition-all disabled:opacity-50 ${
-                    decision === "CONFIRMED_FRAUD"
-                      ? "bg-[#d1556c]/20 border-[#d1556c] text-[#faeef0] shadow-glow-red"
-                      : "bg-[#080C14] border-slate-800 text-slate-400 hover:text-white"
-                  }`}
-                >
-                  <AlertTriangle className="w-4 h-4 text-[#d1556c]" />
-                  Xác Nhận Gian Lận (Confirmed Fraud)
-                </button>
-
-                <button
-                  type="button"
-                  disabled={!isAnalyst}
-                  onClick={() => setDecision("LEGITIMATE")}
-                  className={`w-full flex items-center gap-3 p-3.5 rounded-2xl border text-xs font-bold transition-all disabled:opacity-50 ${
-                    decision === "LEGITIMATE"
-                      ? "bg-[#2cb285]/20 border-[#2cb285] text-[#eaf7f3] shadow-glow-green"
-                      : "bg-[#080C14] border-slate-800 text-slate-400 hover:text-white"
-                  }`}
-                >
-                  <CheckCircle2 className="w-4 h-4 text-[#2cb285]" />
-                  Giao Dịch Hợp Lệ (Legitimate)
-                </button>
-
-                <button
-                  type="button"
-                  disabled={!isAnalyst}
-                  onClick={() => setDecision("NEED_MORE_INFO")}
-                  className={`w-full flex items-center gap-3 p-3.5 rounded-2xl border text-xs font-bold transition-all disabled:opacity-50 ${
-                    decision === "NEED_MORE_INFO"
-                      ? "bg-[#f4d4b2]/20 border-[#b79f86] text-[#fefbf7]"
-                      : "bg-[#080C14] border-slate-800 text-slate-400 hover:text-white"
-                  }`}
-                >
-                  <HelpCircle className="w-4 h-4 text-[#f4d4b2]" />
-                  Cần Thêm Thông Tin / Escalate
-                </button>
+              </span>
+              <div role="radiogroup" aria-labelledby="decision-group-label" className="space-y-2.5">
+                {/* { loop-1: danh sach 3 quyet dinh tham dinh } */}
+                {DECISION_OPTIONS.map((opt) => {
+                  const Icon = opt.icon;
+                  const selected = decision === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      disabled={!isAnalyst}
+                      onClick={() => setDecision(opt.value)}
+                      className={`w-full flex items-center gap-3 p-3.5 rounded-lg border text-xs font-semibold text-left transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed ${
+                        selected ? opt.activeStyle : "bg-[#182233] border-[#5B7192] text-[#CBD5E1] hover:border-[#60B6DF] hover:text-[#F1F5F9]"
+                      }`}
+                    >
+                      <Icon className={`w-4 h-4 shrink-0 ${opt.iconColor}`} strokeWidth={1.75} />
+                      <span>{opt.label}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold uppercase tracking-wider text-[#30adcd] block">
-                Lý Do Giải Trình (Audit Trail) <span className="text-[#d1556c]">*</span>
+              <label htmlFor="audit-reason" className="text-xs font-semibold uppercase tracking-wider text-[#94A3B8] block">
+                Lý Do Giải Trình (Audit Trail) <span className="text-[#F28B9C]">*</span>
               </label>
               <textarea
+                id="audit-reason"
                 name="reason"
                 rows={4}
                 disabled={!isAnalyst}
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="Nhập căn cứ phân tích dựa trên sự đóng góp đặc trưng SHAP..."
-                className="w-full p-3.5 rounded-2xl bg-[#080C14] border border-[#30adcd]/25 text-white text-xs focus:outline-none focus:border-[#30adcd] shadow-inner disabled:opacity-50"
+                className="w-full p-3.5 rounded-lg bg-[#182233] border border-[#5B7192] text-[#F1F5F9] placeholder-[#94A3B8] text-xs focus:border-[#60B6DF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60B6DF] disabled:opacity-50 transition-colors"
               />
-              <span className="text-[11px] text-slate-400 block text-right font-mono">Tối thiểu 10 ký tự</span>
+              <span className="text-[11px] text-[#94A3B8] block text-right font-mono tabular-nums">{reason.trim().length}/10+ ký tự</span>
             </div>
 
-            {errorMsg && (
-              <div className="p-3 rounded-xl bg-[#d1556c]/15 border border-[#d1556c]/40 text-[#faeef0] text-xs font-bold">
-                {errorMsg}
-              </div>
+            {submitError && (
+              <div role="alert" className="p-3 rounded-lg bg-[#BE123C]/15 border border-[#F28B9C]/40 text-[#F28B9C] text-xs font-semibold">{submitError}</div>
             )}
 
             <button
               type="submit"
               disabled={submitting || !isAnalyst}
-              className="w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-[#30adcd] hover:bg-[#2b9cb9] text-white font-bold text-xs shadow-glow-blue transition-all disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+              className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-lg bg-[#0E7490] hover:bg-[#155E75] text-white font-semibold text-xs transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
             >
               {!isAnalyst ? (
-                <>
-                  <Lock className="w-4 h-4" /> Chỉ Analyst Mới Có Quyền Phê Duyệt
-                </>
+                <><Lock className="w-4 h-4" strokeWidth={1.75} /> Chỉ Analyst Mới Có Quyền Phê Duyệt</>
               ) : submitting ? (
                 "Đang Gửi..."
               ) : (
-                <>
-                  <Send className="w-4 h-4" /> Xác Nhận & Ghi Nhật Ký
-                </>
+                <><Send className="w-4 h-4" strokeWidth={1.75} /> Xác Nhận &amp; Ghi Nhật Ký</>
               )}
             </button>
           </form>

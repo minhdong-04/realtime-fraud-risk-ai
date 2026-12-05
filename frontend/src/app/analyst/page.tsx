@@ -2,18 +2,27 @@
 
 import "@/lib/suppress-hydration";
 import React, { useEffect, useState, useCallback, useRef } from "react";
-import Link from "next/link";
 import { fetchFraudCases } from "@/lib/api";
-import { FraudCase, RiskLevel } from "@/types/fraud.types";
-import { RiskBadge } from "@/components/RiskBadge";
+import { FraudCase } from "@/types/fraud.types";
 import { useNotification } from "@/components/NotificationProvider";
 import { PaySimSimulatorModal } from "@/components/PaySimSimulatorModal";
+import { FraudQueueTable } from "@/components/FraudQueueTable";
 import { useFraudCasesWebSocket } from "@/hooks/useFraudCasesWebSocket";
-import { RefreshCw, ChevronRight, ChevronLeft, ShieldAlert, Clock, Filter, CreditCard, Zap, Wifi } from "lucide-react";
+import { RefreshCw, ShieldAlert, Filter, Zap, Wifi } from "lucide-react";
 
+/**
+ * {
+ *   func   : AnalystQueuePage
+ *   desc   : Hang doi tham dinh giao dich rui ro cho Chuyen vien (Cursor Keyset & Live WebSocket)
+ *   input  : None
+ *   output : JSX.Element
+ *   loop   : 2 loops — danh sach bo loc muc rui ro & trang thai
+ * }
+ */
 export default function AnalystQueuePage() {
   const [cases, setCases] = useState<FraudCase[]>([]);
   const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState("");
   const [levelFilter, setLevelFilter] = useState<string>("ALL");
   const [statusFilter, setStatusFilter] = useState<string>("OPEN");
   const [currentCursor, setCurrentCursor] = useState<string | null>(null);
@@ -26,34 +35,53 @@ export default function AnalystQueuePage() {
 
   const { showNotification } = useNotification();
 
-  const loadData = useCallback(async (cursor: string | null = null, isManual = false) => {
-    setLoading(true);
-    try {
-      const res = await fetchFraudCases(levelFilter, statusFilter, cursor, 15);
-      setCases(res.items);
-      setNextCursor(res.next_cursor);
-      setHasMore(res.has_more);
-      setTotalCount(res.total_count || res.items.length);
-      setCurrentCursor(cursor);
-      currentCursorRef.current = cursor;
-      if (isManual) {
-        showNotification("info", "Đồng Bộ Hàng Đợi", `Đã tải lại ${res.items.length} ca rủi ro qua Cursor Keyset.`);
+  const loadData = useCallback(
+    async (cursor: string | null = null, isManual = false) => {
+      setLoading(true);
+      setErrorMsg("");
+      try {
+        const res = await fetchFraudCases(levelFilter, statusFilter, cursor, 15);
+        setCases(res.items);
+        setNextCursor(res.next_cursor);
+        setHasMore(res.has_more);
+        setTotalCount(res.total_count || res.items.length);
+        setCurrentCursor(cursor);
+        currentCursorRef.current = cursor;
+        if (isManual) {
+          showNotification("info", "Đồng Bộ Hàng Đợi", `Đã tải lại ${res.items.length} ca rủi ro qua Cursor Keyset.`);
+        }
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : "Không thể kết nối đến máy chủ API.";
+        setErrorMsg(msg);
+        showNotification("error", "Lỗi Đồng Bộ", msg);
+      } finally {
+        setLoading(false);
       }
-    } catch {
-      showNotification("error", "Lỗi Đồng Bộ", "Không thể kết nối đến máy chủ API.");
-    } finally {
-      setLoading(false);
-    }
-  }, [levelFilter, statusFilter, showNotification]);
+    },
+    [levelFilter, statusFilter, showNotification]
+  );
 
   useEffect(() => {
     setCursorHistory([]);
     loadData(null, false);
   }, [levelFilter, statusFilter, loadData]);
 
+  useEffect(() => {
+    const handlePaySimUpdated = () => {
+      setCursorHistory([]);
+      loadData(null, false);
+    };
+    window.addEventListener("sentinel:paysim-updated", handlePaySimUpdated);
+    return () => window.removeEventListener("sentinel:paysim-updated", handlePaySimUpdated);
+  }, [loadData]);
+
   const handleWsCase = useCallback(
     (msg: { transaction_id?: string; risk_score?: number; risk_level?: string }) => {
-      showNotification("warning", "Ca Rủi Ro Mới (Live)", `Giao dịch ${msg.transaction_id} — Điểm ${msg.risk_score} (${msg.risk_level})`);
+      showNotification(
+        "warning",
+        "Ca Rủi Ro Mới (Live)",
+        `Giao dịch ${msg.transaction_id} — Điểm ${msg.risk_score} (${msg.risk_level})`
+      );
       if (currentCursorRef.current === null) {
         loadData(null, false);
       }
@@ -80,42 +108,61 @@ export default function AnalystQueuePage() {
     loadData(null, true);
   };
 
+  const handleResetFilters = () => {
+    setLevelFilter("ALL");
+    setStatusFilter("ALL");
+  };
+
   return (
     <div className="space-y-6" suppressHydrationWarning>
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 glass-panel p-6 sm:p-8 rounded-3xl border border-[#30adcd]/25 shadow-glow-blue">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-[#30adcd]/20 border border-[#30adcd]/40 flex items-center justify-center shadow-md">
-            <ShieldAlert className="w-5 h-5 text-[#30adcd]" />
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 surface-card p-6 rounded-xl">
+        <div className="flex items-start sm:items-center gap-3.5">
+          <div className="w-10 h-10 rounded-lg bg-[#182233] border border-[#243247] flex items-center justify-center shrink-0">
+            <ShieldAlert className="w-5 h-5 text-[#60B6DF]" strokeWidth={1.75} />
           </div>
           <div>
-            <h1 className="text-2xl font-extrabold text-white flex items-center gap-2">
-              Fraud Review Queue
-              <span className={`inline-flex items-center gap-1 text-[10px] font-mono px-2.5 py-0.5 rounded-full border ${
-                wsLive
-                  ? "bg-[#2cb285]/15 text-[#2cb285] border-[#2cb285]/40"
-                  : "bg-slate-800 text-slate-400 border-slate-700"
-              }`}>
-                <Wifi className="w-3 h-3" /> {wsLive ? "Live WS" : "Offline"}
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-xl sm:text-2xl font-bold text-[#F1F5F9]">Fraud Review Queue</h1>
+              <span
+                className={`inline-flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-0.5 rounded-md border ${
+                  wsLive
+                    ? "bg-[#047857]/20 text-[#4ADE9E] border-[#4ADE9E]/40"
+                    : "bg-[#182233] text-[#94A3B8] border-[#243247]"
+                }`}
+              >
+                <Wifi className="w-3 h-3" strokeWidth={1.75} />
+                {wsLive ? "Live WS" : "Offline"}
               </span>
-            </h1>
-            <div className="flex items-center gap-2 mt-1">
-              <span className="text-[11px] font-mono font-bold text-[#2cb285] bg-[#2cb285]/15 px-2.5 py-0.5 rounded-full border border-[#2cb285]/30 flex items-center gap-1">
-                <Zap className="w-3 h-3" /> Cursor Keyset: O(1) Index Seek
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5 mt-1.5 text-xs text-[#94A3B8] tabular-nums">
+              <span className="font-mono text-[11px] font-semibold text-[#4ADE9E] bg-[#047857]/15 px-2 py-0.5 rounded-md border border-[#4ADE9E]/30">
+                Cursor Keyset O(1)
               </span>
-              <span className="text-xs text-slate-400">Tổng số: {totalCount} ca trong CSDL</span>
+              <span>
+                Tổng số: <strong className="text-[#F1F5F9]">{totalCount}</strong> ca trong CSDL
+              </span>
             </div>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center bg-[#080C14] p-1.5 rounded-2xl border border-[#30adcd]/25">
-            <Filter className="w-3.5 h-3.5 text-[#30adcd] ml-2 mr-1" />
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div
+            role="group"
+            aria-label="Lọc theo mức độ rủi ro"
+            className="flex items-center bg-[#182233] p-1 rounded-lg border border-[#243247]"
+          >
+            <Filter className="w-3.5 h-3.5 text-[#60B6DF] ml-2 mr-1.5" strokeWidth={1.75} />
+            {/* { loop-1: bo loc muc do rui ro } */}
             {["ALL", "HIGH", "MEDIUM", "LOW"].map((lvl) => (
               <button
                 key={lvl}
+                type="button"
+                aria-pressed={levelFilter === lvl}
                 onClick={() => setLevelFilter(lvl)}
-                className={`px-3 py-1 rounded-xl text-xs font-bold transition-all ${
-                  levelFilter === lvl ? "bg-[#30adcd] text-white shadow-glow-blue" : "text-slate-400 hover:text-white"
+                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                  levelFilter === lvl
+                    ? "bg-[#0E7490] text-white"
+                    : "text-[#94A3B8] hover:text-[#F1F5F9]"
                 }`}
               >
                 {lvl}
@@ -123,13 +170,22 @@ export default function AnalystQueuePage() {
             ))}
           </div>
 
-          <div className="flex items-center bg-[#080C14] p-1.5 rounded-2xl border border-[#30adcd]/25">
+          <div
+            role="group"
+            aria-label="Lọc theo trạng thái ca"
+            className="flex items-center bg-[#182233] p-1 rounded-lg border border-[#243247]"
+          >
+            {/* { loop-2: bo loc trang thai xu ly } */}
             {["OPEN", "UNDER_REVIEW", "CLOSED", "ALL"].map((st) => (
               <button
                 key={st}
+                type="button"
+                aria-pressed={statusFilter === st}
                 onClick={() => setStatusFilter(st)}
-                className={`px-3 py-1 rounded-xl text-xs font-bold transition-all ${
-                  statusFilter === st ? "bg-[#565ac4] text-white shadow-glow-purple" : "text-slate-400 hover:text-white"
+                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                  statusFilter === st
+                    ? "bg-[#4338CA] text-white"
+                    : "text-[#94A3B8] hover:text-[#F1F5F9]"
                 }`}
               >
                 {st}
@@ -138,131 +194,38 @@ export default function AnalystQueuePage() {
           </div>
 
           <button
+            type="button"
             onClick={() => setSimulatorOpen(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-[#30adcd] to-[#2cb285] text-white rounded-2xl text-xs font-bold transition-all shadow-glow-blue cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-[#0E7490] hover:bg-[#155E75] text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer"
           >
-            <Zap className="w-3.5 h-3.5 fill-white" /> Bắn PaySim
+            <Zap className="w-3.5 h-3.5" strokeWidth={1.75} /> Bắn PaySim
           </button>
 
           <button
+            type="button"
             onClick={handleResetCursor}
             disabled={loading}
-            className="flex items-center gap-2 px-3.5 py-2 bg-[#080C14] hover:bg-[#30adcd]/15 text-[#30adcd] border border-[#30adcd]/30 rounded-2xl text-xs font-bold transition-all disabled:opacity-50"
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-[#182233] hover:bg-[#1E2B40] text-[#F1F5F9] border border-[#5B7192] rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} /> Làm Mới
+            <RefreshCw className={`w-3.5 h-3.5 text-[#60B6DF] ${loading ? "animate-spin" : ""}`} strokeWidth={1.75} />
+            Làm Mới
           </button>
         </div>
       </div>
 
-      <div className="glass-panel rounded-3xl overflow-hidden border border-[#30adcd]/25 shadow-glow-blue">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm text-slate-300">
-            <thead className="bg-[#080C14]/90 text-xs uppercase tracking-wider text-[#30adcd] font-bold border-b border-[#30adcd]/20 font-sans">
-              <tr>
-                <th className="px-6 py-4">Mã Giao Dịch</th>
-                <th className="px-6 py-4">Mức Rủi Ro</th>
-                <th className="px-6 py-4">Số Tiền (VND)</th>
-                <th className="px-6 py-4">Kênh</th>
-                <th className="px-6 py-4">Trạng Thái</th>
-                <th className="px-6 py-4">Thời Gian</th>
-                <th className="px-6 py-4 text-right">Thao Tác</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#113d48]/60 font-mono text-xs" suppressHydrationWarning>
-              {loading ? (
-                <tr>
-                  <td colSpan={7} className="px-6 py-14 text-center text-slate-400 font-sans">
-                    <div className="flex items-center justify-center gap-2">
-                      <RefreshCw className="w-4 h-4 animate-spin text-[#30adcd]" />
-                      Đang truy vấn hàng đợi rủi ro qua Keyset Cursor...
-                    </div>
-                  </td>
-                </tr>
-              ) : cases.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="px-6 py-14 text-center text-slate-400 font-sans">
-                    Không có ca rủi ro nào phù hợp với bộ lọc hiện tại.
-                  </td>
-                </tr>
-              ) : (
-                cases.map((c) => {
-                  const txnId = c.transactionId || c.transaction_id || `TXN-${c.id.slice(0, 8)}`;
-                  const rLevel = (c.riskLevel || c.risk_level || "HIGH") as RiskLevel;
-                  const rScore = c.riskScore ?? c.risk_score ?? 85;
-                  const createdStr = c.createdAt || c.created_at || c.transaction?.createdAt || c.transaction?.created_at;
-                  const validTime = createdStr && !isNaN(new Date(createdStr).getTime())
-                    ? new Date(createdStr).toLocaleTimeString()
-                    : "Vừa xong";
-                  const amount = Number(c.transaction?.amount ?? 0);
-                  const currency = c.transaction?.currency || "VND";
-                  const channel = c.transaction?.channel || "MOBILE";
-
-                  return (
-                    <tr key={c.id} className="hover:bg-[#30adcd]/5 transition-colors group">
-                      <td className="px-6 py-4 font-bold text-white flex items-center gap-2">
-                        <CreditCard className="w-3.5 h-3.5 text-[#30adcd]" /> {txnId}
-                      </td>
-                      <td className="px-6 py-4 font-sans"><RiskBadge level={rLevel} score={rScore} /></td>
-                      <td className="px-6 py-4 font-bold text-[#30adcd] text-sm" suppressHydrationWarning>
-                        {amount.toLocaleString("vi-VN")} {currency}
-                      </td>
-                      <td className="px-6 py-4 text-slate-300 font-sans">
-                        <span className="px-2.5 py-1 rounded-lg bg-[#080C14] border border-[#30adcd]/20 text-[11px] font-semibold text-slate-300">
-                          {channel}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 font-sans">
-                        <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold border ${
-                          c.status === "OPEN"
-                            ? "bg-[#f4d4b2]/15 text-[#fefbf7] border-[#b79f86]/40"
-                            : "bg-slate-800 text-slate-400 border-slate-700"
-                        }`}>
-                          {c.status}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 text-slate-400 font-sans flex items-center gap-1.5" suppressHydrationWarning>
-                        <Clock className="w-3.5 h-3.5 text-[#30adcd]/70" /> {validTime}
-                      </td>
-                      <td className="px-6 py-4 text-right font-sans">
-                        <Link
-                          href={`/analyst/${c.id}`}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#30adcd]/20 text-[#eaf7fa] border border-[#30adcd]/40 hover:bg-[#30adcd] hover:text-white transition-all text-xs font-bold shadow-sm"
-                        >
-                          Kiểm Tra Ca <ChevronRight className="w-3.5 h-3.5" />
-                        </Link>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="p-4 sm:p-5 bg-[#080C14]/90 border-t border-[#30adcd]/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="text-xs text-slate-400 flex items-center gap-2 font-mono">
-            <span>Trang hiện tại: <strong className="text-white">#{cursorHistory.length + 1}</strong></span>
-            <span>•</span>
-            <span>Hiển thị: <strong className="text-[#30adcd]">{cases.length} ca</strong></span>
-          </div>
-          <div className="flex items-center gap-2.5">
-            <button
-              onClick={handlePrevPage}
-              disabled={cursorHistory.length === 0 || loading}
-              className="flex items-center gap-1.5 px-4 py-2 bg-[#080C14] hover:bg-[#30adcd]/15 text-slate-300 hover:text-white border border-[#30adcd]/30 rounded-xl text-xs font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-            >
-              <ChevronLeft className="w-3.5 h-3.5" /> Trang Trước
-            </button>
-            <button
-              onClick={handleNextPage}
-              disabled={!hasMore || loading}
-              className="flex items-center gap-1.5 px-4 py-2 bg-[#30adcd] hover:bg-[#2b9cb9] text-white border border-[#30adcd] rounded-xl text-xs font-bold transition-all shadow-glow-blue disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-            >
-              Trang Kế Tiếp <ChevronRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-      </div>
+      <FraudQueueTable
+        cases={cases}
+        loading={loading}
+        errorMsg={errorMsg}
+        pageNumber={cursorHistory.length + 1}
+        hasPrev={cursorHistory.length > 0}
+        hasMore={hasMore}
+        hasActiveFilters={levelFilter !== "ALL" || statusFilter !== "ALL"}
+        onPrevPage={handlePrevPage}
+        onNextPage={handleNextPage}
+        onRetry={() => loadData(currentCursor, false)}
+        onResetFilters={handleResetFilters}
+      />
 
       <PaySimSimulatorModal
         isOpen={simulatorOpen}

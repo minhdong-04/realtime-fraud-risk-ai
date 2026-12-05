@@ -21,7 +21,7 @@ interface NotificationToastProps {
 /**
  * {
  *   func   : NotificationToast
- *   desc   : Component the thong bao Notification Card theo dung chuan bang ma mau thiet ke
+ *   desc   : Component the thong bao Notification Card chuan WCAG AA
  *   input  : notification (NotificationItem), onClose (func)
  *   output : JSX.Element
  *   loop   : 0 loops
@@ -30,59 +30,33 @@ interface NotificationToastProps {
 export const NotificationToast: React.FC<NotificationToastProps> = ({ notification, onClose }) => {
   const { id, type, title, message } = notification;
 
-  // Bang ma mau chuan cho ca 4 loai Notification (Dark Mode & Light Accent)
   const styles: Record<
     NotificationType,
     {
       cardBg: string;
       border: string;
-      glow: string;
-      titleColor: string;
-      textColor: string;
-      iconColor: string;
-      closeBtnBg: string;
       icon: React.ReactNode;
     }
   > = {
     info: {
-      cardBg: "bg-[#113d48]/90",
-      border: "border-[#30adcd]/50",
-      glow: "shadow-[0_8px_30px_rgba(48,173,205,0.35)]",
-      titleColor: "text-[#eaf7fa]",
-      textColor: "text-[#bfe6f0]",
-      iconColor: "text-[#30adcd]",
-      closeBtnBg: "hover:bg-[#30adcd]/20 text-[#30adcd]",
-      icon: <Info className="w-4 h-4 text-[#30adcd] shrink-0" />,
+      cardBg: "bg-[#122634]",
+      border: "border-[#60B6DF]/40",
+      icon: <Info className="w-4 h-4 text-[#60B6DF] shrink-0" strokeWidth={1.75} />,
     },
     success: {
-      cardBg: "bg-[#0f3e2f]/90",
-      border: "border-[#2cb285]/50",
-      glow: "shadow-[0_8px_30px_rgba(44,178,133,0.35)]",
-      titleColor: "text-[#eaf7f3]",
-      textColor: "text-[#bee7d9]",
-      iconColor: "text-[#2cb285]",
-      closeBtnBg: "hover:bg-[#2cb285]/20 text-[#2cb285]",
-      icon: <CheckCircle2 className="w-4 h-4 text-[#2cb285] shrink-0" />,
+      cardBg: "bg-[#102821]",
+      border: "border-[#4ADE9E]/40",
+      icon: <CheckCircle2 className="w-4 h-4 text-[#4ADE9E] shrink-0" strokeWidth={1.75} />,
     },
     warning: {
-      cardBg: "bg-[#554a3e]/90",
-      border: "border-[#b79f86]/50",
-      glow: "shadow-[0_8px_30px_rgba(244,212,178,0.3)]",
-      titleColor: "text-[#fefbf7]",
-      textColor: "text-[#fcf2e7]",
-      iconColor: "text-[#f4d4b2]",
-      closeBtnBg: "hover:bg-[#f4d4b2]/20 text-[#f4d4b2]",
-      icon: <AlertTriangle className="w-4 h-4 text-[#f4d4b2] shrink-0" />,
+      cardBg: "bg-[#282115]",
+      border: "border-[#F3C669]/40",
+      icon: <AlertTriangle className="w-4 h-4 text-[#F3C669] shrink-0" strokeWidth={1.75} />,
     },
     error: {
-      cardBg: "bg-[#491e26]/90",
-      border: "border-[#d1556c]/50",
-      glow: "shadow-[0_8px_30px_rgba(209,85,108,0.35)]",
-      titleColor: "text-[#faeef0]",
-      textColor: "text-[#f1cad1]",
-      iconColor: "text-[#d1556c]",
-      closeBtnBg: "hover:bg-[#d1556c]/20 text-[#d1556c]",
-      icon: <AlertOctagon className="w-4 h-4 text-[#d1556c] shrink-0" />,
+      cardBg: "bg-[#2B151D]",
+      border: "border-[#F28B9C]/40",
+      icon: <AlertOctagon className="w-4 h-4 text-[#F28B9C] shrink-0" strokeWidth={1.75} />,
     },
   };
 
@@ -90,25 +64,26 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ notificati
 
   return (
     <div
-      className={`relative w-full max-w-sm rounded-2xl p-4 border ${style.border} ${style.cardBg} ${style.glow} backdrop-blur-xl transition-all duration-300 transform animate-in slide-in-from-top-3 fade-in font-sans`}
+      role="status"
+      aria-live="polite"
+      className={`relative w-full max-w-sm rounded-xl p-4 border ${style.border} ${style.cardBg} shadow-[0_12px_28px_-6px_rgba(0,0,0,0.55)] transition-all duration-200 font-sans`}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-2.5">
           {style.icon}
-          <h4 className={`text-xs font-bold ${style.titleColor}`}>
-            {title}
-          </h4>
+          <h4 className="text-xs font-bold text-[#F1F5F9]">{title}</h4>
         </div>
         <button
+          type="button"
           onClick={() => onClose(id)}
-          className={`rounded-full p-1 transition-colors ${style.closeBtnBg}`}
-          aria-label="Close"
+          className="rounded-lg p-1 text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-[#1E2B40] transition-colors cursor-pointer"
+          aria-label="Đóng thông báo"
         >
-          <X className="w-3.5 h-3.5" />
+          <X className="w-3.5 h-3.5" strokeWidth={1.75} />
         </button>
       </div>
 
-      <p className={`mt-2 text-[11px] leading-relaxed ${style.textColor}`}>
+      <p className="mt-1.5 text-xs leading-relaxed text-[#CBD5E1]">
         {message}
       </p>
     </div>
