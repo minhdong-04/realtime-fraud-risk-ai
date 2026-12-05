@@ -10,7 +10,7 @@ import jwt
 from datetime import datetime, timedelta, timezone
 from fastapi.testclient import TestClient
 from backend.apps.api.main import app
-from backend.core.security import create_jwt_token, verify_password, hash_password
+from backend.core.security import verify_password, hash_password
 from backend.core.settings import settings
 
 client = TestClient(app)
@@ -24,7 +24,11 @@ def test_sec_auth_01_expired_token():
 
 def test_sec_auth_02_tampered_signature():
     """SEC-AUTH-02: Từ chối token JWT bị thay đổi chữ ký"""
-    token = create_jwt_token({"sub": "analyst@bank.com", "role": "ANALYST"})
+    token = jwt.encode(
+        {"sub": "analyst@bank.com", "role": "ANALYST", "exp": datetime.now(timezone.utc) + timedelta(hours=1)},
+        settings.SECRET_KEY,
+        algorithm=settings.ALGORITHM,
+    )
     header, payload, signature = token.split(".")
     flipped = ("B" if signature[0] == "A" else "A") + signature[1:]
     tampered_token = f"{header}.{payload}.{flipped}"
@@ -33,7 +37,11 @@ def test_sec_auth_02_tampered_signature():
 
 def test_sec_auth_03_wrong_issuer():
     """SEC-AUTH-03: Token có payload hợp lệ được giải mã với secret đúng"""
-    token = create_jwt_token({"sub": "user@bank.com", "iss": "valid_issuer"})
+    token = jwt.encode(
+        {"sub": "user@bank.com", "iss": "valid_issuer", "exp": datetime.now(timezone.utc) + timedelta(hours=1)},
+        settings.SECRET_KEY,
+        algorithm=settings.ALGORITHM,
+    )
     decoded = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
     assert decoded["sub"] == "user@bank.com"
 

@@ -92,7 +92,7 @@ def _inspect_python_function(path: Path, node: ast.FunctionDef | ast.AsyncFuncti
 
 def _inspect_typescript(path: Path, text: str) -> list[Violation]:
     violations: list[Violation] = []
-    exported = re.finditer(r"^\\s*export\\s+(?:default\\s+)?(?:async\\s+)?(?:function|const|class)\\s+(\\w+)", text, re.MULTILINE)
+    exported = re.finditer(r"^\s*export\s+(?:default\s+)?(?:async\s+)?(?:function|const|class)\s+(\w+)", text, re.MULTILINE)
     # { loop-1: xác minh export có JSDoc ngắn mô tả mục đích }
     for match in exported:
         before = text[: match.start()].rstrip()

@@ -91,50 +91,44 @@ class FraudCaseService:
         if case.status == CaseStatus.CLOSED:
             raise CaseAlreadyClosedError(f"Fraud case {case_id} đã được đóng trước đó")
 
-        # 1. Cập nhật Thực thể Domain (NEED_MORE_INFO giữ case mở ở trạng thái UNDER_REVIEW)
+        # Gom cập nhật case + review + label + audit vào 1 DB transaction nguyên tử duy nhất
         before_state = {"status": case.status.value, "assigned_to": str(case.assigned_to) if case.assigned_to else None}
         case.assign(analyst_id)
         if decision == AnalystDecision.NEED_MORE_INFO:
             case.mark_under_review()
         else:
             case.close()
-        self._repo.save(case)
 
-        # 2. Lưu bản ghi Analyst Review
-        review_orm = AnalystReviewORM(
-            case_id=str(case.id),
-            analyst_id=str(analyst_id),
-            decision=decision.value,
-            reason=reason.strip(),
-        )
-        self._db.add(review_orm)
+        try:
+            from backend.infrastructure.db.repositories.postgres_fraud_case_repository import PostgresFraudCaseRepository
+            if isinstance(self._repo, PostgresFraudCaseRepository):
+                self._repo.save(case, commit=False)
+            else:
+                self._repo.save(case)
 
-        # 3. Lưu nhãn Fraud Label phản hồi cho retraining
-        if decision == AnalystDecision.CONFIRMED_FRAUD:
-            label_orm = FraudLabelORM(
-                transaction_id=str(case.transaction_id),
-                label=1,
-                source="ANALYST_REVIEW",
-            )
-            self._db.add(label_orm)
-        elif decision == AnalystDecision.LEGITIMATE:
-            label_orm = FraudLabelORM(
-                transaction_id=str(case.transaction_id),
-                label=0,
-                source="ANALYST_REVIEW",
-            )
-            self._db.add(label_orm)
+            self._db.add(AnalystReviewORM(
+                case_id=str(case.id),
+                analyst_id=str(analyst_id),
+                decision=decision.value,
+                reason=reason.strip(),
+            ))
 
-        # 4. Ghi bản ghi Audit Trail bất biến
-        audit_orm = AuditLogORM(
-            actor_id=str(analyst_id),
-            actor_type="USER",
-            action="SUBMIT_REVIEW",
-            resource_type="fraud_case",
-            resource_id=str(case.id),
-            before_state=before_state,
-            after_state={"status": case.status.value, "decision": decision.value, "reason": reason.strip()},
-        )
-        self._db.add(audit_orm)
-        self._db.commit()
+            if decision == AnalystDecision.CONFIRMED_FRAUD:
+                self._db.add(FraudLabelORM(transaction_id=str(case.transaction_id), label=1, source="ANALYST_REVIEW"))
+            elif decision == AnalystDecision.LEGITIMATE:
+                self._db.add(FraudLabelORM(transaction_id=str(case.transaction_id), label=0, source="ANALYST_REVIEW"))
+
+            self._db.add(AuditLogORM(
+                actor_id=str(analyst_id),
+                actor_type="USER",
+                action="SUBMIT_REVIEW",
+                resource_type="fraud_case",
+                resource_id=str(case.id),
+                before_state=before_state,
+                after_state={"status": case.status.value, "decision": decision.value, "reason": reason.strip()},
+            ))
+            self._db.commit()
+        except Exception:
+            self._db.rollback()
+            raise
         return case.status

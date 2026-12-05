@@ -8,7 +8,7 @@
 from pathlib import Path
 from uuid import UUID, uuid4
 import pandas as pd
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from backend.infrastructure.db.session import get_db
@@ -25,6 +25,22 @@ from backend.core.settings import settings
 router = APIRouter(prefix="/api/v1", tags=["Transactions"])
 
 risk_engine_instance = RiskEngine()
+_paysim_df_cache: pd.DataFrame | None = None
+
+
+def _load_paysim_df() -> pd.DataFrame:
+    """Nạp và cache DataFrame PaySim một lần để tránh đọc lại Parquet mỗi request."""
+    global _paysim_df_cache
+    if _paysim_df_cache is not None:
+        return _paysim_df_cache
+    root = Path(__file__).resolve().parent.parent.parent.parent.parent
+    sample_path = root / "data" / "features" / "paysim" / "streaming_sample.parquet"
+    if not sample_path.exists():
+        sample_path = root / "data" / "processed" / "paysim" / "train.parquet"
+    if not sample_path.exists():
+        raise HTTPException(status_code=404, detail="Không tìm thấy tập dữ liệu PaySim")
+    _paysim_df_cache = pd.read_parquet(sample_path)
+    return _paysim_df_cache
 
 @router.post("/transactions", status_code=status.HTTP_202_ACCEPTED)
 def submit_transaction(
@@ -73,35 +89,19 @@ def submit_transaction(
 
 @router.post("/transactions/simulate-paysim")
 def simulate_paysim_transactions(
-    count: int = 5,
+    count: int = Query(default=5, ge=1, le=50, description="Số giao dịch mô phỏng mỗi lượt (1..50)"),
     fraud_only: bool = False,
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
-    """
-    {
-        func   : simulate_paysim_transactions
-        desc   : Đọc dữ liệu PaySim thực tế, bắn dòng vào AI Engine để kiểm thử độ chính xác so với nhãn gốc
-        input  : count (int), fraud_only (bool), db (Session)
-        output : dict — kết quả kiểm thử mô hình và độ chính xác thời gian thực
-        loop   : 1 loop — duyệt qua các dòng dữ liệu PaySim
-    }
-    """
+    """Đọc dữ liệu PaySim thực tế đã cache, chấm điểm AI Engine và đối sánh nhãn gốc."""
     if settings.app_env in {"staging", "production"}:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Endpoint mô phỏng PaySim bị tắt ở môi trường staging/production",
         )
 
-    root = Path(__file__).resolve().parent.parent.parent.parent.parent
-    sample_path = root / "data" / "features" / "paysim" / "streaming_sample.parquet"
-    if not sample_path.exists():
-        sample_path = root / "data" / "processed" / "paysim" / "train.parquet"
-
-    if not sample_path.exists():
-        raise HTTPException(status_code=404, detail="Không tìm thấy tập dữ liệu PaySim")
-
-    df = pd.read_parquet(sample_path)
+    df = _load_paysim_df()
     if fraud_only:
         df = df[df["isFraud"] == 1]
 

@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 import bcrypt
 import jwt
 
-from backend.core.settings import Settings, get_settings
+from backend.core.settings import Settings
 
 
 class TokenValidationError(ValueError):
@@ -85,23 +85,6 @@ def create_access_token(
         "exp": expires_at,
     }
     return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
-
-
-def create_jwt_token(data: dict, expires_delta: timedelta | None = None) -> str:
-    """
-    {
-        func   : create_jwt_token
-        desc   : Tạo JWT token nhanh từ payload dictionary phục vụ kiểm thử và xác thực
-        input  : data (dict), expires_delta (timedelta | None)
-        output : str — JWT token đã ký
-        loop   : 0 loops
-    }
-    """
-    to_encode = data.copy()
-    expire = datetime.now(UTC) + (expires_delta or timedelta(hours=24))
-    to_encode.update({"exp": expire})
-    curr_settings = get_settings()
-    return jwt.encode(to_encode, curr_settings.jwt_secret, algorithm=curr_settings.jwt_algorithm)
 
 
 def decode_access_token(token: str, settings: Settings) -> TokenClaims:

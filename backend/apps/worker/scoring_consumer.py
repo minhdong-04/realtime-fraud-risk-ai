@@ -70,16 +70,17 @@ class ScoringConsumer:
             await consumer.stop()
 
     def process_event(self, event_data: dict[str, Any]) -> dict[str, Any]:
-        """
-        {
-            func   : process_event
-            desc   : Thuc thi cham diem rui ro cho vector dac trung
-            input  : event_data (dict)
-            output : dict — ket qua score, risk_level, triggers
-            loop   : 0 loops
-        }
-        """
-        fraud_proba, anomaly_score, risk_score = self._engine.evaluate(event_data)
+        """Thực thi chấm điểm rủi ro cho dictionary 16 đặc trưng kèm amount & new_device_flag (BR-03)."""
+        from backend.ml.features.feature_vector import build_feature_vector
+
+        numeric_features = {k: float(v) for k, v in event_data.items() if isinstance(v, (int, float))}
+        amount = float(event_data.get("amount", 100000.0))
+        is_new_device = bool(event_data.get("new_device_flag", False))
+        fraud_proba, anomaly_score, risk_score = self._engine.evaluate(
+            features=build_feature_vector(numeric_features),
+            amount=amount,
+            is_new_device=is_new_device,
+        )
         return {
             "fraud_probability": fraud_proba,
             "anomaly_score": anomaly_score,

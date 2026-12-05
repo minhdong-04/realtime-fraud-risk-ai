@@ -1,7 +1,7 @@
 """
 {
     module : analytics_service.py
-    desc   : Application Service tính toán chỉ số thống kê Dashboard từ dữ liệu SQL thực tế.
+    desc   : Application Service tính toán chỉ số thống kê Dashboard bằng SQL GROUP BY (loại trừ bản ghi shadow).
 }
 """
 
@@ -12,31 +12,21 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from backend.infrastructure.db.models.orm_models import (
-    TransactionORM, FraudCaseORM, AnalystReviewORM, ModelPredictionORM
+    AnalystReviewORM,
+    FraudCaseORM,
+    ModelPredictionORM,
+    TransactionORM,
 )
 
 
 class AnalyticsService:
-    """
-    {
-        class  : AnalyticsService
-        desc   : Application service tính toán các chỉ số KPI cho Risk Manager và ML Engineer
-    }
-    """
+    """Application service tính toán các chỉ số KPI cho Risk Manager và ML Engineer."""
 
     def __init__(self, db: Session) -> None:
         self._db = db
 
     def get_dashboard_metrics(self) -> dict[str, Any]:
-        """
-        {
-            func   : get_dashboard_metrics
-            desc   : Tính toán chỉ số KPI và xu hướng 14 ngày thực tế từ CSDL (US-04)
-            input  : None
-            output : dict — { fraud_rate, fp_rate, cases_reviewed_today, risk_distribution, trend }
-            loop   : 2 loops — tổng hợp thống kê theo từng ngày trong 14 ngày gần nhất
-        }
-        """
+        """Tính chỉ số KPI và xu hướng 14 ngày tổng hợp trực tiếp trong SQL (US-04, BR-08)."""
         now = datetime.now(timezone.utc)
         today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
         window_start = today_start - timedelta(days=13)
@@ -63,47 +53,52 @@ class AnalyticsService:
         total_reviews = confirmed_frauds + legit_reviews
         fp_rate = round((legit_reviews / total_reviews) * 100, 2) if total_reviews > 0 else 0.0
 
-        high_count = self._db.query(func.count(ModelPredictionORM.id)).filter(ModelPredictionORM.risk_level == "HIGH").scalar() or 0
-        med_count = self._db.query(func.count(ModelPredictionORM.id)).filter(ModelPredictionORM.risk_level == "MEDIUM").scalar() or 0
-        low_count = self._db.query(func.count(ModelPredictionORM.id)).filter(ModelPredictionORM.risk_level == "LOW").scalar() or 0
-
+        # Chỉ đếm dự đoán Champion (is_shadow == False) để không nhân đôi phân bố rủi ro
+        level_rows = (
+            self._db.query(ModelPredictionORM.risk_level, func.count(ModelPredictionORM.id))
+            .filter(ModelPredictionORM.is_shadow.is_(False))
+            .group_by(ModelPredictionORM.risk_level)
+            .all()
+        )
+        level_counts = {lvl: int(cnt) for lvl, cnt in level_rows}
         risk_distribution = [
-            {"level": "HIGH", "count": high_count, "color": "#EF4444"},
-            {"level": "MEDIUM", "count": med_count, "color": "#F59E0B"},
-            {"level": "LOW", "count": low_count, "color": "#10B981"},
+            {"level": "HIGH", "count": level_counts.get("HIGH", 0), "color": "#EF4444"},
+            {"level": "MEDIUM", "count": level_counts.get("MEDIUM", 0), "color": "#F59E0B"},
+            {"level": "LOW", "count": level_counts.get("LOW", 0), "color": "#10B981"},
         ]
 
-        # Truy vấn dữ liệu 14 ngày thực tế (tương thích cả SQLite lẫn PostgreSQL)
+        # Gom nhóm lưu lượng & quyết định theo ngày trực tiếp trên SQL (tương thích SQLite & PostgreSQL)
         daily_volume: dict[str, int] = defaultdict(int)
         daily_confirmed: dict[str, int] = defaultdict(int)
         daily_legit: dict[str, int] = defaultdict(int)
 
-        txn_rows = (
-            self._db.query(TransactionORM.created_at)
+        txn_day = func.date(TransactionORM.created_at)
+        for day_val, cnt in (
+            self._db.query(txn_day, func.count(TransactionORM.id))
             .filter(TransactionORM.created_at >= window_start)
+            .group_by(txn_day)
             .all()
-        )
-        # { loop-1: gom nhóm lưu lượng giao dịch theo ngày }
-        for (created_at,) in txn_rows:
-            if created_at is not None:
-                daily_volume[created_at.strftime("%Y-%m-%d")] += 1
+        ):
+            if day_val is not None:
+                daily_volume[str(day_val)] = int(cnt)
 
-        review_rows = (
-            self._db.query(AnalystReviewORM.created_at, AnalystReviewORM.decision)
+        rev_day = func.date(AnalystReviewORM.created_at)
+        for day_val, decision, cnt in (
+            self._db.query(rev_day, AnalystReviewORM.decision, func.count(AnalystReviewORM.id))
             .filter(AnalystReviewORM.created_at >= window_start)
+            .group_by(rev_day, AnalystReviewORM.decision)
             .all()
-        )
-        for created_at, decision in review_rows:
-            if created_at is None:
+        ):
+            if day_val is None:
                 continue
-            day_key = created_at.strftime("%Y-%m-%d")
+            key = str(day_val)
             if decision == "CONFIRMED_FRAUD":
-                daily_confirmed[day_key] += 1
+                daily_confirmed[key] += int(cnt)
             elif decision == "LEGITIMATE":
-                daily_legit[day_key] += 1
+                daily_legit[key] += int(cnt)
 
         trend = []
-        # { loop-2: tính tỷ lệ gian lận, tỷ lệ báo động giả và lưu lượng thực từng ngày }
+        # { loop-1: ghép chuỗi 14 ngày liên tục, ngày không phát sinh có volume = 0 }
         for i in range(13, -1, -1):
             date_str = (today_start - timedelta(days=i)).strftime("%Y-%m-%d")
             vol = daily_volume[date_str]

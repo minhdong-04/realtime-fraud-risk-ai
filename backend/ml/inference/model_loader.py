@@ -1,14 +1,17 @@
 """
 {
     module : model_loader.py
-    desc   : Multi-version Singleton loader cho XGBoost, Isolation Forest và tham số Platt Calibration.
+    desc   : Multi-version Singleton loader cho XGBoost, Isolation Forest, Platt Calibration và đồng bộ phiên bản champion qua Redis/DB.
 }
 """
 
 import json
 import logging
 import os
+import time
 from typing import Any
+
+from backend.infrastructure.cache.redis_adapter import get_shared_redis_adapter
 
 logger = logging.getLogger(__name__)
 
@@ -17,6 +20,9 @@ _if_model: Any = None
 _metadata_cache: dict[str, Any] = {}
 _models_loaded = False
 _active_version = "v1.0.0"
+_last_sync_at = 0.0
+_SYNC_TTL_SECONDS = 2.0
+_ACTIVE_VER_KEY = "ml:active_model_version"
 
 ARTIFACTS_DIR = os.path.join(os.path.dirname(__file__), "..", "artifacts")
 DEFAULT_XGB_PATH = os.path.join(ARTIFACTS_DIR, "xgboost_hybrid_v1.0.0.joblib")
@@ -36,7 +42,7 @@ def _load_joblib_safe(path: str) -> Any:
 
 
 def _ensure_models_loaded() -> None:
-    """Tai metadata, champion XGBoost va Isolation Forest tu disk mot lan duy nhat."""
+    """Tải metadata, champion XGBoost và Isolation Forest từ disk một lần duy nhất."""
     global _if_model, _models_loaded, _active_version, _metadata_cache
     if _models_loaded:
         return
@@ -58,27 +64,54 @@ def _ensure_models_loaded() -> None:
 
 
 def get_model_metadata() -> dict[str, Any]:
-    """Tra ve metadata da luu tu lan huan luyen gan nhat."""
+    """Trả về metadata đã lưu từ lần huấn luyện gần nhất."""
     _ensure_models_loaded()
     return _metadata_cache
 
 
 def get_active_model_version() -> str:
-    """Tra ve phien ban champion hien tai dang phuc vu inference."""
+    """Trả về phiên bản champion hiện tại, đồng bộ liên-process qua Redis/DB với TTL ngắn."""
+    global _active_version, _last_sync_at
     _ensure_models_loaded()
+
+    now = time.monotonic()
+    if now - _last_sync_at < _SYNC_TTL_SECONDS:
+        return _active_version
+
+    _last_sync_at = now
+    cached = get_shared_redis_adapter().get(_ACTIVE_VER_KEY)
+    if cached:
+        _active_version = str(cached)
+        return _active_version
+
+    try:
+        from backend.infrastructure.db.models.orm_models import ModelVersionORM
+        from backend.infrastructure.db.session import SessionLocal
+        db = SessionLocal()
+        try:
+            prod = db.query(ModelVersionORM.version).filter_by(status="PRODUCTION").first()
+            if prod and prod[0]:
+                _active_version = str(prod[0])
+                get_shared_redis_adapter().set(_ACTIVE_VER_KEY, _active_version, ttl=60)
+        finally:
+            db.close()
+    except Exception:
+        pass
     return _active_version
 
 
 def set_active_model_version(version: str) -> None:
-    """Cap nhat phien ban champion dang phuc vu va nap binary rieng neu co."""
-    global _active_version
+    """Cập nhật phiên bản champion cho toàn bộ worker qua Redis cache và nạp binary tương ứng."""
+    global _active_version, _last_sync_at
     _ensure_models_loaded()
     _active_version = version
+    _last_sync_at = time.monotonic()
+    get_shared_redis_adapter().set(_ACTIVE_VER_KEY, version, ttl=60)
     load_xgboost_model(version)
 
 
 def load_xgboost_model(version: str | None = None) -> Any:
-    """Tra ve XGBoost model theo phien ban (nap file rieng neu ton tai, fallback champion goc)."""
+    """Trả về XGBoost model theo phiên bản (nạp file riêng nếu tồn tại, fallback champion gốc)."""
     _ensure_models_loaded()
     target = version or _active_version
     if target in _xgb_cache:
@@ -91,12 +124,12 @@ def load_xgboost_model(version: str | None = None) -> Any:
         logger.info("Da load XGBoost model phien ban %s tu %s", target, versioned_path)
         return model
 
-    # shortcut: fallback to v1.0.0 binary when a custom registry version has no dedicated joblib file yet
+    # shortcut: falls back to v1.0.0 binary for ad-hoc registry versions without a joblib file, train and save xgboost_hybrid_<version>.joblib when shipping a new production model family
     return _xgb_cache.get("v1.0.0")
 
 
 def load_platt_params(version: str | None = None) -> tuple[float, float]:
-    """Tra ve cap tham so Platt Scaling (a, b) cho phien ban chi dinh (mac dinh 1.0, 0.0)."""
+    """Trả về cặp tham số Platt Scaling (a, b) cho phiên bản chỉ định (mặc định 1.0, 0.0)."""
     _ensure_models_loaded()
     target = version or _active_version
     versions_map = _metadata_cache.get("versions", {})
@@ -107,6 +140,6 @@ def load_platt_params(version: str | None = None) -> tuple[float, float]:
 
 
 def load_isolation_forest_model() -> Any:
-    """Tra ve Isolation Forest model da load (None neu khong co artifact)."""
+    """Trả về Isolation Forest model đã load (None nếu không có artifact)."""
     _ensure_models_loaded()
     return _if_model

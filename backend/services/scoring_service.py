@@ -162,6 +162,7 @@ class ScoringService:
                 txn_orm.scored_at = datetime.now(timezone.utc)
 
             # 7. Tự động tạo Fraud Case chỉ khi rủi ro HIGH (BR-04)
+            created_new_case = False
             if risk_score.level == RiskLevel.HIGH:
                 existing_case = self._db.query(FraudCaseORM).filter_by(transaction_id=txn_pk).first()
                 if not existing_case:
@@ -171,9 +172,11 @@ class ScoringService:
                         risk_score=risk_score.value,
                         status="OPEN",
                     ))
-                    self._broadcast_new_case(txn_pk, txn_id, risk_score, amount)
+                    created_new_case = True
 
             self._db.commit()
+            if created_new_case:
+                self._broadcast_new_case(txn_pk, txn_id, risk_score, amount)
             return risk_score, shap_list, pred_orm
 
         except Exception as e:

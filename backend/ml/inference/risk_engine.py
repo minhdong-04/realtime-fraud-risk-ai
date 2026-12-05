@@ -5,10 +5,12 @@
 }
 """
 
+from collections.abc import Mapping
 import numpy as np
 from backend.domain.policies.risk_threshold_policy import RiskThresholdPolicy
 from backend.domain.value_objects.risk_score import RiskScore
 from backend.ml.features.feature_definitions import FEATURE_NAMES
+from backend.ml.features.feature_vector import build_feature_vector
 from backend.ml.inference.model_loader import (
     get_active_model_version,
     load_isolation_forest_model,
@@ -75,13 +77,15 @@ class RiskEngine:
 
     def evaluate(
         self,
-        features: np.ndarray | dict | None = None,
+        features: np.ndarray | Mapping[str, float] | None = None,
         amount: float = 100000.0,
         is_new_device: bool = False,
     ) -> tuple[float, float, RiskScore]:
-        """Đánh giá vector đặc trưng và trả về xác suất gian lận, điểm dị thường cùng RiskScore."""
-        if features is None or isinstance(features, dict):
+        """Đánh giá vector/dict đặc trưng và trả về xác suất gian lận, điểm dị thường cùng RiskScore."""
+        if features is None:
             features_mat = np.zeros((1, len(FEATURE_NAMES)))
+        elif isinstance(features, Mapping):
+            features_mat = build_feature_vector(features)
         else:
             features_mat = features
 

@@ -25,11 +25,6 @@ from backend.apps.api.dependencies import get_current_user, roles_required
 
 router = APIRouter(prefix="/api/v1/fraud-cases", tags=["Fraud Cases"])
 
-DEFAULT_SHAP_VALUES = [
-    {"featureName": "new_device_flag", "featureValue": 1, "shapValue": 0.28, "label": "Co thiet bi moi chua tung ghi nhan"},
-    {"featureName": "txn_count_5m", "featureValue": 6, "shapValue": 0.22, "label": "So luong giao dich trong 5 phut"},
-    {"featureName": "amount_ratio", "featureValue": 4.5, "shapValue": 0.18, "label": "Ty le so tien so voi trung binh 30 ngay"}
-]
 
 @router.get("", response_model=PaginatedFraudCasesSchema)
 def list_fraud_cases(
@@ -42,12 +37,15 @@ def list_fraud_cases(
 ):
     """Lay danh sach ca gian lan dung Cursor-based Keyset Pagination O(1) va batch-fetch chong N+1."""
     repo = PostgresFraudCaseRepository(db)
-    cases, next_cursor, has_more, total_count = repo.find_paginated(
-        risk_level=level,
-        status=status,
-        cursor=cursor,
-        limit=limit,
-    )
+    try:
+        cases, next_cursor, has_more, total_count = repo.find_paginated(
+            risk_level=level,
+            status=status,
+            cursor=cursor,
+            limit=limit,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
     # Batch-fetch ORM, Transaction va Prediction de loai bo N+1 queries (3 truy van IN co dinh)
     case_ids = [str(c.id) for c in cases]
@@ -89,7 +87,7 @@ def list_fraud_cases(
         r_level = c.risk_score.level.value
         r_score = c.risk_score.value
         c_status = c.status.value
-        shap_list = pred_orm.shap_values if pred_orm and pred_orm.shap_values else DEFAULT_SHAP_VALUES
+        shap_list = pred_orm.shap_values if pred_orm and pred_orm.shap_values else []
 
         results.append(
             FraudCaseResponseSchema(
@@ -176,7 +174,7 @@ def get_fraud_case_detail(
     ).first()
 
     txn_human_id = txn_orm.transaction_id if txn_orm else f"TXN-{str(case_orm.transaction_id)[:8].upper()}"
-    shap_list = pred_orm.shap_values if pred_orm and pred_orm.shap_values else DEFAULT_SHAP_VALUES
+    shap_list = pred_orm.shap_values if pred_orm and pred_orm.shap_values else []
 
     history = []
     if txn_orm:

@@ -1,15 +1,27 @@
-"""Kiểm thử hồi quy cho FeatureConsumer và ScoringConsumer sau khi vá lỗi import/biến."""
+"""Kiểm thử worker FeatureConsumer và ScoringConsumer với dữ liệu thấp và rủi ro cao."""
 
 from backend.apps.worker.feature_consumer import FeatureConsumer
 from backend.apps.worker.scoring_consumer import ScoringConsumer
 
 
 def test_feature_and_scoring_consumers_pipeline() -> None:
-    """FeatureConsumer tính đủ 16 đặc trưng và ScoringConsumer chấm điểm không ném NameError."""
+    """FeatureConsumer tính đủ 16 đặc trưng và ScoringConsumer phân biệt giao dịch rủi ro cao vs thấp."""
     features = FeatureConsumer().process_event({"amount": 250_000.0})
     assert len(features) == 16
 
-    result = ScoringConsumer().process_event(features)
-    assert 0 <= result["score"] <= 100
-    assert result["risk_level"] in {"LOW", "MEDIUM", "HIGH"}
+    scorer = ScoringConsumer()
+    low_res = scorer.process_event({**features, "amount": 100_000.0, "new_device_flag": 0.0, "amount_ratio": 0.8})
+    high_res = scorer.process_event({
+        **features,
+        "txn_count_5m": 8.0,
+        "txn_count_1h": 18.0,
+        "amount_sum_1h": 90_000_000.0,
+        "amount_ratio": 15.0,
+        "new_device_flag": 1.0,
+        "new_merchant_flag": 1.0,
+        "amount": 25_000_000.0,
+    })
 
+    assert 0 <= low_res["score"] <= 100
+    assert high_res["score"] > low_res["score"]
+    assert high_res["risk_level"] == "HIGH"

@@ -46,7 +46,8 @@ class PostgresFraudCaseRepository(IFraudCaseRepository):
     def __init__(self, db: Session) -> None:
         self._db = db
 
-    def save(self, case: FraudCase) -> FraudCase:
+    def save(self, case: FraudCase, commit: bool = True) -> FraudCase:
+        """Lưu hoặc cập nhật FraudCaseORM (truyền commit=False để gom cùng transaction nghiệp vụ)."""
         orm = self._db.query(FraudCaseORM).filter_by(id=str(case.id)).first()
         if not orm:
             orm = FraudCaseORM(
@@ -67,7 +68,10 @@ class PostgresFraudCaseRepository(IFraudCaseRepository):
             orm.assigned_to = str(case.assigned_to) if case.assigned_to else None
             orm.closed_at = case.closed_at
 
-        self._db.commit()
+        if commit:
+            self._db.commit()
+        else:
+            self._db.flush()
         return case
 
     def find_by_id(self, case_id: UUID) -> FraudCase | None:
@@ -133,8 +137,8 @@ class PostgresFraudCaseRepository(IFraudCaseRepository):
                     (FraudCaseORM.created_at < cursor_ts)
                     | ((FraudCaseORM.created_at == cursor_ts) & (FraudCaseORM.id < cursor_id))
                 )
-            except Exception:
-                pass
+            except (ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
+                raise ValueError("Con tro phan trang (cursor) khong hop le") from exc
 
         query = query.order_by(FraudCaseORM.created_at.desc(), FraudCaseORM.id.desc())
         rows = query.limit(limit + 1).all()

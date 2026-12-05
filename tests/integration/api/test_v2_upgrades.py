@@ -152,3 +152,43 @@ def test_health_reports_16_features_and_alembic_creates_all_9_tables(tmp_path: P
     )
     assert down.returncode == 0, down.stderr
     assert datetime.now(timezone.utc).year >= 2026
+
+
+def test_bounded_cache_invalid_cursor_paysim_bounds_shadow_exclusion_and_ts_regex(tmp_path: Path):
+    """Kiểm thử hồi quy: LRU+TTL cache, cursor lỗi 400, PaySim count<=50, loại shadow khỏi KPI, regex TS."""
+    from backend.infrastructure.cache.redis_adapter import RedisAdapter
+    from backend.services.analytics_service import AnalyticsService
+    from scripts.check_code_standards import inspect_path
+
+    cache = RedisAdapter(redis_client=None, max_memory_keys=2)
+    cache.set("k1", "1", ttl=60)
+    cache.set("k2", "2", ttl=60)
+    cache.set("k3", "3", ttl=60)
+    assert cache.get("k1") is None and cache.get("k2") == "2" and cache.get("k3") == "3"
+    cache.set("expired", "x", ttl=0)
+    assert cache.get("expired") is None
+
+    headers = {"Authorization": f"Bearer {_login('analyst@fraud-platform.com')}"}
+    assert client.get("/api/v1/fraud-cases?cursor=!!!bad-cursor!!!", headers=headers).status_code == 400
+    assert client.post("/api/v1/transactions/simulate-paysim?count=100", headers=headers).status_code == 422
+
+    init_db()
+    db = SessionLocal()
+    shadow_id = f"SHDW-KPI-{uuid4().hex[:6]}"
+    try:
+        before = {d["level"]: d["count"] for d in AnalyticsService(db).get_dashboard_metrics()["risk_distribution"]}
+        db.add(ModelPredictionORM(
+            id=str(uuid4()), transaction_id=shadow_id, model_name="xgboost", model_version="v1.1.0-candidate",
+            fraud_probability=0.95, anomaly_score=0.9, risk_score=93, risk_level="HIGH", is_shadow=True,
+        ))
+        db.commit()
+        after = {d["level"]: d["count"] for d in AnalyticsService(db).get_dashboard_metrics()["risk_distribution"]}
+        assert after["HIGH"] == before["HIGH"]
+    finally:
+        db.query(ModelPredictionORM).filter_by(transaction_id=shadow_id).delete()
+        db.commit()
+        db.close()
+
+    ts_file = tmp_path / "sample.ts"
+    ts_file.write_text("export function undocumentedHelper() { return 1; }\n", encoding="utf-8")
+    assert any("exported TypeScript code needs JSDoc" in v.message for v in inspect_path(ts_file))
