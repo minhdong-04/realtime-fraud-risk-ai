@@ -1,13 +1,27 @@
 /**
  * {
  *   module : api.ts
- *   desc   : Client gọi API tập trung giao tiếp với Backend FastAPI kèm Bearer JWT, xử lý 401 và báo lỗi trung thực
+ *   desc   : Client gọi API tập trung kèm Bearer JWT, WebSocket URL, xử lý 401 và báo lỗi trung thực
  * }
  */
 
-import { FraudCase, PaginatedFraudCases, ModelVersion, DashboardMetrics, AnalystDecision } from "@/types/fraud.types";
+import {
+  AnalystDecision,
+  DashboardMetrics,
+  DriftMetrics,
+  FraudCase,
+  LatencyMetrics,
+  ModelVersion,
+  PaginatedFraudCases,
+  ShadowComparison,
+} from "@/types/fraud.types";
 
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
+
+export function getWebSocketUrl(): string {
+  const origin = API_BASE_URL.replace(/\/api\/v1\/?$/, "");
+  return origin.replace(/^http/i, "ws");
+}
 
 export function getAuthHeaders(): Record<string, string> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
@@ -91,13 +105,32 @@ export async function fetchDashboardMetrics(): Promise<DashboardMetrics> {
   return await res.json();
 }
 
+export async function fetchDriftMetrics(): Promise<DriftMetrics> {
+  const res = await apiFetch(`${API_BASE_URL}/analytics/drift`);
+  return await res.json();
+}
+
+export async function fetchLatencyMetrics(): Promise<LatencyMetrics> {
+  const res = await apiFetch(`${API_BASE_URL}/analytics/latency`);
+  return await res.json();
+}
+
 export async function fetchModelVersions(): Promise<ModelVersion[]> {
   const res = await apiFetch(`${API_BASE_URL}/models`);
   return await res.json();
 }
 
+export async function fetchShadowComparison(): Promise<ShadowComparison> {
+  const res = await apiFetch(`${API_BASE_URL}/models/shadow-comparison`);
+  return await res.json();
+}
+
 export async function promoteModelVersion(version: string): Promise<void> {
   await apiFetch(`${API_BASE_URL}/models/${version}/promote`, { method: "POST" });
+}
+
+export async function rollbackModelVersion(version: string): Promise<void> {
+  await apiFetch(`${API_BASE_URL}/models/${version}/rollback`, { method: "POST" });
 }
 
 export async function toggleShadowMode(version: string): Promise<void> {

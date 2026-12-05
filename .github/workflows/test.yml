@@ -8,7 +8,7 @@ on:
 
 jobs:
   backend-checks:
-    name: Backend Lint, Standards & PyTest Suite
+    name: Backend Lint, Alembic, Standards & PyTest Suite
     runs-on: ubuntu-latest
 
     services:
@@ -46,16 +46,22 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r backend/requirements-test.txt
 
+      - name: Run Ruff Lint (E4, E7, E9, F)
+        run: ruff check --select E4,E7,E9,F backend tests scripts notebooks
+
+      - name: Verify Alembic Migration on PostgreSQL
+        env:
+          DATABASE_URL: postgresql://postgres:postgrespassword@localhost:5432/fraud_detection_db
+        run: alembic -c backend/alembic.ini upgrade head
+
       - name: Verify Code Standards (<300 lines/file)
-        run: |
-          python -m pytest tests/quality/test_source_standards.py -v
+        run: python -m pytest tests/quality/test_source_standards.py -v
 
       - name: Run PyTest Test Suite (Unit, ML Contracts, Security, Integration)
-        run: |
-          python -m pytest tests/ -v --cov=backend
+        run: python -m pytest tests/ -v --cov=backend
 
   frontend-build:
-    name: Frontend Next.js 16 Build & Typecheck
+    name: Frontend Next.js 16 Typecheck & Build
     runs-on: ubuntu-latest
 
     steps:
@@ -72,6 +78,10 @@ jobs:
       - name: Install Frontend Dependencies
         working-directory: ./frontend
         run: npm ci
+
+      - name: TypeScript Typecheck
+        working-directory: ./frontend
+        run: npx tsc --noEmit
 
       - name: Build Next.js 16 Application (Turbopack)
         working-directory: ./frontend

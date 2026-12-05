@@ -118,3 +118,30 @@ export interface DashboardMetrics {
     volume: number;
   }>;
 }
+
+export interface DriftMetrics {
+  readonly overall_psi: number;
+  readonly status: "HEALTHY" | "DRIFTED";
+  readonly threshold: number;
+  readonly sample_count: number;
+}
+
+export interface LatencyMetrics {
+  readonly p50_ms: number;
+  readonly p95_ms: number;
+  readonly p99_ms: number;
+  readonly avg_ms: number;
+  readonly sample_count: number;
+  readonly target_p95_ms: number;
+  readonly status: "NORMAL" | "WARNING";
+}
+
+export interface ShadowComparison {
+  readonly champion_version: string;
+  readonly shadow_version: string | null;
+  readonly compared_count: number;
+  readonly agreement_rate: number;
+  readonly avg_score_diff: number;
+  readonly champion_high_count: number;
+  readonly shadow_high_count: number;
+}

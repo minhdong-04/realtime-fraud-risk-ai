@@ -36,4 +36,4 @@ def test_feature_vector_build_under_10ms():
     duration_ms = (time.perf_counter() - start) * 1000.0
 
     assert duration_ms < 10.0
-    assert vec.shape == (1, 8)
+    assert vec.shape == (1, len(FEATURE_NAMES))

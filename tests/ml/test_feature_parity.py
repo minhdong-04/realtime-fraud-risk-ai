@@ -11,8 +11,10 @@ from backend.ml.features.feature_vector import build_feature_vector
 
 def test_ml_fp_01_feature_names_order_parity():
     """ML-FP-01: Danh sách đặc trưng không bị lệch thứ tự (train / serve parity)"""
-    assert len(FEATURE_NAMES) == 8
+    assert len(FEATURE_NAMES) == 16
     assert "txn_count_5m" in FEATURE_NAMES
+    assert "txn_count_24h" in FEATURE_NAMES
+    assert "amount_log" in FEATURE_NAMES
     assert "new_device_flag" in FEATURE_NAMES
 
 def test_ml_fp_02_default_feature_values_complete():

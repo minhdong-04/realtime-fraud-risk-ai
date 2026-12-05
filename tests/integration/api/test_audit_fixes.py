@@ -45,12 +45,12 @@ def _login(email: str) -> str:
 
 
 def test_real_8_feature_artifacts_and_metadata():
-    """ML artifacts thực tế có đúng 8 đặc trưng online và metadata khớp."""
+    """ML artifacts thực tế có đúng 16 đặc trưng online và metadata khớp."""
     xgb, iso = load_xgboost_model(), load_isolation_forest_model()
-    assert xgb is not None and getattr(xgb, "n_features_in_", None) == 8
-    assert iso is not None and getattr(iso, "n_features_in_", None) == 8
+    assert xgb is not None and getattr(xgb, "n_features_in_", None) == 16
+    assert iso is not None and getattr(iso, "n_features_in_", None) == 16
     meta = json.loads(Path("backend/ml/artifacts/metadata.json").read_text(encoding="utf-8"))
-    assert meta["features_count"] == 8 and len(meta["feature_names"]) == 8
+    assert meta["features_count"] == 16 and len(meta["feature_names"]) == 16
 
 
 def test_internal_score_returns_structured_dict_and_uses_history():
@@ -81,9 +81,14 @@ def test_internal_score_returns_structured_dict_and_uses_history():
         assert isinstance(body, dict) and body["transaction_id"] == new_txn_id
         assert 0 <= body["risk_score"] <= 100 and body["risk_level"] in {"LOW", "MEDIUM", "HIGH"}
         shap_map = {item["featureName"]: item["featureValue"] for item in body["shap_values"]}
-        assert shap_map["txn_count_5m"] >= 1.0
-        assert shap_map["new_device_flag"] == 0.0
-        assert shap_map["new_merchant_flag"] == 0.0
+        assert len(body["shap_values"]) == 10
+        from backend.infrastructure.cache.redis_adapter import get_shared_redis_adapter
+        cached = get_shared_redis_adapter().get_features(acc_id, ["txn_count_5m", "new_device_flag", "new_merchant_flag"])
+        assert float(cached["txn_count_5m"]) >= 1.0
+        assert float(cached["new_device_flag"]) == 0.0
+        assert float(cached["new_merchant_flag"]) == 0.0
+        if "txn_count_5m" in shap_map:
+            assert shap_map["txn_count_5m"] >= 1.0
     finally:
         db.query(FraudCaseORM).filter_by(transaction_id=new_txn_id).delete()
         db.query(ModelPredictionORM).filter_by(transaction_id=new_txn_id).delete()
@@ -100,7 +105,7 @@ def test_account_history_accepts_non_uuid_paysim_id_and_invalid_case_uuid_return
     txn = TransactionORM(
         id=str(uuid4()), transaction_id=f"PS-{uuid4().hex[:8]}",
         account_id=acc_id, merchant_id="MERCH-PAYSIM-VN", device_id="device-known-001",
-        amount=500_000.0, currency="VND", transaction_type="TRANSFER", channel="MOBILE", status="SCORED",
+        amount=500_000.0, currency="VND", transaction_type="CASH_OUT", channel="MOBILE", status="SCORED",
     )
     try:
         db.add(txn)

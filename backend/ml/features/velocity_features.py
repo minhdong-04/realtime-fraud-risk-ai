@@ -114,3 +114,31 @@ def compute_unique_merchants_1h(
     # { loop-4: trích xuất danh sách các merchant_id duy nhất trong 1 giờ }
     merchants = {t.merchant_id for t in history if cutoff <= _ensure_utc(t.created_at) < ts}
     return len(merchants)
+
+
+def compute_txn_count_24h(
+    history: list[Transaction],
+    current_ts: datetime | None,
+) -> int:
+    """Đếm số lượng giao dịch trong cửa sổ 24 giờ trước current_ts."""
+    if current_ts is None:
+        raise VelocityError("current_ts không được là None")
+    if not history:
+        return 0
+    ts = _ensure_utc(current_ts)
+    cutoff = ts - timedelta(hours=24)
+    return sum(1 for t in history if cutoff <= _ensure_utc(t.created_at) < ts)
+
+
+def compute_time_since_last_txn(
+    history: list[Transaction],
+    current_ts: datetime | None,
+) -> float:
+    """Tính khoảng thời gian (giây) từ giao dịch liền trước; trả -1.0 nếu chưa có lịch sử."""
+    if current_ts is None:
+        raise VelocityError("current_ts không được là None")
+    ts = _ensure_utc(current_ts)
+    prev_times = [_ensure_utc(t.created_at) for t in history if _ensure_utc(t.created_at) < ts]
+    if not prev_times:
+        return -1.0
+    return float((ts - max(prev_times)).total_seconds())

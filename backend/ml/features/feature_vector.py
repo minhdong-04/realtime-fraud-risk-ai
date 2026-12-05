@@ -1,24 +1,68 @@
 """
 {
     module : feature_vector.py
-    desc   : Đóng gói và chuẩn hóa mảng đặc trưng numpy cho ML inference.
+    desc   : Trích xuất 16 đặc trưng online nhất quán và đóng gói mảng numpy cho ML inference.
 }
 """
 
-import numpy as np
+from datetime import datetime, timezone
+import math
 from typing import Mapping
+from uuid import UUID
+import numpy as np
+
+from backend.domain.entities.transaction import Transaction
+from backend.ml.features.behavioural_features import compute_amount_ratio, compute_avg_amount_30d
 from backend.ml.features.feature_definitions import FEATURE_NAMES
+from backend.ml.features.novelty_features import compute_new_device_flag, compute_new_merchant_flag
+from backend.ml.features.velocity_features import (
+    compute_amount_sum_1h,
+    compute_time_since_last_txn,
+    compute_txn_count_1h,
+    compute_txn_count_24h,
+    compute_txn_count_5m,
+    compute_unique_merchants_1h,
+)
+
+
+def extract_online_features(
+    amount: float,
+    created_at: datetime | None,
+    device_id: UUID | str | None,
+    merchant_id: UUID | str | None,
+    history: list[Transaction],
+) -> dict[str, float]:
+    """Trích xuất đầy đủ 16 đặc trưng nhân quả theo đúng schema FEATURE_NAMES."""
+    ts = created_at or datetime.now(timezone.utc)
+    if ts.tzinfo is None:
+        ts = ts.replace(tzinfo=timezone.utc)
+
+    safe_amt = max(0.0, float(amount))
+    avg_30d = compute_avg_amount_30d(history)
+    cents = safe_amt - math.floor(safe_amt)
+
+    return {
+        "txn_count_5m": float(compute_txn_count_5m(history, ts)),
+        "txn_count_1h": float(compute_txn_count_1h(history, ts)),
+        "txn_count_24h": float(compute_txn_count_24h(history, ts)),
+        "amount_sum_1h": float(compute_amount_sum_1h(history, ts)),
+        "unique_merchants_1h": float(compute_unique_merchants_1h(history, ts)),
+        "time_since_last_txn": float(compute_time_since_last_txn(history, ts)),
+        "avg_amount_30d": float(avg_30d),
+        "amount_ratio": float(compute_amount_ratio(safe_amt, avg_30d)),
+        "amount_log": float(math.log1p(safe_amt)),
+        "amount_cents": float(round(cents, 4)),
+        "is_round_amount": 1.0 if abs(cents) < 1e-6 else 0.0,
+        "hour_of_day": float(ts.hour),
+        "day_of_week": float(ts.weekday()),
+        "new_device_flag": float(compute_new_device_flag(device_id, history)),
+        "new_merchant_flag": float(compute_new_merchant_flag(merchant_id, history)),
+        "has_device_info": 1.0 if device_id else 0.0,
+    }
+
 
 def build_feature_vector(features: Mapping[str, float]) -> np.ndarray:
-    """
-    {
-        func   : build_feature_vector
-        desc   : Chuyển đổi dictionary đặc trưng thành mảng numpy shape (1, n_features) đúng thứ tự
-        input  : features (Mapping[str, float])
-        output : (np.ndarray) — ma trận 2D numpy
-        loop   : 1 loop — sắp xếp theo đúng thứ tự FEATURE_NAMES
-    }
-    """
+    """Chuyển đổi dictionary đặc trưng thành mảng numpy shape (1, len(FEATURE_NAMES)) đúng thứ tự."""
     # { loop-1: duyệt qua FEATURE_NAMES để giữ thứ tự chuẩn }
     values = [float(features.get(name, 0.0)) for name in FEATURE_NAMES]
     return np.array([values], dtype=np.float64)

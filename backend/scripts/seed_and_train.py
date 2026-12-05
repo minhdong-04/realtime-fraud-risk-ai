@@ -70,37 +70,39 @@ def seed_database():
         db.merge(ml_eng)
         db.commit()
 
-        # 2. Tao thong tin phien ban mo hinh ML trong registry (doc tu metadata.json neu co)
+        # 2. Tao thong tin 2 phien ban mo hinh ML trong registry (doc dung chi so that tu metadata.json)
         meta_path = root_dir / "backend" / "ml" / "artifacts" / "metadata.json"
         meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
+        versions_meta = meta.get("versions", {})
+        v1_m = versions_meta.get("v1.0.0", meta)
+        v2_m = versions_meta.get("v1.1.0-candidate", {})
+
         if not db.query(ModelVersionORM).filter_by(version="v1.0.0").first():
-            v1 = ModelVersionORM(
+            db.add(ModelVersionORM(
                 name="xgboost_hybrid",
                 version="v1.0.0",
-                pr_auc=float(meta.get("pr_auc", 0.0945)),
-                recall=0.72,
-                precision=0.35,
-                f1_score=0.47,
-                brier_score=float(meta.get("brier_score", 0.0323)),
-                expected_cost=float(meta.get("expected_cost", 1500.0)),
+                pr_auc=float(v1_m.get("pr_auc", 0.25)),
+                recall=float(v1_m.get("recall", 0.72)),
+                precision=float(v1_m.get("precision", 0.22)),
+                f1_score=float(v1_m.get("f1_score", 0.34)),
+                brier_score=float(v1_m.get("brier_score", 0.03)),
+                expected_cost=float(v1_m.get("expected_cost", 1500.0)),
                 status="PRODUCTION",
                 is_shadow=False,
-            )
-            db.add(v1)
+            ))
         if not db.query(ModelVersionORM).filter_by(version="v1.1.0-candidate").first():
-            v2 = ModelVersionORM(
+            db.add(ModelVersionORM(
                 name="xgboost_hybrid",
                 version="v1.1.0-candidate",
-                pr_auc=0.7920,
-                recall=0.92,
-                precision=0.86,
-                f1_score=0.89,
-                brier_score=0.0008,
-                expected_cost=890.0,
+                pr_auc=float(v2_m.get("pr_auc", 0.28)),
+                recall=float(v2_m.get("recall", 0.75)),
+                precision=float(v2_m.get("precision", 0.25)),
+                f1_score=float(v2_m.get("f1_score", 0.37)),
+                brier_score=float(v2_m.get("brier_score", 0.028)),
+                expected_cost=float(v2_m.get("expected_cost", 1400.0)),
                 status="CANDIDATE",
                 is_shadow=True,
-            )
-            db.add(v2)
+            ))
         db.commit()
 
         # 3. Nap tap du lieu PaySim thuc te de tao du lieu giao dich sinh dong
@@ -169,12 +171,20 @@ def seed_database():
             features_dict = {
                 "txn_count_5m": random.randint(4, 8) if risk_level == "HIGH" else (2 if risk_level == "MEDIUM" else 1),
                 "txn_count_1h": random.randint(8, 14) if risk_level == "HIGH" else (4 if risk_level == "MEDIUM" else 2),
+                "txn_count_24h": random.randint(12, 24) if risk_level == "HIGH" else 5,
                 "amount_sum_1h": amount * 1.6,
                 "unique_merchants_1h": 3 if is_transfer else 1,
+                "time_since_last_txn": 45.0 if risk_level == "HIGH" else 1800.0,
                 "avg_amount_30d": 3500000.0,
                 "amount_ratio": round(amount / 3500000.0, 2),
+                "amount_log": round(float(__import__("math").log1p(max(0.0, amount))), 4),
+                "amount_cents": 0.0,
+                "is_round_amount": 1.0,
+                "hour_of_day": float(created_at.hour),
+                "day_of_week": float(created_at.weekday()),
                 "new_device_flag": 1 if risk_level == "HIGH" else 0,
                 "new_merchant_flag": 1 if is_transfer else 0,
+                "has_device_info": 1.0,
             }
             shap_values = generate_shap_explanation(features_dict, fraud_proba)
 

@@ -1,43 +1,35 @@
 """
 {
     module : shap_explainer.py
-    desc   : Bộ tạo giải thích SHAP TreeExplainer thật cho Explainable AI (US-02, FR-05).
+    desc   : Bộ tạo giải thích SHAP TreeExplainer thật cho Explainable AI (US-02, FR-05), tự đồng bộ theo phiên bản champion.
 }
 """
 
 from typing import Any
 import numpy as np
-from backend.ml.features.feature_definitions import FEATURE_NAMES, FEATURE_LABELS
+from backend.ml.features.feature_definitions import FEATURE_LABELS, FEATURE_NAMES
 
-_explainer = None
-_base_value = None
+_explainer: Any = None
+_explainer_version: str | None = None
 
 
 def _get_explainer():
-    """
-    {
-        func   : _get_explainer
-        desc   : Khoi tao SHAP TreeExplainer singleton tu model XGBoost da train
-        input  : None
-        output : shap.TreeExplainer hoac None
-        loop   : 0 loops
-    }
-    """
-    global _explainer, _base_value
-    if _explainer is not None:
+    """Khởi tạo hoặc nạp lại SHAP TreeExplainer khi phiên bản champion thay đổi."""
+    global _explainer, _explainer_version
+    from backend.ml.inference.model_loader import get_active_model_version, load_xgboost_model
+
+    active_ver = get_active_model_version()
+    if _explainer is not None and _explainer_version == active_ver:
         return _explainer
 
     try:
         import shap
-        from backend.ml.inference.model_loader import load_xgboost_model
-        model = load_xgboost_model()
+        model = load_xgboost_model(active_ver)
         if model is not None:
             _explainer = shap.TreeExplainer(model)
-            _base_value = _explainer.expected_value
-            if isinstance(_base_value, np.ndarray):
-                _base_value = float(_base_value[1])
+            _explainer_version = active_ver
     except Exception:
-        pass
+        _explainer = None
 
     return _explainer
 
@@ -46,15 +38,7 @@ def generate_shap_explanation(
     features_dict: dict[str, Any],
     fraud_proba: float,
 ) -> list[dict[str, Any]]:
-    """
-    {
-        func   : generate_shap_explanation
-        desc   : Tao giai thich SHAP thuc te cho giao dich bang TreeExplainer
-        input  : features_dict (dict), fraud_proba (float)
-        output : list[dict] — Top 10 dac trung SHAP
-        loop   : 1 loop — duyet qua danh sach dac trung de dinh dang ket qua
-    }
-    """
+    """Tạo giải thích SHAP thực tế cho giao dịch bằng TreeExplainer (Top 10 đặc trưng)."""
     explainer = _get_explainer()
     feature_vector = np.array(
         [[float(features_dict.get(name, 0.0)) for name in FEATURE_NAMES]]
@@ -72,7 +56,7 @@ def generate_shap_explanation(
         values = _fallback_shap(features_dict, fraud_proba)
 
     results = []
-    # { loop-1: dinh dang tung dac trung SHAP cho giao dien }
+    # { loop-1: định dạng từng đặc trưng SHAP cho giao diện }
     for i, name in enumerate(FEATURE_NAMES):
         results.append({
             "featureName": name,
@@ -85,22 +69,11 @@ def generate_shap_explanation(
     return results[:10]
 
 
-def _fallback_shap(
-    features_dict: dict[str, Any],
-    fraud_proba: float,
-) -> list[float]:
-    """
-    {
-        func   : _fallback_shap
-        desc   : Tinh toan SHAP gan dung khi TreeExplainer chua san sang (chi dung trong unit test)
-        input  : features_dict (dict), fraud_proba (float)
-        output : list[float]
-        loop   : 1 loop
-    }
-    """
+def _fallback_shap(features_dict: dict[str, Any], fraud_proba: float) -> list[float]:
+    """Ước lượng SHAP gần đúng khi chưa nạp được TreeExplainer (chỉ dùng fallback/unit test)."""
     base = (fraud_proba - 0.05) / max(1, len(FEATURE_NAMES))
     values = []
-    # { loop-1: uoc luong dong gop SHAP cho tung dac trung }
+    # { loop-1: ước lượng đóng góp SHAP cho từng đặc trưng }
     for name in FEATURE_NAMES:
         val = float(features_dict.get(name, 0.0))
         if name == "amount_ratio" and val > 2.0:

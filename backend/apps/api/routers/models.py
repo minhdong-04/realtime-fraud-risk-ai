@@ -1,7 +1,7 @@
 """
 {
     module : models.py
-    desc   : Router API MLOps Registry quản lý các phiên bản mô hình và thăng cấp phát hành (US-05, US-06).
+    desc   : Router API MLOps Registry quản lý phiên bản mô hình, đối sánh Champion vs Shadow, Promote và Rollback (US-05, US-06, BR-09).
 }
 """
 
@@ -10,14 +10,15 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from backend.infrastructure.db.models.orm_models import ModelVersionORM
-from backend.infrastructure.db.session import get_db
-from backend.infrastructure.db.repositories.postgres_model_repository import PostgresModelRepository
-from backend.domain.entities.model_version import ModelVersion, ModelStatus
 from backend.apps.api.dependencies import get_current_user, roles_required
-from backend.ml.inference.model_loader import set_active_model_version
+from backend.domain.entities.model_version import ModelStatus, ModelVersion
+from backend.infrastructure.db.models.orm_models import ModelPredictionORM, ModelVersionORM
+from backend.infrastructure.db.repositories.postgres_model_repository import PostgresModelRepository
+from backend.infrastructure.db.session import get_db
+from backend.ml.inference.model_loader import get_model_metadata, set_active_model_version
 
 router = APIRouter(prefix="/api/v1/models", tags=["Models"])
+
 
 class ModelResponseSchema(BaseModel):
     id: str
@@ -33,51 +34,51 @@ class ModelResponseSchema(BaseModel):
     is_shadow: bool
     created_at: str
 
+
+def _seed_default_models(repo: PostgresModelRepository) -> list[ModelVersion]:
+    """Khởi tạo registry mặc định từ metadata.json thực tế khi CSDL chưa có phiên bản nào."""
+    meta = get_model_metadata()
+    versions_meta = meta.get("versions", {})
+    v1_m = versions_meta.get("v1.0.0", meta)
+    v2_m = versions_meta.get("v1.1.0-candidate", {})
+
+    v1 = ModelVersion(
+        name="xgboost_hybrid",
+        version="v1.0.0",
+        pr_auc=float(v1_m.get("pr_auc", 0.25)),
+        recall=float(v1_m.get("recall", 0.72)),
+        precision=float(v1_m.get("precision", 0.22)),
+        f1_score=float(v1_m.get("f1_score", 0.34)),
+        brier_score=float(v1_m.get("brier_score", 0.03)),
+        expected_cost=float(v1_m.get("expected_cost", 1500.0)),
+        status=ModelStatus.PRODUCTION,
+        is_shadow=False,
+    )
+    v2 = ModelVersion(
+        name="xgboost_hybrid",
+        version="v1.1.0-candidate",
+        pr_auc=float(v2_m.get("pr_auc", 0.28)),
+        recall=float(v2_m.get("recall", 0.75)),
+        precision=float(v2_m.get("precision", 0.25)),
+        f1_score=float(v2_m.get("f1_score", 0.37)),
+        brier_score=float(v2_m.get("brier_score", 0.028)),
+        expected_cost=float(v2_m.get("expected_cost", 1400.0)),
+        status=ModelStatus.CANDIDATE,
+        is_shadow=True,
+    )
+    repo.save(v1)
+    repo.save(v2)
+    return [v1, v2]
+
+
 @router.get("", response_model=list[ModelResponseSchema])
 def list_models(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
-    """
-    {
-        func   : list_models
-        desc   : Lấy danh sách các phiên bản mô hình trong registry cùng các chỉ số so sánh hiệu năng (US-05)
-        input  : db (Session)
-        output : list[ModelResponseSchema]
-        loop   : 1 loop — định dạng thông tin các phiên bản mô hình
-    }
-    """
+    """Lấy danh sách các phiên bản mô hình trong registry cùng chỉ số hiệu năng (US-05)."""
     repo = PostgresModelRepository(db)
-    models = repo.list_all()
-
-    if not models:
-        v1 = ModelVersion(
-            name="xgboost_hybrid",
-            version="v1.0.0",
-            pr_auc=0.54,
-            recall=0.79,
-            precision=0.64,
-            f1_score=0.71,
-            brier_score=0.062,
-            expected_cost=1250.0,
-            status=ModelStatus.PRODUCTION,
-        )
-        v2 = ModelVersion(
-            name="xgboost_hybrid",
-            version="v1.1.0-candidate",
-            pr_auc=0.61,
-            recall=0.86,
-            precision=0.70,
-            f1_score=0.77,
-            brier_score=0.044,
-            expected_cost=890.0,
-            status=ModelStatus.CANDIDATE,
-            is_shadow=True,
-        )
-        repo.save(v1)
-        repo.save(v2)
-        models = [v1, v2]
-
+    models = repo.list_all() or _seed_default_models(repo)
     # { loop-1: định dạng thực thể phiên bản mô hình thành response DTO }
     return [
         ModelResponseSchema(
@@ -97,8 +98,79 @@ def list_models(
         for m in models
     ]
 
+
+@router.get("/shadow-comparison")
+def get_shadow_comparison(
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    """Đối sánh kết quả chấm điểm trực tiếp giữa Champion (PRODUCTION) và Shadow Model (US-06, BR-08)."""
+    champ = db.query(ModelVersionORM).filter_by(status=ModelStatus.PRODUCTION.value).first()
+    shadow = (
+        db.query(ModelVersionORM)
+        .filter(ModelVersionORM.is_shadow.is_(True), ModelVersionORM.status != ModelStatus.PRODUCTION.value)
+        .first()
+    )
+
+    shadow_preds = (
+        db.query(ModelPredictionORM)
+        .filter(ModelPredictionORM.is_shadow.is_(True))
+        .order_by(ModelPredictionORM.created_at.desc())
+        .limit(200)
+        .all()
+    )
+    if not shadow_preds:
+        return {
+            "champion_version": champ.version if champ else "v1.0.0",
+            "shadow_version": shadow.version if shadow else None,
+            "compared_count": 0,
+            "agreement_rate": 100.0,
+            "avg_score_diff": 0.0,
+            "champion_high_count": 0,
+            "shadow_high_count": 0,
+        }
+
+    txn_ids = list({p.transaction_id for p in shadow_preds})
+    champ_rows = (
+        db.query(ModelPredictionORM)
+        .filter(ModelPredictionORM.is_shadow.is_(False), ModelPredictionORM.transaction_id.in_(txn_ids))
+        .all()
+    )
+    champ_map = {r.transaction_id: r for r in champ_rows}
+
+    compared = 0
+    agreements = 0
+    score_diffs: list[int] = []
+    champ_high = 0
+    shadow_high = 0
+
+    # { loop-1: đối sánh từng cặp dự đoán Champion vs Shadow trên cùng transaction_id }
+    for sp in shadow_preds:
+        cp = champ_map.get(sp.transaction_id)
+        if not cp:
+            continue
+        compared += 1
+        if cp.risk_level == sp.risk_level:
+            agreements += 1
+        score_diffs.append(abs(cp.risk_score - sp.risk_score))
+        if cp.risk_level == "HIGH":
+            champ_high += 1
+        if sp.risk_level == "HIGH":
+            shadow_high += 1
+
+    return {
+        "champion_version": champ.version if champ else "v1.0.0",
+        "shadow_version": shadow.version if shadow else None,
+        "compared_count": compared,
+        "agreement_rate": round((agreements / compared) * 100, 1) if compared else 100.0,
+        "avg_score_diff": round(sum(score_diffs) / compared, 2) if compared else 0.0,
+        "champion_high_count": champ_high,
+        "shadow_high_count": shadow_high,
+    }
+
+
 def _switch_production_atomic(db: Session, version: str, *, clear_shadow: bool) -> None:
-    """Chuyen PRODUCTION sang version muc tieu trong 1 transaction DB nguyen tu duy nhat."""
+    """Chuyển PRODUCTION sang version mục tiêu trong 1 transaction DB nguyên tử duy nhất."""
     target = db.query(ModelVersionORM).filter_by(version=version).first()
     if not target:
         raise HTTPException(status_code=404, detail=f"Không tìm thấy phiên bản mô hình {version}")
@@ -131,6 +203,7 @@ def promote_model(
     _switch_production_atomic(db, version, clear_shadow=True)
     return {"message": f"Mô hình phiên bản {version} đã được thăng cấp lên PRODUCTION", "version": version, "status": "PRODUCTION"}
 
+
 @router.post("/{version}/rollback")
 def rollback_model(
     version: str,
@@ -141,21 +214,14 @@ def rollback_model(
     _switch_production_atomic(db, version, clear_shadow=False)
     return {"message": f"Đã rollback thành công về phiên bản {version}", "version": version, "status": "PRODUCTION"}
 
+
 @router.post("/{version}/shadow")
 def toggle_shadow_mode(
     version: str,
     db: Session = Depends(get_db),
     current_user=Depends(roles_required("ML_ENGINEER")),
 ):
-    """
-    {
-        func   : toggle_shadow_mode
-        desc   : Bật/Tắt chế độ chạy ngầm thử nghiệm Shadow Deployment cho phiên bản mô hình (US-06)
-        input  : version (str)
-        output : dict — { version, is_shadow }
-        loop   : 0 loops
-    }
-    """
+    """Bật/Tắt chế độ chạy ngầm thử nghiệm Shadow Deployment cho phiên bản mô hình (US-06)."""
     repo = PostgresModelRepository(db)
     target = repo.find_by_version(version)
     if not target:

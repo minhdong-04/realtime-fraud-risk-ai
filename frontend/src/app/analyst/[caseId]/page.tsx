@@ -8,6 +8,7 @@ import { fetchFraudCaseById, submitAnalystReview } from "@/lib/api";
 import { FraudCase, AnalystDecision } from "@/types/fraud.types";
 import { RiskBadge } from "@/components/RiskBadge";
 import { ShapChart } from "@/components/ShapChart";
+import { AccountHistoryCard } from "@/components/AccountHistoryCard";
 import { useNotification } from "@/components/NotificationProvider";
 import { useAuth } from "@/components/AuthProvider";
 import {
@@ -153,6 +154,7 @@ export default function CaseDetailPage() {
           </div>
 
           <ShapChart features={fraudCase.shapValues || fraudCase.shap_values || []} />
+          <AccountHistoryCard history={fraudCase.history || []} />
         </div>
 
         <div className="glass-panel p-6 rounded-3xl border border-[#30adcd]/25 h-fit space-y-5 shadow-glow-blue">

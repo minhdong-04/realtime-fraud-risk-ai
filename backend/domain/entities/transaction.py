@@ -13,6 +13,7 @@ from enum import Enum
 class TransactionType(str, Enum):
     PURCHASE = "PURCHASE"
     TRANSFER = "TRANSFER"
+    CASH_OUT = "CASH_OUT"
     WITHDRAWAL = "WITHDRAWAL"
     DEPOSIT = "DEPOSIT"
 
