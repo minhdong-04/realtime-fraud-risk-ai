@@ -198,3 +198,8 @@ def test_bounded_cache_invalid_cursor_paysim_bounds_shadow_exclusion_and_ts_rege
     assert h_res.headers.get("X-Frame-Options") == "DENY"
     api_res = client.get("/api/v1/models", headers=headers)
     assert api_res.headers.get("Cache-Control") == "no-store"
+
+    from sqlalchemy import create_engine as _pg_engine
+    pg_eng = _pg_engine("postgresql://u:p@localhost:5432/db")
+    assert pg_eng.dialect.name == "postgresql" and pg_eng.driver == "psycopg"
+    pg_eng.dispose()
