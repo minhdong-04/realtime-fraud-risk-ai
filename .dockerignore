@@ -1,0 +1,13 @@
+# Default-deny: chỉ cho phép mã nguồn backend cần thiết vào Docker build context
+*
+!backend/
+!backend/**
+
+# Loại bỏ rác biên dịch, script dev và file bí mật
+backend/**/__pycache__/
+backend/**/*.py[cod]
+backend/scripts/
+backend/requirements-test.txt
+**/.env
+**/.env.*
+**/*.db

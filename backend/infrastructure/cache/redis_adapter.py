@@ -30,8 +30,11 @@ def create_redis_client() -> Any:
         client = redis.Redis(
             host=os.getenv("REDIS_HOST", "localhost"),
             port=int(os.getenv("REDIS_PORT", "6379")),
+            password=os.getenv("REDIS_PASSWORD") or None,
             db=0,
             decode_responses=True,
+            socket_connect_timeout=2,
+            socket_timeout=2,
         )
         client.ping()
         logger.info(

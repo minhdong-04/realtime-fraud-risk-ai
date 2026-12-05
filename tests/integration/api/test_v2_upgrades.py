@@ -192,3 +192,9 @@ def test_bounded_cache_invalid_cursor_paysim_bounds_shadow_exclusion_and_ts_rege
     ts_file = tmp_path / "sample.ts"
     ts_file.write_text("export function undocumentedHelper() { return 1; }\n", encoding="utf-8")
     assert any("exported TypeScript code needs JSDoc" in v.message for v in inspect_path(ts_file))
+
+    h_res = client.get("/health")
+    assert h_res.headers.get("X-Content-Type-Options") == "nosniff"
+    assert h_res.headers.get("X-Frame-Options") == "DENY"
+    api_res = client.get("/api/v1/models", headers=headers)
+    assert api_res.headers.get("Cache-Control") == "no-store"

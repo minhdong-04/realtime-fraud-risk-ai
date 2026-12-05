@@ -1,7 +1,7 @@
 """
 {
     module : main.py
-    desc   : Điểm khởi tạo chính cho ứng dụng FastAPI (Main Entry Point) với Lifespan hiện đại.
+    desc   : Điểm khởi tạo chính cho ứng dụng FastAPI với Lifespan, Security Headers và tắt Docs ở production.
 }
 """
 
@@ -29,12 +29,30 @@ async def lifespan(_app: FastAPI):
     yield
 
 
+_is_prod = settings.app_env == "production"
 app = FastAPI(
     title="Real-Time Fraud & Transaction Risk Detection Platform API",
     version="2.0.0",
     description="Hệ thống chấm điểm rủi ro giao dịch real-time, Explainable AI (SHAP) và giao diện kiểm duyệt Fraud Analyst.",
     lifespan=lifespan,
+    docs_url=None if _is_prod else "/docs",
+    redoc_url=None if _is_prod else "/redoc",
+    openapi_url=None if _is_prod else "/openapi.json",
 )
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    """Gắn các HTTP security headers cơ bản và chặn cache trên endpoint dữ liệu nhạy cảm."""
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    if request.url.path.startswith(("/api/", "/internal/")):
+        response.headers.setdefault("Cache-Control", "no-store")
+    return response
+
 
 app.add_middleware(LatencyTrackerMiddleware)
 app.add_middleware(RateLimitMiddleware)

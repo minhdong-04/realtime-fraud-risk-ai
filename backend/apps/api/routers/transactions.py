@@ -39,7 +39,13 @@ def _load_paysim_df() -> pd.DataFrame:
         sample_path = root / "data" / "processed" / "paysim" / "train.parquet"
     if not sample_path.exists():
         raise HTTPException(status_code=404, detail="Không tìm thấy tập dữ liệu PaySim")
-    _paysim_df_cache = pd.read_parquet(sample_path)
+    try:
+        _paysim_df_cache = pd.read_parquet(sample_path)
+    except ImportError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Cần cài đặt pyarrow (backend/requirements-test.txt) để chạy mô phỏng Parquet PaySim",
+        ) from exc
     return _paysim_df_cache
 
 @router.post("/transactions", status_code=status.HTTP_202_ACCEPTED)
