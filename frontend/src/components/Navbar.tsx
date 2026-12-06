@@ -51,7 +51,7 @@ export const Navbar: React.FC = () => {
   const navItems = [
     { label: "Hàng đợi thẩm định", href: "/analyst", icon: ShieldAlert },
     { label: "Bảng điều hành", href: "/manager", icon: BarChart3 },
-    { label: "Mô hình & MLOps", href: "/ml-engineer", icon: Cpu },
+    { label: "Quản lý mô hình", href: "/ml-engineer", icon: Cpu },
   ];
 
   const roleOptions: Array<{ role: UserRole; label: string; href: string; color: string; dotColor: string }> = [
@@ -95,8 +95,8 @@ export const Navbar: React.FC = () => {
                 <span className="block text-sm sm:text-base font-bold tracking-tight text-[#F1F5F9] truncate">
                   SentinelRisk AI
                 </span>
-                <span className="hidden sm:block text-[11px] font-medium text-[#94A3B8] tabular-nums">
-                  JWT • PaySim 2,77M
+                <span className="hidden sm:block text-[11px] font-medium text-[#94A3B8]">
+                  Giám sát rủi ro giao dịch
                 </span>
               </div>
             </Link>

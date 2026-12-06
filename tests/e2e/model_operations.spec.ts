@@ -14,6 +14,6 @@ test.describe('E2E ML Engineer Model Operations', () => {
     await page.click('button[type="submit"]');
 
     await expect(page).toHaveURL('/ml-engineer');
-    await expect(page.locator('h1')).toContainText('Mô hình và MLOps');
+    await expect(page.locator('h1')).toContainText('Quản lý mô hình');
   });
 });

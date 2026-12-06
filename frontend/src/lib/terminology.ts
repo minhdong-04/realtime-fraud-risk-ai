@@ -30,6 +30,10 @@ export const TERM_TOOLTIPS = {
   logScale: "Cách biểu diễn số tiền giúp mô hình so sánh công bằng giữa khoản nhỏ và khoản rất lớn.",
   escalate: "Gửi vụ việc lên cấp cao hơn khi chưa đủ căn cứ để kết luận.",
   auditTrail: "Lý do của bạn được lưu lại cùng thời gian và người thực hiện, phục vụ kiểm tra sau này.",
+  psi: "Mức thay đổi của dữ liệu hiện tại so với dữ liệu lúc huấn luyện. Càng thấp càng ổn định.",
+  championShadow: "Champion là mô hình đang vận hành chính; Shadow là mô hình mới chạy thử song song để so sánh mà chưa ảnh hưởng đến kết quả thật.",
+  expectedCost: "Tổng chi phí sai lầm ước tính trên tập kiểm thử, với mỗi vụ gian lận bỏ sót chịu phạt gấp 100 lần một cảnh báo sai. Càng thấp càng tốt.",
+  fpr: "Tỷ lệ giao dịch hợp lệ bị hệ thống gắn nhầm thành cảnh báo rủi ro trên tổng số vụ việc đã thẩm định.",
 } as const;
 
 const CASE_STATUS_LABELS: Record<string, string> = {
@@ -94,4 +98,12 @@ export function formatTxnStatus(status?: string): string {
 /** Trả về nhãn nghiệp vụ thống nhất cho tên đặc trưng kỹ thuật. */
 export function formatFeatureLabel(featureName: string, fallback?: string): string {
   return FEATURE_DISPLAY_LABELS[featureName] || fallback || featureName;
+}
+
+/** Định dạng số thập phân theo chuẩn dấu phẩy tiếng Việt. */
+export function formatViNumber(value: number, maxDigits = 2, minDigits = 0): string {
+  return value.toLocaleString("vi-VN", {
+    minimumFractionDigits: minDigits,
+    maximumFractionDigits: maxDigits,
+  });
 }

@@ -17,11 +17,11 @@
 
 | Live Analyst Review Queue (`/analyst`) | Per-Transaction SHAP XAI & Audit Decision (`/analyst/[caseId]`) |
 | :---: | :---: |
-| ![Analyst Queue with Live WebSocket and Keyset Pagination](assets/ui-analyst.png) | ![SHAP Top-10 Feature Attributions and HITL Decision Panel](assets/ui-shap.png) |
+| ![Analyst Queue with Live WebSocket](assets/ui-analyst.png) | ![SHAP Top-10 Feature Attributions and HITL Decision Panel](assets/ui-shap.png) |
 
-**MLOps Telemetry, Data Drift (PSI) & Champion/Shadow Release Control (`/ml-engineer`):**
-
-![MLOps Telemetry and Model Registry](assets/ui-mlops.png)
+| Risk Manager Analytics & Percentage Breakdown (`/manager`) | Model Management: PSI Drift, P95 Latency & Shadow (`/ml-engineer`) |
+| :---: | :---: |
+| ![Risk Manager Analytics Dashboard](assets/ui-manager.png) | ![Model Management Telemetry and Registry](assets/ui-mlops.png) |
 
 ---
 

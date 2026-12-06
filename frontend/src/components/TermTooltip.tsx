@@ -7,18 +7,20 @@ interface TermTooltipProps {
   text: string;
   label: string;
   align?: "left" | "right" | "center";
+  placement?: "top" | "bottom";
 }
 
 /**
  * Biểu tượng (i) hiển thị tooltip giải thích thuật ngữ khi rê chuột hoặc focus bằng bàn phím.
  */
-export function TermTooltip({ text, label, align = "center" }: TermTooltipProps) {
+export function TermTooltip({ text, label, align = "center", placement = "top" }: TermTooltipProps) {
   const posClass =
     align === "left"
       ? "left-0"
       : align === "right"
       ? "right-0"
       : "left-1/2 -translate-x-1/2";
+  const vertClass = placement === "bottom" ? "top-full mt-2" : "bottom-full mb-2";
 
   return (
     <span className="relative inline-flex items-center group/tip align-middle">
@@ -36,7 +38,7 @@ export function TermTooltip({ text, label, align = "center" }: TermTooltipProps)
       </span>
       <span
         role="tooltip"
-        className={`pointer-events-none invisible opacity-0 group-hover/tip:visible group-hover/tip:opacity-100 group-focus-within/tip:visible group-focus-within/tip:opacity-100 transition-opacity duration-150 absolute bottom-full mb-2 ${posClass} z-50 w-64 px-3 py-2 rounded-lg bg-[#0B111B] border border-[#334764] text-[11px] leading-relaxed font-normal normal-case tracking-normal text-[#F1F5F9] shadow-[0_12px_28px_-6px_rgba(0,0,0,0.65)] text-left`}
+        className={`pointer-events-none invisible opacity-0 group-hover/tip:visible group-hover/tip:opacity-100 group-focus-within/tip:visible group-focus-within/tip:opacity-100 transition-opacity duration-150 absolute ${vertClass} ${posClass} z-50 w-64 px-3 py-2 rounded-lg bg-[#0B111B] border border-[#334764] text-[11px] leading-relaxed font-normal normal-case tracking-normal text-[#F1F5F9] shadow-[0_12px_28px_-6px_rgba(0,0,0,0.65)] text-left whitespace-normal`}
       >
         {text}
       </span>

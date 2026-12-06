@@ -12,9 +12,10 @@ import {
   toggleShadowMode,
 } from "@/lib/api";
 import { DriftMetrics, LatencyMetrics, ModelVersion, ShadowComparison } from "@/types/fraud.types";
-import { formatModelStatus } from "@/lib/terminology";
+import { formatModelStatus, TERM_TOOLTIPS } from "@/lib/terminology";
 import { MlOpsTelemetryBar } from "@/components/MlOpsTelemetryBar";
 import { PromoteConfirmModal } from "@/components/PromoteConfirmModal";
+import { TermTooltip } from "@/components/TermTooltip";
 import { useNotification } from "@/components/NotificationProvider";
 import { useAuth } from "@/components/AuthProvider";
 import { Cpu, Award, AlertTriangle, ArrowUpRight, Radio, Lock, Eye, RotateCcw, RefreshCw } from "lucide-react";
@@ -72,15 +73,15 @@ export default function MLEngineerPage() {
   }, [loadAll]);
 
   const handlePromote = async (version: string) => {
-    if (!isMLEngineer) return showNotification("error", "Không đủ quyền thực hiện", "Chỉ kỹ sư MLOps mới có quyền thăng cấp mô hình.");
+    if (!isMLEngineer) return showNotification("error", "Không đủ quyền thực hiện", "Chỉ kỹ sư MLOps mới có quyền nâng cấp mô hình.");
     setPromoting(true);
     try {
       await promoteModelVersion(version);
-      showNotification("success", "Thăng cấp thành công", `Phiên bản ${version} đã chuyển sang trạng thái đang vận hành.`);
+      showNotification("success", "Nâng cấp thành công", `Phiên bản ${version} đã chuyển sang trạng thái đang vận hành.`);
       setConfirmPromote(null);
       await loadAll();
     } catch {
-      showNotification("error", "Thăng cấp thất bại", `Không thể thăng cấp mô hình ${version}.`);
+      showNotification("error", "Nâng cấp thất bại", `Không thể nâng cấp mô hình ${version}.`);
     } finally {
       setPromoting(false);
     }
@@ -134,9 +135,9 @@ export default function MLEngineerPage() {
             <Cpu className="w-5 h-5 text-[#60B6DF]" strokeWidth={1.75} />
           </div>
           <div>
-            <h1 className="text-xl sm:text-2xl font-bold text-[#F1F5F9]">Mô hình và MLOps</h1>
+            <h1 className="text-xl sm:text-2xl font-bold text-[#F1F5F9]">Quản lý mô hình</h1>
             <p className="text-xs sm:text-sm text-[#94A3B8] mt-0.5">
-              Giám sát độ lệch dữ liệu PSI, độ trễ P95, đối sánh Shadow thời gian thực và điều phối thăng cấp / khôi phục
+              Theo dõi độ lệch dữ liệu, độ trễ, chạy thử mô hình mới (Shadow) và quyết định nâng cấp hoặc khôi phục
             </p>
           </div>
         </div>
@@ -150,13 +151,13 @@ export default function MLEngineerPage() {
 
       <MlOpsTelemetryBar drift={drift} latency={latency} shadow={shadow} />
 
-      <div className="surface-card rounded-xl overflow-hidden">
+      <div className="surface-card rounded-xl">
         <div className="p-6 border-b border-[#243247]">
           <h2 className="text-base font-bold text-[#F1F5F9]">
-            Bảng đối sánh các phiên bản mô hình (16 đặc trưng online + hiệu chỉnh Platt)
+            So sánh các phiên bản mô hình
           </h2>
           <p className="text-xs text-[#94A3B8] mt-0.5 tabular-nums">
-            Đánh giá độc lập trên tập kiểm thử IEEE-CIS (118.108 giao dịch)
+            Đánh giá độc lập trên tập kiểm thử IEEE-CIS (118.108 giao dịch) • 16 đặc trưng online và hiệu chỉnh Platt
           </p>
         </div>
 
@@ -183,16 +184,21 @@ export default function MLEngineerPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm text-[#CBD5E1]">
-              <thead className="bg-[#182233] text-xs text-[#94A3B8] font-semibold border-b border-[#243247]">
+              <thead className="bg-[#182233] text-xs text-[#94A3B8] font-semibold border-b border-[#243247] whitespace-nowrap">
                 <tr>
-                  <th scope="col" className="px-6 py-3.5">Phiên bản</th>
-                  <th scope="col" className="px-6 py-3.5">Trạng thái</th>
-                  <th scope="col" className="px-6 py-3.5">PR-AUC</th>
-                  <th scope="col" className="px-6 py-3.5">Recall</th>
-                  <th scope="col" className="px-6 py-3.5">Precision</th>
-                  <th scope="col" className="px-6 py-3.5">Brier Score</th>
-                  <th scope="col" className="px-6 py-3.5">Chi phí kỳ vọng</th>
-                  <th scope="col" className="px-6 py-3.5 text-right">Thao tác</th>
+                  <th scope="col" className="px-4 py-3.5">Phiên bản</th>
+                  <th scope="col" className="px-4 py-3.5">Trạng thái</th>
+                  <th scope="col" className="px-4 py-3.5">PR-AUC</th>
+                  <th scope="col" className="px-4 py-3.5">Recall</th>
+                  <th scope="col" className="px-4 py-3.5">Precision</th>
+                  <th scope="col" className="px-4 py-3.5">Brier Score</th>
+                  <th scope="col" className="px-4 py-3.5">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span>Chi phí kỳ vọng</span>
+                      <TermTooltip text={TERM_TOOLTIPS.expectedCost} label="Giải thích chi phí kỳ vọng" align="right" placement="bottom" />
+                    </span>
+                  </th>
+                  <th scope="col" className="px-4 py-3.5 text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#243247] text-xs">
@@ -210,7 +216,7 @@ export default function MLEngineerPage() {
 
                   return (
                     <tr key={m.id} className={`hover:bg-[#1E2B40] transition-colors ${isProd ? "bg-[#0E7490]/10" : ""}`}>
-                      <td className="px-6 py-4">
+                      <td className="px-4 py-4 whitespace-nowrap">
                         <div className="flex items-center gap-2">
                           <span className="font-mono font-bold text-[#F1F5F9] tabular-nums">{m.version}</span>
                           {isProd && (
@@ -220,33 +226,33 @@ export default function MLEngineerPage() {
                           )}
                         </div>
                       </td>
-                      <td className="px-6 py-4">
+                      <td className="px-4 py-4 whitespace-nowrap">
                         <span className={`inline-block px-2.5 py-0.5 rounded-md text-[11px] font-semibold border ${statusClass}`}>{formatModelStatus(m.status)}</span>
                       </td>
-                      <td className="px-6 py-4 font-semibold text-[#60B6DF] tabular-nums">{m.prAuc ?? m.pr_auc ?? 0}</td>
-                      <td className="px-6 py-4 font-semibold text-[#F1F5F9] tabular-nums">{m.recall}</td>
-                      <td className="px-6 py-4 tabular-nums">{m.precision}</td>
-                      <td className="px-6 py-4 text-[#4ADE9E] font-semibold tabular-nums">{m.brierScore ?? m.brier_score ?? 0}</td>
-                      <td className="px-6 py-4 font-bold text-[#F1F5F9] tabular-nums">${(m.expectedCost ?? m.expected_cost ?? 0).toLocaleString("en-US")}</td>
-                      <td className="px-6 py-4 text-right">
+                      <td className="px-4 py-4 font-semibold text-[#60B6DF] tabular-nums whitespace-nowrap">{m.prAuc ?? m.pr_auc ?? 0}</td>
+                      <td className="px-4 py-4 font-semibold text-[#F1F5F9] tabular-nums whitespace-nowrap">{m.recall}</td>
+                      <td className="px-4 py-4 tabular-nums whitespace-nowrap">{m.precision}</td>
+                      <td className="px-4 py-4 text-[#4ADE9E] font-semibold tabular-nums whitespace-nowrap">{m.brierScore ?? m.brier_score ?? 0}</td>
+                      <td className="px-4 py-4 font-bold text-[#F1F5F9] tabular-nums whitespace-nowrap">${(m.expectedCost ?? m.expected_cost ?? 0).toLocaleString("en-US")}</td>
+                      <td className="px-4 py-4 text-right whitespace-nowrap">
                         {!isProd && (
                           <div className="inline-flex items-center justify-end gap-2">
                             <button
                               type="button"
                               disabled={!isMLEngineer || rowBusy}
                               onClick={() => handleToggleShadow(m.version)}
-                              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors disabled:opacity-50 cursor-pointer ${
+                              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border whitespace-nowrap transition-colors disabled:opacity-50 cursor-pointer ${
                                 isShadow ? "bg-[#4338CA]/25 text-[#A5B4FC] border-[#A5B4FC]/40" : "bg-[#182233] text-[#CBD5E1] border-[#5B7192] hover:bg-[#1E2B40] hover:text-[#F1F5F9]"
                               }`}
                             >
-                              Shadow: {isShadow ? "Bật" : "Tắt"}
+                              Chạy thử (Shadow): {isShadow ? "Bật" : "Tắt"}
                             </button>
                             {isRetired ? (
                               <button
                                 type="button"
                                 disabled={!isMLEngineer || rowBusy}
                                 onClick={() => handleRollback(m.version)}
-                                className="px-3 py-1.5 rounded-lg bg-[#F3C669]/15 hover:bg-[#F3C669]/25 text-[#F3C669] border border-[#F3C669]/40 text-xs font-semibold transition-colors inline-flex items-center gap-1 disabled:opacity-50 cursor-pointer"
+                                className="px-3 py-1.5 rounded-lg bg-[#F3C669]/15 hover:bg-[#F3C669]/25 text-[#F3C669] border border-[#F3C669]/40 text-xs font-semibold whitespace-nowrap transition-colors inline-flex items-center gap-1 disabled:opacity-50 cursor-pointer"
                               >
                                 <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} /> Khôi phục
                               </button>
@@ -255,9 +261,9 @@ export default function MLEngineerPage() {
                                 type="button"
                                 disabled={!isMLEngineer || rowBusy}
                                 onClick={() => setConfirmPromote(m.version)}
-                                className="px-3 py-1.5 rounded-lg bg-[#0E7490] hover:bg-[#155E75] text-white text-xs font-semibold transition-colors inline-flex items-center gap-1 disabled:opacity-50 cursor-pointer"
+                                className="px-3 py-1.5 rounded-lg bg-[#0E7490] hover:bg-[#155E75] text-white text-xs font-semibold whitespace-nowrap transition-colors inline-flex items-center gap-1 disabled:opacity-50 cursor-pointer"
                               >
-                                {!isMLEngineer ? <><Lock className="w-3.5 h-3.5" strokeWidth={1.75} /> Khóa</> : <>Thăng cấp <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.75} /></>}
+                                {!isMLEngineer ? <><Lock className="w-3.5 h-3.5" strokeWidth={1.75} /> Khóa</> : <>Nâng cấp <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.75} /></>}
                               </button>
                             )}
                           </div>

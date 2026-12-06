@@ -59,7 +59,7 @@ export function PromoteConfirmModal({
               <AlertTriangle className="w-5 h-5 text-[#F28B9C]" strokeWidth={1.75} />
             </div>
             <h2 id="promote-modal-title" className="text-base sm:text-lg font-bold text-[#F1F5F9]">
-              Xác nhận thăng cấp mô hình
+              Xác nhận nâng cấp mô hình
             </h2>
           </div>
           <button
@@ -74,7 +74,7 @@ export function PromoteConfirmModal({
         </div>
 
         <p className="text-xs sm:text-sm text-[#CBD5E1] leading-relaxed">
-          Thăng cấp <span className="font-mono font-bold text-[#60B6DF] tabular-nums">{version}</span> lên trạng thái{" "}
+          Nâng cấp <span className="font-mono font-bold text-[#60B6DF] tabular-nums">{version}</span> lên trạng thái{" "}
           <span className="text-[#4ADE9E] font-semibold">đang vận hành</span>? Phiên bản hiện tại sẽ tự động chuyển về{" "}
           <span className="font-semibold text-[#F1F5F9]">đã lưu trữ</span> và có thể khôi phục tức thì.
         </p>
@@ -97,12 +97,12 @@ export function PromoteConfirmModal({
             {promoting ? (
               <>
                 <RefreshCw className="w-4 h-4 animate-spin" strokeWidth={1.75} />
-                Đang thăng cấp...
+                Đang nâng cấp...
               </>
             ) : (
               <>
                 <ShieldCheck className="w-4 h-4" strokeWidth={1.75} />
-                Đồng ý thăng cấp
+                Đồng ý nâng cấp
               </>
             )}
           </button>

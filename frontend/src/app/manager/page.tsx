@@ -4,36 +4,19 @@ import "@/lib/suppress-hydration";
 import React, { useEffect, useState, useCallback, useRef } from "react";
 import { fetchDashboardMetrics, getAuthHeaders, API_BASE_URL } from "@/lib/api";
 import { DashboardMetrics } from "@/types/fraud.types";
-import { formatRiskLevel } from "@/lib/terminology";
+import { formatViNumber, TERM_TOOLTIPS } from "@/lib/terminology";
+import { TermTooltip } from "@/components/TermTooltip";
+import { ManagerAnalyticsCharts } from "@/components/ManagerAnalyticsCharts";
 import { useNotification } from "@/components/NotificationProvider";
-import {
-  ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, PieChart, Pie, Cell,
-} from "recharts";
-import {
-  BarChart3, TrendingUp, AlertOctagon, CheckSquare, Download, Calendar, Activity, RefreshCw,
-} from "lucide-react";
-
-const DONUT_COLORS: Record<string, string> = {
-  HIGH: "#F28B9C",
-  MEDIUM: "#F3C669",
-  LOW: "#4ADE9E",
-};
-
-const TOOLTIP_STYLE: React.CSSProperties = {
-  backgroundColor: "#121A27",
-  border: "1px solid #243247",
-  borderRadius: "8px",
-  boxShadow: "0 12px 28px -6px rgba(0, 0, 0, 0.55)",
-  color: "#F1F5F9",
-};
+import { BarChart3, TrendingUp, AlertOctagon, CheckSquare, Download, Activity, RefreshCw } from "lucide-react";
 
 /**
  * {
  *   func   : ManagerDashboardPage
- *   desc   : Bang dieu khien thong ke KPI gian lan, xu huong 14 ngay va phan bo rui ro cho Risk Manager
+ *   desc   : Bang dieu hanh thong ke KPI gian lan, xu huong 14 ngay (%) va phan bo muc rui ro (%)
  *   input  : None
  *   output : JSX.Element
- *   loop   : 2 loops — ve danh sach phan bo rui ro va cac lat cat bieu do tron
+ *   loop   : 1 loop — khung tai trang skeleton 3 the KPI
  * }
  */
 export default function ManagerDashboardPage() {
@@ -56,7 +39,7 @@ export default function ManagerDashboardPage() {
         setErrorMsg(null);
       })
       .catch((err: unknown) => {
-        const msg = err instanceof Error ? err.message : "Không thể tải dữ liệu KPI từ máy chủ API.";
+        const msg = err instanceof Error ? err.message : "Không thể tải dữ liệu từ máy chủ API.";
         if (silent && metricsRef.current) {
           console.warn("Transient metrics refresh error:", msg);
           showNotification("warning", "Làm mới thất bại", "Không thể cập nhật số liệu mới nhất, đang hiển thị dữ liệu gần nhất.");
@@ -102,7 +85,7 @@ export default function ManagerDashboardPage() {
 
   if (loading) {
     return (
-      <div className="space-y-6 min-w-0" aria-busy="true" aria-label="Đang tải dữ liệu KPI Manager Dashboard">
+      <div className="space-y-6 min-w-0" aria-busy="true" aria-label="Đang tải dữ liệu bảng điều hành">
         <div className="surface-card rounded-xl p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4 min-w-0">
           <div className="space-y-2 min-w-0 w-full sm:w-auto">
             <div className="h-6 w-56 max-w-full rounded-lg bg-[#182233] animate-pulse" />
@@ -145,6 +128,9 @@ export default function ManagerDashboardPage() {
     );
   }
 
+  const fraudOk = metrics.fraud_rate <= 2.0;
+  const fpOk = metrics.fp_rate <= 8.0;
+
   return (
     <div className="space-y-6 min-w-0">
       <div className="surface-card rounded-xl p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-5 min-w-0">
@@ -177,19 +163,29 @@ export default function ManagerDashboardPage() {
             <span>Tỷ lệ gian lận tổng thể</span>
             <AlertOctagon className="w-4 h-4 text-[#F28B9C] shrink-0" strokeWidth={1.75} />
           </div>
-          <div className="text-3xl font-bold text-[#F1F5F9] font-sans tabular-nums">{metrics.fraud_rate}%</div>
-          <div className="text-xs text-[#4ADE9E] flex items-center gap-1.5 font-semibold tabular-nums">
-            <TrendingUp className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} /> Đạt mục tiêu kiểm soát ≤ 2.0%
+          <div className={`text-3xl font-bold font-sans tabular-nums ${fraudOk ? "text-[#F1F5F9]" : "text-[#F28B9C]"}`}>
+            {formatViNumber(metrics.fraud_rate, 2)}%
+          </div>
+          <div className={`text-xs flex items-center gap-1.5 font-semibold tabular-nums ${fraudOk ? "text-[#4ADE9E]" : "text-[#F28B9C]"}`}>
+            <TrendingUp className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+            {fraudOk ? "Đạt mục tiêu kiểm soát ≤ 2,0%" : "Vượt mục tiêu kiểm soát ≤ 2,0%"}
           </div>
         </div>
 
         <div className="surface-card rounded-xl p-6 space-y-2 min-w-0">
           <div className="flex items-center justify-between gap-2 text-[#94A3B8] text-xs font-semibold">
-            <span>Tỷ lệ cảnh báo sai (FPR)</span>
-            <Activity className="w-4 h-4 text-[#60B6DF] shrink-0" strokeWidth={1.75} />
+            <span className="flex items-center gap-1.5">
+              <span>Tỷ lệ cảnh báo sai (FPR)</span>
+              <TermTooltip text={TERM_TOOLTIPS.fpr} label="Giải thích tỷ lệ cảnh báo sai" align="left" />
+            </span>
+            <Activity className={`w-4 h-4 shrink-0 ${fpOk ? "text-[#60B6DF]" : "text-[#F28B9C]"}`} strokeWidth={1.75} />
           </div>
-          <div className="text-3xl font-bold text-[#60B6DF] font-sans tabular-nums">{metrics.fp_rate}%</div>
-          <div className="text-xs text-[#94A3B8] font-medium tabular-nums">Mục tiêu ngân hàng: ≤ 8.0%</div>
+          <div className={`text-3xl font-bold font-sans tabular-nums ${fpOk ? "text-[#4ADE9E]" : "text-[#F28B9C]"}`}>
+            {formatViNumber(metrics.fp_rate, 2)}%
+          </div>
+          <div className={`text-xs font-semibold tabular-nums ${fpOk ? "text-[#4ADE9E]" : "text-[#F28B9C]"}`}>
+            {fpOk ? "Đạt mục tiêu ngân hàng ≤ 8,0%" : "Vượt mục tiêu ngân hàng ≤ 8,0%"}
+          </div>
         </div>
 
         <div className="surface-card rounded-xl p-6 space-y-2 min-w-0">
@@ -201,85 +197,12 @@ export default function ManagerDashboardPage() {
             {metrics.cases_reviewed_today.toLocaleString("vi-VN")}
           </div>
           <div className="text-xs text-[#94A3B8] font-medium tabular-nums">
-            Tổng vụ việc: {metrics.total_cases.toLocaleString("vi-VN")} • SLA mục tiêu ≤ 5 phút/vụ việc
+            Tổng vụ việc: {metrics.total_cases.toLocaleString("vi-VN")} • Mục tiêu ≤ 5 phút/vụ việc
           </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <div className="lg:col-span-2 surface-card rounded-xl p-6 space-y-4 min-w-0">
-          <h2 className="text-sm font-bold text-[#F1F5F9] flex items-center gap-2 border-b border-[#243247] pb-3">
-            <Calendar className="w-4 h-4 text-[#60B6DF] shrink-0" strokeWidth={1.75} />
-            Xu hướng tỷ lệ gian lận và cảnh báo sai 14 ngày (%)
-          </h2>
-          {metrics.trend.length === 0 ? (
-            <div className="h-64 flex items-center justify-center rounded-lg bg-[#182233] border border-[#243247] text-xs text-[#94A3B8]">
-              Chưa có dữ liệu xu hướng 14 ngày để hiển thị.
-            </div>
-          ) : (
-            <div className="h-64 w-full min-w-0 overflow-hidden pt-2">
-              <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                <LineChart data={metrics.trend}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#243247" />
-                  <XAxis dataKey="date" stroke="#94A3B8" fontSize={11} tickLine={false} axisLine={{ stroke: "#243247" }} />
-                  <YAxis stroke="#94A3B8" fontSize={11} tickLine={false} axisLine={{ stroke: "#243247" }} />
-                  <Tooltip
-                    contentStyle={TOOLTIP_STYLE}
-                    itemStyle={{ color: "#F1F5F9", fontWeight: 600, fontSize: "12px" }}
-                    labelStyle={{ color: "#60B6DF", fontWeight: 600, fontSize: "12px" }}
-                  />
-                  <Line type="monotone" dataKey="fraud_rate" stroke="#F28B9C" strokeWidth={2.5} dot={{ r: 3.5, fill: "#F28B9C" }} name="Tỷ lệ gian lận (%)" />
-                  <Line type="monotone" dataKey="fp_rate" stroke="#60B6DF" strokeWidth={2.5} dot={{ r: 3.5, fill: "#60B6DF" }} name="Tỷ lệ cảnh báo sai (%)" />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-        </div>
-
-        <div className="surface-card rounded-xl p-6 space-y-4 min-w-0">
-          <h2 className="text-sm font-bold text-[#F1F5F9] border-b border-[#243247] pb-3">Phân bố mức rủi ro</h2>
-          {metrics.risk_distribution.length === 0 ? (
-            <div className="h-48 flex items-center justify-center rounded-lg bg-[#182233] border border-[#243247] text-xs text-[#94A3B8]">
-              Chưa có dữ liệu phân bố rủi ro.
-            </div>
-          ) : (
-            <>
-              <div className="h-48 w-full min-w-0 overflow-hidden flex items-center justify-center">
-                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                  <PieChart>
-                    <Pie data={metrics.risk_distribution} dataKey="count" nameKey="level" cx="50%" cy="50%" innerRadius={48} outerRadius={72} paddingAngle={5}>
-                      {/* { loop-1: to mau tung lat cat theo bang mau ngu nghia } */}
-                      {metrics.risk_distribution.map((entry, index) => (
-                        <Cell key={`cell-${entry.level}-${index}`} fill={DONUT_COLORS[entry.level] || entry.color} stroke="#121A27" strokeWidth={2} />
-                      ))}
-                    </Pie>
-                    <Tooltip
-                      contentStyle={TOOLTIP_STYLE}
-                      itemStyle={{ color: "#F1F5F9", fontWeight: 600, fontSize: "12px" }}
-                      labelStyle={{ color: "#60B6DF", fontWeight: 600, fontSize: "12px" }}
-                      formatter={(val: unknown, name: unknown) => [`${val} vụ việc`, formatRiskLevel(String(name))]}
-                    />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-              <div className="space-y-2 text-xs">
-                {/* { loop-2: hien thi chu giai so luong vu viec theo tung muc rui ro } */}
-                {metrics.risk_distribution.map((item) => (
-                  <div key={item.level} className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#182233] border border-[#243247] min-w-0">
-                    <span className="flex items-center gap-2 text-[#CBD5E1] font-semibold">
-                      <span className="w-2 h-2 rounded-full" style={{ backgroundColor: DONUT_COLORS[item.level] || item.color }} />
-                      {formatRiskLevel(item.level)}
-                    </span>
-                    <span className="font-sans font-bold text-[#F1F5F9] tabular-nums">
-                      {item.count.toLocaleString("vi-VN")} vụ việc
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
-      </div>
+      <ManagerAnalyticsCharts trend={metrics.trend} riskDistribution={metrics.risk_distribution} />
     </div>
   );
 }

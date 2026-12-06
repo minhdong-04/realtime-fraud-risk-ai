@@ -136,9 +136,6 @@ export default function AnalystQueuePage() {
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-2.5 mt-1.5 text-xs text-[#94A3B8] tabular-nums">
-              <span className="font-mono text-[11px] font-semibold text-[#4ADE9E] bg-[#047857]/15 px-2 py-0.5 rounded-md border border-[#4ADE9E]/30">
-                Cursor Keyset O(1)
-              </span>
               <span>
                 Tổng số: <strong className="text-[#F1F5F9]">{totalCount}</strong> vụ việc trong cơ sở dữ liệu
               </span>

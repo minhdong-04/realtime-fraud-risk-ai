@@ -90,7 +90,7 @@ export default function LoginPage() {
       icon: Cpu,
       accentText: "text-[#A5B4FC]",
       btnClass: "bg-[#4338CA] hover:bg-[#3730A3] text-white",
-      desc: "Quản lý phiên bản mô hình, đối sánh Shadow và điều phối thăng cấp.",
+      desc: "Quản lý phiên bản mô hình, đối sánh Shadow và quyết định nâng cấp.",
     },
   ];
 
@@ -102,7 +102,7 @@ export default function LoginPage() {
             Đăng nhập cổng điều hành rủi ro
           </h1>
           <p className="text-sm text-[#94A3B8] max-w-lg mx-auto">
-            Hệ thống xác thực JWT (HS256) với phân quyền độc lập theo 3 vai trò nghiệp vụ
+            Hệ thống xác thực bảo mật với phân quyền độc lập theo 3 vai trò nghiệp vụ
           </p>
         </div>
 
