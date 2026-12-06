@@ -6,6 +6,7 @@
 """
 
 from datetime import datetime, timezone
+import json
 import os
 from pathlib import Path
 import sqlite3
@@ -203,3 +204,9 @@ def test_bounded_cache_invalid_cursor_paysim_bounds_shadow_exclusion_and_ts_rege
     pg_eng = _pg_engine("postgresql://u:p@localhost:5432/db")
     assert pg_eng.dialect.name == "postgresql" and pg_eng.driver == "psycopg"
     pg_eng.dispose()
+
+    bench = json.loads((Path(__file__).resolve().parents[3] / "backend/ml/artifacts/benchmark_results.json").read_text(encoding="utf-8"))
+    assert len(bench["baselines_ieee_16_causal"]) >= 6
+    assert bench["ablations"]["ieee_random_split_leaky"]["pr_auc"] > bench["ablations"]["ieee_8_core_features"]["pr_auc"]
+    assert bench["ablations"]["paysim_post_balance_leaky"]["pr_auc"] >= bench["ablations"]["paysim_pre_txn_causal"]["pr_auc"]
+    assert all(row["pr_auc"] > 0 and row["ece"] >= 0 for row in bench["baselines_ieee_16_causal"])

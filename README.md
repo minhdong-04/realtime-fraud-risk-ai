@@ -1,122 +1,169 @@
-# Real-Time Fraud & Transaction Risk Detection Platform
+# SentinelRisk AI — Real-Time Leakage-Free Fraud & Transaction Risk Platform
 
+[![CI/CD Pipeline](https://github.com/minhdong-04/realtime-fraud-risk-ai/actions/workflows/test.yml/badge.svg)](https://github.com/minhdong-04/realtime-fraud-risk-ai/actions/workflows/test.yml)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.2486591.svg)](https://doi.org/10.5281/zenodo.2486591)
 [![ORCID](https://img.shields.io/badge/ORCID-0009--0002--0608--8608-A6CE39?logo=orcid&logoColor=white)](https://orcid.org/0009-0002-0608-8608)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](backend/requirements.txt)
+[![Next.js 16.5](https://img.shields.io/badge/Next.js-16.5-000000?logo=next.js&logoColor=white)](frontend/package.json)
 
-> **Version**: v2.0.0  
-> **DOI**: [10.5281/zenodo.2486591](https://doi.org/10.5281/zenodo.2486591)  
-> **Author**: Phan Võ Minh Đồng ([ORCID: 0009-0002-0608-8608](https://orcid.org/0009-0002-0608-8608))  
-> **Backend**: Python 3.12 / FastAPI / XGBoost / Isolation Forest / SHAP  
-> **Frontend**: Next.js 16+ (App Router) / TypeScript / Tailwind CSS / Recharts  
-> **Architecture**: Clean Layered Architecture & SOLID Principles
+**An open-source, leakage-free real-time financial fraud detection platform and reproducible ML benchmark.** Most public fraud-detection repositories stop at static notebooks that leak future information (random train/test splits or post-transaction balances) and omit calibration, serving latency, and analyst workflows. **SentinelRisk AI (`v2.0.0`)** delivers sub-millisecond causal online scoring, Platt probability calibration, cost-sensitive thresholding, per-transaction SHAP explanations, shadow deployments, and a Next.js 16.5 Human-in-the-Loop (HITL) workspace—empirically benchmarked across **3.65M real transactions** (ULB CreditCard, IEEE-CIS, PaySim).
 
----
-
-## 📌 Executive Summary
-
-The **Real-Time Fraud & Transaction Risk Detection Platform** is a Machine Learning powered risk engine delivering sub-100ms real-time scoring, Explainable AI (SHAP), and a Human-in-the-Loop (HITL) review workspace for financial institutions, fintechs, and e-commerce platforms.
-
-### Core Capabilities
-- **ML Hybrid Risk Scoring Engine**: Combines XGBoost supervised classification + Isolation Forest anomaly detection + Business Rules policy overrides (BR-01..BR-12).
-- **Explainable AI (SHAP)**: Top 10 feature contribution force plots for every transaction prediction.
-- **Analyst Review Queue**: Prioritized fraud cases by risk score DESC with 30-day account transaction history timeline.
-- **Manager Analytics Dashboard**: Executive KPIs (Fraud Rate, FP Rate, Cases Reviewed Today), 14-day trend charts, and CSV report exporter.
-- **MLOps Model Registry**: Model version comparison, candidate promotion, and shadow deployment control.
-- **Immutable Audit Trail**: Compliance-ready logging for all mutating analyst decisions and model releases.
+> **Tóm tắt (Tiếng Việt):** **SentinelRisk AI (`v2.0.0`)** là nền tảng phát hiện gian lận tài chính thời gian thực mã nguồn mở (MIT, lưu trữ học thuật qua [Zenodo DOI `10.5281/zenodo.2486591`](https://doi.org/10.5281/zenodo.2486591)) kết hợp **16 đặc trưng nhân quả chống rò rỉ dữ liệu**, mô hình lai **XGBoost + Platt Calibration + Isolation Forest**, giải thích **SHAP TreeExplainer**, kiểm thử **Shadow Deployment (BR-08)**, backend **FastAPI / PostgreSQL / Redis / Kafka** và giao diện thẩm định **Next.js 16.5**. Dự án đi kèm bộ benchmark khoa học tái lập trên **3,65 triệu giao dịch thật** (ULB, IEEE-CIS, PaySim) chứng minh định lượng tác động của rò rỉ dữ liệu, hiệu chỉnh xác suất và độ trễ suy luận `< 1 ms`.
 
 ---
 
-## 🛠 Project Structure
+## Visual Tour (Next.js 16.5 HITL Workspace)
 
+| Live Analyst Review Queue (`/analyst`) | Per-Transaction SHAP XAI & Audit Decision (`/analyst/[caseId]`) |
+| :---: | :---: |
+| ![Analyst Queue with Live WebSocket and Keyset Pagination](assets/ui-analyst.png) | ![SHAP Top-10 Feature Attributions and HITL Decision Panel](assets/ui-shap.png) |
+
+**MLOps Telemetry, Data Drift (PSI) & Champion/Shadow Release Control (`/ml-engineer`):**
+
+![MLOps Telemetry and Model Registry](assets/ui-mlops.png)
+
+---
+
+## System Architecture
+
+```mermaid
+flowchart LR
+    Ingest["Transaction API / Kafka Stream / PaySim"] --> FS["Causal 16-Feature Store\n(Redis Sliding Windows + Bounded LRU Fallback)"]
+    FS --> Risk["Hybrid Risk Engine\nXGBoost + Platt Calibration\n+ Isolation Forest + BR-01..BR-12"]
+    Risk --> SHAP["SHAP TreeExplainer\n(Top-10 Feature Attributions)"]
+    Risk -. "BR-08 Shadow Eval" .-> Shadow["Challenger Candidate\n(v1.1.0-candidate)"]
+    Risk --> DB[("PostgreSQL / Alembic\n9-Table Schema + Audit Trail")]
+    SHAP --> DB
+    DB --> WS["FastAPI REST + JWT WebSocket"]
+    WS --> UI["Next.js 16.5 HITL Workspace\nAnalyst • Manager • ML Engineer"]
 ```
+
+---
+
+## Scientific Benchmark & Data-Leakage Ablation
+
+All metrics below are reproduced by [`scripts/run_scientific_benchmark.py`](scripts/run_scientific_benchmark.py) and stored verbatim in [`backend/ml/artifacts/benchmark_results.json`](backend/ml/artifacts/benchmark_results.json) (evaluated on strict chronological `60/20/20` splits, `C_FN = 100`, `C_FP = 1`, single-transaction latency measured sequentially on CPU with warmup).
+
+### 1. Fair Baselines on IEEE-CIS 16 Causal Online Features (`590,540` txns; held-out test `118,108` txns, fraud rate `3.44%`)
+
+| Model (16 Causal Online Features) | PR-AUC (95% Bootstrap CI) | ROC-AUC (95% CI) | Brier | ECE ↓ | Expected Cost (Opt vs `0.50`) | Latency p50 / p95 |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **XGBoost + Platt (Champion)** | **`0.1341`** `[0.1273, 0.1418]` | **`0.7754`** `[0.7676, 0.7829]` | `0.03149` | **`0.00214`** | **`$103,489`** (`-74.46%`) | **`0.32 / 0.44 ms`** |
+| XGBoost (Raw) | `0.1341` `[0.1273, 0.1418]` | `0.7754` `[0.7676, 0.7829]` | `0.03148` | `0.00238` | `$103,493` (`-74.52%`) | `0.34 / 0.55 ms` |
+| Random Forest | `0.1293` `[0.1231, 0.1362]` | `0.7735` `[0.7664, 0.7804]` | `0.03157` | `0.00200` | `$104,896` (`-74.18%`) | `18.81 / 31.49 ms` |
+| Hybrid (`0.7` XGB+Platt + `0.3` IsoForest) | `0.1276` `[0.1212, 0.1350]` | `0.7494` `[0.7407, 0.7570]` | `0.04677` | `0.12277` | `$112,528` (`-72.21%`) | `7.62 / 9.06 ms` |
+| HistGradientBoosting | `0.1257` `[0.1192, 0.1328]` | `0.7705` `[0.7636, 0.7770]` | `0.03166` | `0.00343` | `$102,018` (`-74.85%`) | `2.66 / 7.28 ms` |
+| LightGBM | `0.1256` `[0.1196, 0.1330]` | `0.7727` `[0.7654, 0.7794]` | `0.03165` | `0.00317` | `$102,781` (`-74.69%`) | `0.75 / 0.91 ms` |
+| Logistic Regression | `0.0735` `[0.0707, 0.0765]` | `0.7033` `[0.6960, 0.7119]` | `0.03698` | `0.00866` | `$115,996` (`-71.50%`) | `0.28 / 0.44 ms` |
+
+### 2. Leakage Ablation, Offline-vs-Online Trade-off & Cross-Dataset Generalization (`3.65M` txns)
+
+| Dataset & Experimental Regime | Rows | Features | Leakage-Free? | Model | PR-AUC | ROC-AUC | Cost Reduction | Latency p95 |
+| :--- | :---: | :---: | :---: | :--- | :---: | :---: | :---: | :---: |
+| IEEE-CIS — Legacy 8 Online Features | 590,540 | 8 | Yes (Temporal) | XGBoost | `0.1062` | `0.7082` | `-71.94%` | `1.04 ms` |
+| **IEEE-CIS — 16 Causal Online Features** | 590,540 | 16 | **Yes (Temporal)** | **XGBoost + Platt** | **`0.1341`** | **`0.7754`** | **`-74.46%`** | **`0.44 ms`** |
+| IEEE-CIS — Random Stratified Split *(Leaky)* | 590,540 | 16 | **No (Future Leak)** | XGBoost | `0.1647` | `0.7922` | `-75.88%` | — |
+| IEEE-CIS — Offline Rich Features Ref. | 590,540 | 71 | Yes (Temporal) | XGBoost | `0.4398` | `0.8731` | `-69.94%` | `1.50 ms` |
+| ULB CreditCard (European Cards) | 284,807 | 30 | Yes (Temporal) | XGBoost | `0.7813` | `0.9853` | `-32.09%` | `1.28 ms` |
+| ULB CreditCard (European Cards) | 284,807 | 30 | Yes (Temporal) | LightGBM | `0.6803` | `0.9235` | `-18.00%` | `3.06 ms` |
+| **PaySim — Pre-Txn Causal Features** | 2,770,409 | 8 | **Yes (Temporal)** | **XGBoost** | **`0.9580`** | **`0.9994`** | **`-96.94%`** | **`0.49 ms`** |
+| PaySim — Post-Balance Columns *(Leaky)* | 2,770,409 | 12 | **No (Outcome Leak)** | XGBoost | `1.0000` | `1.0000` | `-91.20%` | `0.39 ms` |
+
+| Precision-Recall Curves (IEEE-CIS Temporal Split) | Leakage, Feature Ablation & Latency Trade-off |
+| :---: | :---: |
+| ![IEEE-CIS Precision-Recall Curves](assets/benchmark-pr-curves.png) | ![Leakage Ablation and Latency Trade-off](assets/benchmark-ablation.png) |
+
+#### Key Scientific Findings
+1. **Quantified Data Leakage Trap:** Random stratified splitting on IEEE-CIS artificially inflates PR-AUC by **+22.8%** (`0.1341 → 0.1647`), while keeping post-transaction balance columns (`newbalanceOrig`/`newbalanceDest`) on PaySim yields an illusory **`1.0000` PR-AUC / `1.0000` ROC-AUC** vs `0.9580` under causal pre-transaction features.
+2. **Causal Feature & Calibration Gain:** Expanding from 8 velocity features to **16 causal online features** boosts IEEE-CIS PR-AUC by **+26.3%** (`0.1062 → 0.1341`, ROC-AUC `+0.0672`). Adding Platt scaling reduces Expected Calibration Error (`0.00238 → 0.00214`), and cost-sensitive thresholding (`C_FN=100, C_FP=1`) cuts expected business cost by **74.5%** (`$405,130 → $103,489`).
+3. **Honest Hybrid Trade-off:** Linearly blending an uncalibrated Isolation Forest anomaly score at `β = 0.30` degrades calibration (`ECE: 0.00214 → 0.12277`) and slightly lowers known-pattern PR-AUC (`0.1341 → 0.1276`), showing that unsupervised anomaly detectors should operate as an auxiliary zero-day novelty channel rather than a high-weight linear blend into calibrated probabilities.
+4. **Online-vs-Offline Trade-off:** Serving 16 zero-latency causal Redis features achieves **`0.44 ms` p95** (3.9× random baseline PR-AUC) without requiring offline 71-column batch joins (`PR-AUC 0.4398`, `p95 1.50 ms`).
+
+---
+
+## 60-Second Quickstart
+
+### Option A — Local Development (No Kaggle Downloads Required)
+Small pre-trained 16-feature production artifacts are included in [`backend/ml/artifacts/`](backend/ml/artifacts/).
+
+```bash
+# 1. Configure environment secrets
+cp .env.example .env
+# Edit .env and set JWT_SECRET, INTERNAL_API_KEY, DEMO_PASSWORD
+
+# 2. Backend: install, seed 3 RBAC demo accounts, and start FastAPI (:8000)
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r backend/requirements.txt
+python backend/scripts/seed_and_train.py
+uvicorn backend.apps.api.main:app --reload --port 8000
+
+# 3. Frontend: start Next.js 16.5 workspace (:3000)
+cd frontend && npm ci && npm run dev
+```
+
+### Option B — Hardened Docker Compose (Multi-Stage Non-Root)
+```bash
+cp .env.example .env   # fill required secrets (POSTGRES_PASSWORD, REDIS_PASSWORD, JWT_SECRET, ...)
+docker compose up -d --build                      # core stack: postgres, redis, backend, frontend
+docker compose --profile monitoring up -d         # optional: Prometheus + Grafana
+docker compose --profile streaming up -d          # optional: Kafka + Scoring Worker
+```
+
+### Reproducing Benchmarks & Automated Quality Gates
+```bash
+# Run full test suite (133+ tests: unit, ML leakage contracts, RBAC, API integration, <300 lines/file)
+python -m pytest tests/ -v
+
+# Re-run full 3.65M-row scientific benchmark & charts (after placing Kaggle datasets in data/raw/)
+python scripts/run_full_pipeline.py
+python scripts/run_scientific_benchmark.py && python scripts/plot_scientific_benchmark.py
+```
+
+---
+
+## Business Rules & Security Hardening
+
+- **BR-01 (HITL Sovereignty):** AI never auto-locks accounts; all legal/blocking actions require authenticated Analyst review.
+- **BR-02 / BR-03 (Risk Policy):** `LOW (<30)`, `MEDIUM (30–69)`, `HIGH (≥70)`; transactions `> 10,000,000 VND` on a new device force `HIGH`.
+- **BR-04 / BR-05 (Case Integrity & Idempotency):** `HIGH` transactions auto-create cases; duplicate `transaction_id` returns HTTP `409 Conflict`.
+- **BR-08 / BR-09 / BR-10 (MLOps & Compliance):** Live Champion vs Shadow scoring comparison, one-click model rollback, and immutable audit logs.
+- **Security:** `bcrypt` password verification, strict RBAC (`ANALYST` / `MANAGER` / `ML_ENGINEER`), JWT-authenticated WebSocket (`/ws/fraud-cases`), `X-Frame-Options: DENY` + `nosniff` + `Cache-Control: no-store` headers, non-root Docker containers (`read_only`, `cap_drop: ALL`, `internal_net`), and fail-closed startup in `staging`/`production` without explicit secrets.
+
+---
+
+## Project Structure
+
+```text
 .
 ├── backend/
-│   ├── apps/api/                               # FastAPI Routers, Schemas, Dependencies & Middleware
-│   ├── domain/                                 # Zero-dependency Core Domain Entities, Value Objects, Policies & Interfaces
-│   ├── ml/                                     # Feature Definitions, Models (Strategy Pattern), Risk Engine, SHAP
-│   ├── infrastructure/                         # SQLAlchemy ORM, Postgres Repositories, Redis Feature Store, EventBus
-│   ├── services/                               # Application Services (Transaction, Scoring, FraudCase, Analytics)
-│   └── scripts/seed_and_train.py               # Database Seed & Initial Model Training Script
-├── frontend/                                   # Next.js 16 App Router UI Workspace
-│   ├── src/app/analyst/                        # Analyst Fraud Review Queue & Detail Page
-│   ├── src/app/manager/                        # Risk Manager Dashboard Page
-│   └── src/app/ml-engineer/                    # MLOps Model Registry Page
-├── notebooks/                                  # 01–07 Real-Data Experiment Notebooks (ULB, IEEE-CIS, PaySim)
-├── tests/                                      # PyTest Suite (Unit, ML Data Leakage, Integration)
-├── CITATION.cff                                # Citation metadata (GitHub Cite & Zenodo DOI)
-└── docker-compose.yml
+│   ├── apps/api/          # FastAPI routers, schemas, JWT/RBAC dependencies & security middleware
+│   ├── domain/            # Zero-dependency entities, value objects, policies & repository interfaces
+│   ├── ml/                # 16 causal features, XGBoost/IsoForest strategies, Platt calibration, SHAP, artifacts
+│   ├── infrastructure/    # SQLAlchemy ORM, Alembic (9-table DDL), Redis feature store, Kafka consumer
+│   └── services/          # Transaction, Scoring, FraudCase, Analytics & ModelRegistry services
+├── frontend/              # Next.js 16.5 (App Router, standalone build, TypeScript, Tailwind, Recharts)
+├── notebooks/             # 01–07 real-data experiment notebooks (ULB, IEEE-CIS, PaySim)
+├── scripts/               # Reproducible pipeline, scientific benchmark & plotting scripts
+├── tests/                 # PyTest suite (unit, ML leakage contracts, security/RBAC, integration, standards)
+├── assets/                # Verified UI screenshots & publication-grade benchmark figures
+├── CITATION.cff           # Machine-readable citation metadata (GitHub Cite & Zenodo DOI)
+├── Dockerfile.backend     # Multi-stage non-root Python 3.12 runtime
+└── docker-compose.yml     # Hardened multi-network compose with optional monitoring/streaming profiles
 ```
 
 ---
 
-## 🚀 Quick Start Guide
-
-### 0. Configuration (required)
-
-```bash
-cp .env.example .env     # fill JWT_SECRET, INTERNAL_API_KEY, DEMO_PASSWORD, ...
-python -c "import secrets; print(secrets.token_hex(32))"   # generate secrets
-```
-
-Datasets (IEEE-CIS, PaySim, ULB CreditCard) are **not** in the repo: download them from Kaggle into `data/raw/<name>/` and run `scripts/run_full_pipeline.py`. Small trained artifacts live in `backend/ml/artifacts/`.
-
-### 1. Backend Setup & Run
-
-```bash
-# Initialize DB and seed 3 demo accounts (password = $DEMO_PASSWORD)
-python backend/scripts/seed_and_train.py
-
-# Run FastAPI Server
-uvicorn backend.apps.api.main:app --reload --port 8000
-```
-
-FastAPI Documentation available at `http://localhost:8000/docs`.
-
-### 2. Frontend Setup & Run
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-Next.js Application available at `http://localhost:3000`.
-
-### 3. Run Automated Tests
-
-```bash
-python -m pytest tests/ -v
-```
-
-### Security notes
-- Login verifies bcrypt hashes; no auto-provisioning. RBAC: only `ANALYST` can assign/review cases, only `ML_ENGINEER` can promote/rollback/shadow models, and only `MANAGER`/`ML_ENGINEER` can export CSV reports.
-- WebSocket `/ws/fraud-cases` requires a valid JWT (`?token=<jwt>` or `Authorization: Bearer`).
-- `NEXT_PUBLIC_DEMO_MODE=true` enables one-click role login for local demos only; never enable it on a public deployment.
-- `staging`/`production` refuse to start without explicit `JWT_SECRET` and `INTERNAL_API_KEY`, and disable `/transactions/simulate-paysim`.
-
----
-
-## 🛡 Business Rules Enforced
-- **BR-01**: AI does NOT perform automated account locks; all legal actions require Analyst confirmation.
-- **BR-02**: Risk Score Thresholds — LOW (< 30), MEDIUM (30-69), HIGH (≥ 70).
-- **BR-03**: Override Policy — Amount > 10,000,000 VND AND new device flag = True forces HIGH risk level.
-- **BR-04**: Fraud cases automatically generated for HIGH risk transactions only.
-- **BR-05**: Strict Idempotency — Duplicate `transaction_id` requests return HTTP 409 Conflict.
-- **BR-10**: Immutable Audit Logs — Audit trail entries cannot be updated or deleted.
-
----
-
-## 📚 Author & Citation
+## Author & Citation
 
 - **Author:** Phan Võ Minh Đồng — ORCID: [0009-0002-0608-8608](https://orcid.org/0009-0002-0608-8608)
-- **DOI:** [10.5281/zenodo.2486591](https://doi.org/10.5281/zenodo.2486591)
-- **Metadata:** See [CITATION.cff](CITATION.cff) (or click **Cite this repository** on GitHub).
+- **Archive DOI:** [10.5281/zenodo.2486591](https://doi.org/10.5281/zenodo.2486591)
+- **Citation Metadata:** [`CITATION.cff`](CITATION.cff) (or click **Cite this repository** on GitHub)
 
 ```bibtex
 @software{phan2026sentinelrisk,
   author  = {Phan, V{\~o} Minh {\DJ}{\^o}ng},
-  title   = {SentinelRisk AI: Real-Time Fraud \& Transaction Risk Detection Platform},
+  title   = {SentinelRisk AI: Real-Time Leakage-Free Fraud \& Transaction Risk Detection Platform},
   version = {2.0.0},
   year    = {2026},
   doi     = {10.5281/zenodo.2486591},

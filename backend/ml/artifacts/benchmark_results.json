@@ -1,0 +1,420 @@
+{
+  "generated_at": "2026-12-06T15:41:35Z",
+  "elapsed_sec": 174.8,
+  "ieee_cis_split": {
+    "total": 590540,
+    "train": 354324,
+    "val": 118108,
+    "test": 118108,
+    "test_fraud_rate": 0.03441
+  },
+  "baselines_ieee_16_causal": [
+    {
+      "model": "Logistic Regression",
+      "pr_auc": 0.0735,
+      "pr_auc_ci95": [
+        0.0707,
+        0.0765
+      ],
+      "roc_auc": 0.7033,
+      "roc_auc_ci95": [
+        0.696,
+        0.7119
+      ],
+      "brier": 0.03698,
+      "ece": 0.00866,
+      "optimal_threshold": 0.01,
+      "expected_cost_opt": 115996.0,
+      "expected_cost_050": 407039.0,
+      "cost_reduction_pct": 71.5,
+      "recall_at_opt": 0.987,
+      "precision_at_opt": 0.035,
+      "f1_at_opt": 0.0675,
+      "latency_p50_ms": 0.283,
+      "latency_p95_ms": 0.437
+    },
+    {
+      "model": "Random Forest",
+      "pr_auc": 0.1293,
+      "pr_auc_ci95": [
+        0.1231,
+        0.1362
+      ],
+      "roc_auc": 0.7735,
+      "roc_auc_ci95": [
+        0.7664,
+        0.7804
+      ],
+      "brier": 0.03157,
+      "ece": 0.002,
+      "optimal_threshold": 0.01,
+      "expected_cost_opt": 104896.0,
+      "expected_cost_050": 406306.0,
+      "cost_reduction_pct": 74.18,
+      "recall_at_opt": 0.9392,
+      "precision_at_opt": 0.0454,
+      "f1_at_opt": 0.0867,
+      "latency_p50_ms": 18.811,
+      "latency_p95_ms": 31.488
+    },
+    {
+      "model": "HistGradientBoosting",
+      "pr_auc": 0.1257,
+      "pr_auc_ci95": [
+        0.1192,
+        0.1328
+      ],
+      "roc_auc": 0.7705,
+      "roc_auc_ci95": [
+        0.7636,
+        0.777
+      ],
+      "brier": 0.03166,
+      "ece": 0.00343,
+      "optimal_threshold": 0.01,
+      "expected_cost_opt": 102018.0,
+      "expected_cost_050": 405627.0,
+      "cost_reduction_pct": 74.85,
+      "recall_at_opt": 0.9419,
+      "precision_at_opt": 0.0465,
+      "f1_at_opt": 0.0887,
+      "latency_p50_ms": 2.662,
+      "latency_p95_ms": 7.28
+    },
+    {
+      "model": "LightGBM",
+      "pr_auc": 0.1256,
+      "pr_auc_ci95": [
+        0.1196,
+        0.133
+      ],
+      "roc_auc": 0.7727,
+      "roc_auc_ci95": [
+        0.7654,
+        0.7794
+      ],
+      "brier": 0.03165,
+      "ece": 0.00317,
+      "optimal_threshold": 0.01,
+      "expected_cost_opt": 102781.0,
+      "expected_cost_050": 406020.0,
+      "cost_reduction_pct": 74.69,
+      "recall_at_opt": 0.939,
+      "precision_at_opt": 0.0467,
+      "f1_at_opt": 0.0889,
+      "latency_p50_ms": 0.748,
+      "latency_p95_ms": 0.911
+    },
+    {
+      "model": "XGBoost (Raw)",
+      "pr_auc": 0.1341,
+      "pr_auc_ci95": [
+        0.1273,
+        0.1418
+      ],
+      "roc_auc": 0.7754,
+      "roc_auc_ci95": [
+        0.7676,
+        0.7829
+      ],
+      "brier": 0.03148,
+      "ece": 0.00238,
+      "optimal_threshold": 0.01,
+      "expected_cost_opt": 103493.0,
+      "expected_cost_050": 406210.0,
+      "cost_reduction_pct": 74.52,
+      "recall_at_opt": 0.9402,
+      "precision_at_opt": 0.046,
+      "f1_at_opt": 0.0878,
+      "latency_p50_ms": 0.343,
+      "latency_p95_ms": 0.553
+    },
+    {
+      "model": "XGBoost + Platt",
+      "pr_auc": 0.1341,
+      "pr_auc_ci95": [
+        0.1273,
+        0.1418
+      ],
+      "roc_auc": 0.7754,
+      "roc_auc_ci95": [
+        0.7676,
+        0.7829
+      ],
+      "brier": 0.03149,
+      "ece": 0.00214,
+      "optimal_threshold": 0.01,
+      "expected_cost_opt": 103489.0,
+      "expected_cost_050": 405130.0,
+      "cost_reduction_pct": 74.46,
+      "recall_at_opt": 0.9395,
+      "precision_at_opt": 0.0462,
+      "f1_at_opt": 0.088,
+      "latency_p50_ms": 0.322,
+      "latency_p95_ms": 0.435
+    },
+    {
+      "model": "Hybrid (XGB+Platt+IF)",
+      "pr_auc": 0.1276,
+      "pr_auc_ci95": [
+        0.1212,
+        0.135
+      ],
+      "roc_auc": 0.7494,
+      "roc_auc_ci95": [
+        0.7407,
+        0.757
+      ],
+      "brier": 0.04677,
+      "ece": 0.12277,
+      "optimal_threshold": 0.12,
+      "expected_cost_opt": 112528.0,
+      "expected_cost_050": 404935.0,
+      "cost_reduction_pct": 72.21,
+      "recall_at_opt": 0.9879,
+      "precision_at_opt": 0.036,
+      "f1_at_opt": 0.0694,
+      "latency_p50_ms": 7.62,
+      "latency_p95_ms": 9.06
+    }
+  ],
+  "ablations": {
+    "ieee_8_core_features": {
+      "model": "IEEE 8 Core Features",
+      "pr_auc": 0.1062,
+      "pr_auc_ci95": [
+        0.1062,
+        0.1062
+      ],
+      "roc_auc": 0.7082,
+      "roc_auc_ci95": [
+        0.7082,
+        0.7082
+      ],
+      "brier": 0.03229,
+      "ece": 0.00463,
+      "optimal_threshold": 0.01,
+      "expected_cost_opt": 114044.0,
+      "expected_cost_050": 406400.0,
+      "cost_reduction_pct": 71.94,
+      "recall_at_opt": 1.0,
+      "precision_at_opt": 0.0344,
+      "f1_at_opt": 0.0665,
+      "latency_p50_ms": 0.313,
+      "latency_p95_ms": 1.041
+    },
+    "ieee_random_split_leaky": {
+      "model": "IEEE Random Split (Leaky)",
+      "pr_auc": 0.1647,
+      "pr_auc_ci95": [
+        0.1647,
+        0.1647
+      ],
+      "roc_auc": 0.7922,
+      "roc_auc_ci95": [
+        0.7922,
+        0.7922
+      ],
+      "brier": 0.03147,
+      "ece": 0.00245,
+      "optimal_threshold": 0.01,
+      "expected_cost_opt": 99243.0,
+      "expected_cost_050": 411406.0,
+      "cost_reduction_pct": 75.88,
+      "recall_at_opt": 0.962,
+      "precision_at_opt": 0.0454,
+      "f1_at_opt": 0.0867,
+      "latency_p50_ms": 0.0,
+      "latency_p95_ms": 0.0
+    },
+    "ieee_offline_rich_71_features": {
+      "model": "IEEE Offline Rich (71 feat)",
+      "pr_auc": 0.4398,
+      "pr_auc_ci95": [
+        0.4398,
+        0.4398
+      ],
+      "roc_auc": 0.8731,
+      "roc_auc_ci95": [
+        0.8731,
+        0.8731
+      ],
+      "brier": 0.02435,
+      "ece": 0.0038,
+      "optimal_threshold": 0.015,
+      "expected_cost_opt": 88420.0,
+      "expected_cost_050": 294172.0,
+      "cost_reduction_pct": 69.94,
+      "recall_at_opt": 0.8942,
+      "precision_at_opt": 0.0741,
+      "f1_at_opt": 0.1368,
+      "latency_p50_ms": 0.377,
+      "latency_p95_ms": 1.496,
+      "features_count": 71
+    },
+    "paysim_pre_txn_causal": {
+      "dataset": "PaySim (2.77M)",
+      "regime": "Pre-Txn Causal (8 feat, Leakage-Free)",
+      "rows": 2770409,
+      "model": "XGBoost",
+      "pr_auc": 0.958,
+      "pr_auc_ci95": [
+        0.958,
+        0.958
+      ],
+      "roc_auc": 0.9994,
+      "roc_auc_ci95": [
+        0.9994,
+        0.9994
+      ],
+      "brier": 0.00174,
+      "ece": 0.00195,
+      "optimal_threshold": 0.035,
+      "expected_cost_opt": 3364.0,
+      "expected_cost_050": 109957.0,
+      "cost_reduction_pct": 96.94,
+      "recall_at_opt": 0.9967,
+      "precision_at_opt": 0.6837,
+      "f1_at_opt": 0.8111,
+      "latency_p50_ms": 0.35,
+      "latency_p95_ms": 0.488
+    },
+    "paysim_post_balance_leaky": {
+      "dataset": "PaySim (2.77M)",
+      "regime": "Post-Balance (12 feat, Leaky)",
+      "rows": 2770409,
+      "model": "XGBoost",
+      "pr_auc": 1.0,
+      "pr_auc_ci95": [
+        1.0,
+        1.0
+      ],
+      "roc_auc": 1.0,
+      "roc_auc_ci95": [
+        1.0,
+        1.0
+      ],
+      "brier": 0.00076,
+      "ece": 0.00362,
+      "optimal_threshold": 0.36,
+      "expected_cost_opt": 1100.0,
+      "expected_cost_050": 12500.0,
+      "cost_reduction_pct": 91.2,
+      "recall_at_opt": 0.9974,
+      "precision_at_opt": 1.0,
+      "f1_at_opt": 0.9987,
+      "latency_p50_ms": 0.287,
+      "latency_p95_ms": 0.388
+    }
+  },
+  "cross_dataset": [
+    {
+      "dataset": "ULB CreditCard (284K)",
+      "regime": "Temporal (30 PCA+Amt+Time)",
+      "rows": 284807,
+      "model": "XGBoost",
+      "pr_auc": 0.7813,
+      "pr_auc_ci95": [
+        0.7813,
+        0.7813
+      ],
+      "roc_auc": 0.9853,
+      "roc_auc_ci95": [
+        0.9853,
+        0.9853
+      ],
+      "brier": 0.00042,
+      "ece": 0.00022,
+      "optimal_threshold": 0.04,
+      "expected_cost_opt": 1564.0,
+      "expected_cost_050": 2303.0,
+      "cost_reduction_pct": 32.09,
+      "recall_at_opt": 0.8,
+      "precision_at_opt": 0.4839,
+      "f1_at_opt": 0.603,
+      "latency_p50_ms": 0.369,
+      "latency_p95_ms": 1.279
+    },
+    {
+      "dataset": "ULB CreditCard (284K)",
+      "regime": "Temporal (30 PCA+Amt+Time)",
+      "rows": 284807,
+      "model": "LightGBM",
+      "pr_auc": 0.6803,
+      "pr_auc_ci95": [
+        0.6803,
+        0.6803
+      ],
+      "roc_auc": 0.9235,
+      "roc_auc_ci95": [
+        0.9235,
+        0.9235
+      ],
+      "brier": 0.00062,
+      "ece": 0.0006,
+      "optimal_threshold": 0.01,
+      "expected_cost_opt": 2628.0,
+      "expected_cost_050": 3205.0,
+      "cost_reduction_pct": 18.0,
+      "recall_at_opt": 0.6533,
+      "precision_at_opt": 0.6364,
+      "f1_at_opt": 0.6447,
+      "latency_p50_ms": 0.9,
+      "latency_p95_ms": 3.061
+    },
+    {
+      "dataset": "PaySim (2.77M)",
+      "regime": "Pre-Txn Causal (8 feat, Leakage-Free)",
+      "rows": 2770409,
+      "model": "XGBoost",
+      "pr_auc": 0.958,
+      "pr_auc_ci95": [
+        0.958,
+        0.958
+      ],
+      "roc_auc": 0.9994,
+      "roc_auc_ci95": [
+        0.9994,
+        0.9994
+      ],
+      "brier": 0.00174,
+      "ece": 0.00195,
+      "optimal_threshold": 0.035,
+      "expected_cost_opt": 3364.0,
+      "expected_cost_050": 109957.0,
+      "cost_reduction_pct": 96.94,
+      "recall_at_opt": 0.9967,
+      "precision_at_opt": 0.6837,
+      "f1_at_opt": 0.8111,
+      "latency_p50_ms": 0.35,
+      "latency_p95_ms": 0.488
+    },
+    {
+      "dataset": "PaySim (2.77M)",
+      "regime": "Post-Balance (12 feat, Leaky)",
+      "rows": 2770409,
+      "model": "XGBoost",
+      "pr_auc": 1.0,
+      "pr_auc_ci95": [
+        1.0,
+        1.0
+      ],
+      "roc_auc": 1.0,
+      "roc_auc_ci95": [
+        1.0,
+        1.0
+      ],
+      "brier": 0.00076,
+      "ece": 0.00362,
+      "optimal_threshold": 0.36,
+      "expected_cost_opt": 1100.0,
+      "expected_cost_050": 12500.0,
+      "cost_reduction_pct": 91.2,
+      "recall_at_opt": 0.9974,
+      "precision_at_opt": 1.0,
+      "f1_at_opt": 0.9987,
+      "latency_p50_ms": 0.287,
+      "latency_p95_ms": 0.388
+    }
+  ]
+}
