@@ -84,6 +84,9 @@ All metrics below are reproduced by [`scripts/run_scientific_benchmark.py`](scri
 
 ## 60-Second Quickstart
 
+### Windows 1-Click Launcher
+Double-click [`start.bat`](start.bat) (or run `start.bat 1` / `start.bat 2` / `start.bat 3`) to launch **Local Mode** (auto-generates local `.env`, installs/builds if needed, starts FastAPI + Next.js 16.5 standalone, opens `http://localhost:3000/login`, and cleanly stops both servers on keypress), **Docker Compose**, or the **Automated Test Suite**.
+
 ### Option A — Local Development (No Kaggle Downloads Required)
 Small pre-trained 16-feature production artifacts are included in [`backend/ml/artifacts/`](backend/ml/artifacts/).
 
