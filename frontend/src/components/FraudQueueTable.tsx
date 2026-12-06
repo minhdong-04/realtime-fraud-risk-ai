@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { FraudCase, RiskLevel } from "@/types/fraud.types";
 import { RiskBadge } from "@/components/RiskBadge";
+import { formatCaseStatus } from "@/lib/terminology";
 import { ChevronRight, ChevronLeft, AlertTriangle, RefreshCw, Inbox } from "lucide-react";
 
 interface FraudQueueTableProps {
@@ -53,15 +54,15 @@ export function FraudQueueTable({
     <div className="surface-card rounded-xl overflow-hidden">
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm text-[#CBD5E1]">
-          <thead className="bg-[#182233] text-xs uppercase tracking-wider text-[#94A3B8] font-semibold border-b border-[#243247]">
+          <thead className="bg-[#182233] text-xs text-[#94A3B8] font-semibold border-b border-[#243247]">
             <tr>
-              <th scope="col" className="px-5 py-3.5">Mã Giao Dịch</th>
-              <th scope="col" className="px-5 py-3.5">Mức Rủi Ro</th>
-              <th scope="col" className="px-5 py-3.5">Số Tiền (VND)</th>
+              <th scope="col" className="px-5 py-3.5">Mã giao dịch</th>
+              <th scope="col" className="px-5 py-3.5">Mức rủi ro</th>
+              <th scope="col" className="px-5 py-3.5">Số tiền (VND)</th>
               <th scope="col" className="px-5 py-3.5">Kênh</th>
-              <th scope="col" className="px-5 py-3.5">Trạng Thái</th>
-              <th scope="col" className="px-5 py-3.5">Thời Gian</th>
-              <th scope="col" className="px-5 py-3.5 text-right">Thao Tác</th>
+              <th scope="col" className="px-5 py-3.5">Trạng thái</th>
+              <th scope="col" className="px-5 py-3.5">Thời gian</th>
+              <th scope="col" className="px-5 py-3.5 text-right">Thao tác</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#243247] text-xs" suppressHydrationWarning>
@@ -70,7 +71,7 @@ export function FraudQueueTable({
                 <td colSpan={7} className="px-6 py-12 text-center text-[#94A3B8]">
                   <div role="status" className="inline-flex items-center justify-center gap-2">
                     <RefreshCw className="w-4 h-4 animate-spin text-[#60B6DF]" strokeWidth={1.75} />
-                    <span>Đang tải hàng đợi rủi ro qua Keyset Cursor...</span>
+                    <span>Đang tải hàng đợi thẩm định...</span>
                   </div>
                 </td>
               </tr>
@@ -79,14 +80,14 @@ export function FraudQueueTable({
                 <td colSpan={7} className="px-6 py-12 text-center">
                   <div className="inline-flex flex-col items-center gap-3 max-w-md mx-auto">
                     <AlertTriangle className="w-6 h-6 text-[#F28B9C]" strokeWidth={1.75} />
-                    <p className="text-sm font-semibold text-[#F1F5F9]">Không thể tải danh sách ca rủi ro</p>
+                    <p className="text-sm font-semibold text-[#F1F5F9]">Không thể tải danh sách vụ việc rủi ro</p>
                     <p className="text-xs text-[#94A3B8]">{errorMsg}</p>
                     <button
                       type="button"
                       onClick={onRetry}
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0E7490] hover:bg-[#155E75] text-white text-xs font-semibold transition-colors cursor-pointer"
                     >
-                      <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} /> Thử Lại
+                      <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} /> Thử lại
                     </button>
                   </div>
                 </td>
@@ -97,7 +98,7 @@ export function FraudQueueTable({
                   <div className="inline-flex flex-col items-center gap-2.5">
                     <Inbox className="w-6 h-6 text-[#94A3B8]" strokeWidth={1.75} />
                     <p className="text-sm font-semibold text-[#F1F5F9]">
-                      Không có ca rủi ro nào phù hợp với bộ lọc hiện tại
+                      Không có vụ việc nào phù hợp với bộ lọc hiện tại
                     </p>
                     <p className="text-xs text-[#94A3B8]">
                       Thử thay đổi mức rủi ro hoặc trạng thái xử lý để xem thêm giao dịch.
@@ -108,7 +109,7 @@ export function FraudQueueTable({
                         onClick={onResetFilters}
                         className="mt-1 px-3.5 py-1.5 rounded-lg bg-[#182233] hover:bg-[#1E2B40] border border-[#5B7192] text-xs font-semibold text-[#F1F5F9] transition-colors cursor-pointer"
                       >
-                        Đặt Lại Bộ Lọc
+                        Đặt lại bộ lọc
                       </button>
                     )}
                   </div>
@@ -151,7 +152,7 @@ export function FraudQueueTable({
                           statusStyles[c.status] || statusStyles.CLOSED
                         }`}
                       >
-                        {c.status}
+                        {formatCaseStatus(c.status)}
                       </span>
                     </td>
                     <td className="px-5 py-3.5 text-[#94A3B8] tabular-nums" suppressHydrationWarning>
@@ -162,7 +163,7 @@ export function FraudQueueTable({
                         href={`/analyst/${c.id}`}
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#182233] text-[#60B6DF] border border-[#5B7192] hover:bg-[#0E7490] hover:text-white hover:border-[#0E7490] transition-colors text-xs font-semibold"
                       >
-                        Kiểm Tra Ca <ChevronRight className="w-3.5 h-3.5" strokeWidth={1.75} />
+                        Xem vụ việc <ChevronRight className="w-3.5 h-3.5" strokeWidth={1.75} />
                       </Link>
                     </td>
                   </tr>
@@ -180,7 +181,7 @@ export function FraudQueueTable({
           </span>
           <span>•</span>
           <span>
-            Hiển thị: <strong className="text-[#60B6DF]">{cases.length} ca</strong>
+            Hiển thị: <strong className="text-[#60B6DF]">{cases.length} vụ việc</strong>
           </span>
         </div>
         <div className="flex items-center gap-2.5">
@@ -190,7 +191,7 @@ export function FraudQueueTable({
             disabled={!hasPrev || loading}
             className="flex items-center gap-1.5 px-3.5 py-2 bg-[#121A27] hover:bg-[#1E2B40] text-[#CBD5E1] hover:text-[#F1F5F9] border border-[#5B7192] rounded-lg text-xs font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
           >
-            <ChevronLeft className="w-3.5 h-3.5" strokeWidth={1.75} /> Trang Trước
+            <ChevronLeft className="w-3.5 h-3.5" strokeWidth={1.75} /> Trang trước
           </button>
           <button
             type="button"
@@ -198,7 +199,7 @@ export function FraudQueueTable({
             disabled={!hasMore || loading}
             className="flex items-center gap-1.5 px-3.5 py-2 bg-[#0E7490] hover:bg-[#155E75] text-white border border-[#5B7192] rounded-lg text-xs font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
           >
-            Trang Kế Tiếp <ChevronRight className="w-3.5 h-3.5" strokeWidth={1.75} />
+            Trang tiếp theo <ChevronRight className="w-3.5 h-3.5" strokeWidth={1.75} />
           </button>
         </div>
       </div>

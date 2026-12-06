@@ -4,6 +4,7 @@ import "@/lib/suppress-hydration";
 import React, { useState, useEffect } from "react";
 import { simulatePaySimTransactions } from "@/lib/api";
 import { useNotification } from "@/components/NotificationProvider";
+import { formatRiskLevel } from "@/lib/terminology";
 import { RiskLevel } from "@/types/fraud.types";
 import {
   Zap, X, Play, RefreshCw, CheckCircle2, AlertTriangle, ShieldCheck
@@ -75,10 +76,10 @@ export function PaySimSimulatorModal({ isOpen, onClose, onSuccess }: PaySimSimul
       setResults(items);
       setAccuracy(hasValidAccuracy ? data.accuracy_percentage! : null);
       setCorrectCount(data.correct_count ?? items.length);
-      showNotification("success", "Kiểm Thử Mô Hình PaySim", `Đã nạp ${data.processed_count} giao dịch. Độ chính xác mô hình: ${accuracyLabel}!`);
+      showNotification("success", "Hoàn tất mô phỏng PaySim", `Đã tạo ${data.processed_count} giao dịch. Độ chính xác mô hình: ${accuracyLabel}.`);
       if (onSuccess) onSuccess();
     } catch (err: unknown) {
-      showNotification("error", "Lỗi Mô Phỏng", err instanceof Error ? err.message : "Không thể nạp dữ liệu PaySim");
+      showNotification("error", "Lỗi mô phỏng", err instanceof Error ? err.message : "Không thể tải dữ liệu PaySim.");
     } finally {
       setLoading(false);
     }
@@ -103,8 +104,8 @@ export function PaySimSimulatorModal({ isOpen, onClose, onSuccess }: PaySimSimul
               <Zap className="w-5 h-5 text-[#60B6DF]" strokeWidth={1.75} />
             </div>
             <div>
-              <h2 id="paysim-modal-title" className="text-lg font-bold text-[#F1F5F9]">PaySim Test &amp; AI Evaluation Engine</h2>
-              <p className="text-xs text-[#94A3B8]">Bắn dòng giao dịch từ tập PaySim (2.77M dòng) và đối chiếu nhãn thực tế</p>
+              <h2 id="paysim-modal-title" className="text-lg font-bold text-[#F1F5F9]">Mô phỏng và kiểm thử PaySim</h2>
+              <p className="text-xs text-[#94A3B8]">Tạo giao dịch mẫu từ tập PaySim (2,77 triệu giao dịch) và đối chiếu nhãn thực tế</p>
             </div>
           </div>
           <button
@@ -122,7 +123,7 @@ export function PaySimSimulatorModal({ isOpen, onClose, onSuccess }: PaySimSimul
         <div className="space-y-4 text-xs">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
-              <span className="block font-semibold text-[#CBD5E1]">Số lượng giao dịch bắn vào:</span>
+              <span className="block font-semibold text-[#CBD5E1]">Số lượng giao dịch mô phỏng:</span>
               <div className="flex gap-2">
                 {[1, 5, 10, 20].map((num) => (
                   <button
@@ -137,7 +138,7 @@ export function PaySimSimulatorModal({ isOpen, onClose, onSuccess }: PaySimSimul
                         : "bg-[#182233] border-[#5B7192] text-[#CBD5E1] hover:bg-[#1E2B40] hover:text-[#F1F5F9]"
                     }`}
                   >
-                    {num} Txns
+                    {num} GD
                   </button>
                 ))}
               </div>
@@ -157,7 +158,7 @@ export function PaySimSimulatorModal({ isOpen, onClose, onSuccess }: PaySimSimul
                       : "bg-[#182233] border-[#5B7192] text-[#CBD5E1] hover:bg-[#1E2B40] hover:text-[#F1F5F9]"
                   }`}
                 >
-                  Ngẫu Nhiên (Mixed)
+                  Ngẫu nhiên
                 </button>
                 <button
                   type="button"
@@ -170,7 +171,7 @@ export function PaySimSimulatorModal({ isOpen, onClose, onSuccess }: PaySimSimul
                       : "bg-[#182233] border-[#5B7192] text-[#CBD5E1] hover:bg-[#1E2B40] hover:text-[#F1F5F9]"
                   }`}
                 >
-                  Chỉ Gian Lận (Fraud)
+                  Chỉ gian lận
                 </button>
               </div>
             </div>
@@ -183,9 +184,9 @@ export function PaySimSimulatorModal({ isOpen, onClose, onSuccess }: PaySimSimul
             className="w-full py-3 rounded-lg bg-[#0E7490] hover:bg-[#155E75] text-white font-semibold text-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
           >
             {loading ? (
-              <><RefreshCw className="w-4 h-4 animate-spin" strokeWidth={1.75} /> Đang truyền dữ liệu PaySim &amp; Kiểm thử AI...</>
+              <><RefreshCw className="w-4 h-4 animate-spin" strokeWidth={1.75} /> Đang chạy mô phỏng PaySim và chấm điểm AI...</>
             ) : (
-              <><Play className="w-4 h-4" strokeWidth={1.75} /> Bắn &amp; Kiểm Thử {count} Giao Dịch PaySim</>
+              <><Play className="w-4 h-4" strokeWidth={1.75} /> Chạy mô phỏng {count} giao dịch PaySim</>
             )}
           </button>
         </div>
@@ -197,7 +198,7 @@ export function PaySimSimulatorModal({ isOpen, onClose, onSuccess }: PaySimSimul
               <div className="flex items-center gap-2.5">
                 <ShieldCheck className="w-5 h-5 text-[#4ADE9E]" strokeWidth={1.75} />
                 <div>
-                  <div className="text-xs font-bold text-[#F1F5F9]">Độ Chính Xác Mô Hình Trong Đợt Test Này:</div>
+                  <div className="text-xs font-bold text-[#F1F5F9]">Độ chính xác mô hình trong đợt kiểm thử này:</div>
                   <div className="text-[11px] text-[#CBD5E1] tabular-nums">
                     Dự đoán đúng <strong className="text-[#4ADE9E]">{correctCount}/{results.length}</strong> giao dịch PaySim
                   </div>
@@ -240,9 +241,9 @@ export function PaySimSimulatorModal({ isOpen, onClose, onSuccess }: PaySimSimul
                       </div>
 
                       <div className="flex items-center gap-1.5">
-                        <span className="text-[#94A3B8] text-[11px]">AI Dự đoán:</span>
+                        <span className="text-[#94A3B8] text-[11px]">AI dự đoán:</span>
                         <span className={`px-2 py-0.5 rounded-md text-[11px] font-semibold tabular-nums border ${riskClass}`}>
-                          {item.risk_score}/100 ({item.risk_level})
+                          {formatRiskLevel(String(item.risk_level))} · {item.risk_score}
                         </span>
                       </div>
 

@@ -4,6 +4,7 @@ import "@/lib/suppress-hydration";
 import React, { useEffect, useState, useCallback, useRef } from "react";
 import { fetchDashboardMetrics, getAuthHeaders, API_BASE_URL } from "@/lib/api";
 import { DashboardMetrics } from "@/types/fraud.types";
+import { formatRiskLevel } from "@/lib/terminology";
 import { useNotification } from "@/components/NotificationProvider";
 import {
   ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, PieChart, Pie, Cell,
@@ -58,11 +59,11 @@ export default function ManagerDashboardPage() {
         const msg = err instanceof Error ? err.message : "Không thể tải dữ liệu KPI từ máy chủ API.";
         if (silent && metricsRef.current) {
           console.warn("Transient metrics refresh error:", msg);
-          showNotification("warning", "Làm Mới Thất Bại", "Không thể cập nhật số liệu mới nhất, đang hiển thị dữ liệu gần nhất.");
+          showNotification("warning", "Làm mới thất bại", "Không thể cập nhật số liệu mới nhất, đang hiển thị dữ liệu gần nhất.");
           return;
         }
         setErrorMsg(msg);
-        if (!silent) showNotification("error", "Lỗi Tải Dashboard", msg);
+        if (!silent) showNotification("error", "Lỗi tải bảng điều hành", msg);
       })
       .finally(() => {
         if (!silent) setLoading(false);
@@ -79,7 +80,7 @@ export default function ManagerDashboardPage() {
   const handleExportCSV = async () => {
     setExporting(true);
     try {
-      showNotification("info", "Đang Xuất Báo Cáo", "Đang kết xuất dữ liệu thống kê tổng hợp sang định dạng CSV...");
+      showNotification("info", "Đang xuất báo cáo", "Đang kết xuất dữ liệu thống kê tổng hợp sang định dạng CSV...");
       const res = await fetch(`${API_BASE_URL}/analytics/export`, { method: "POST", headers: getAuthHeaders() });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const blob = await res.blob();
@@ -91,9 +92,9 @@ export default function ManagerDashboardPage() {
       a.click();
       a.remove();
       window.URL.revokeObjectURL(url);
-      showNotification("success", "Xuất File Thành Công", "Đã tải xuống tệp fraud_summary_report.csv.");
+      showNotification("success", "Xuất tệp thành công", "Đã tải xuống tệp fraud_summary_report.csv.");
     } catch {
-      showNotification("error", "Lỗi Xuất File", "Không thể kết xuất dữ liệu báo cáo CSV.");
+      showNotification("error", "Lỗi xuất tệp", "Không thể kết xuất dữ liệu báo cáo CSV.");
     } finally {
       setExporting(false);
     }
@@ -118,7 +119,7 @@ export default function ManagerDashboardPage() {
             </div>
           ))}
         </div>
-        <p className="text-center text-xs text-[#94A3B8]">Đang tải dữ liệu KPI Manager Dashboard...</p>
+        <p className="text-center text-xs text-[#94A3B8]">Đang tải dữ liệu bảng điều hành...</p>
       </div>
     );
   }
@@ -130,15 +131,15 @@ export default function ManagerDashboardPage() {
           <AlertOctagon className="w-5 h-5 text-[#F28B9C]" strokeWidth={1.75} />
         </div>
         <div className="space-y-1">
-          <h1 className="text-lg font-bold text-[#F1F5F9]">Không Thể Tải Risk Manager Analytics</h1>
-          <p className="text-sm text-[#F28B9C]">{errorMsg || "Không thể tải dữ liệu KPI Manager Dashboard."}</p>
+          <h1 className="text-lg font-bold text-[#F1F5F9]">Không thể tải bảng điều hành rủi ro</h1>
+          <p className="text-sm text-[#F28B9C]">{errorMsg || "Không thể tải dữ liệu chỉ số từ máy chủ."}</p>
         </div>
         <button
           type="button"
           onClick={() => loadMetrics(false)}
           className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#0E7490] hover:bg-[#155E75] text-white text-xs font-semibold transition-colors cursor-pointer"
         >
-          <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} /> Thử Tải Lại
+          <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} /> Thử tải lại
         </button>
       </div>
     );
@@ -152,7 +153,7 @@ export default function ManagerDashboardPage() {
             <BarChart3 className="w-5 h-5 text-[#60B6DF]" strokeWidth={1.75} />
           </div>
           <div className="min-w-0">
-            <h1 className="text-xl sm:text-2xl font-bold text-[#F1F5F9]">Risk Manager Analytics</h1>
+            <h1 className="text-xl sm:text-2xl font-bold text-[#F1F5F9]">Bảng điều hành rủi ro</h1>
             <p className="text-xs sm:text-sm text-[#94A3B8] mt-0.5 tabular-nums">
               Thống kê tỷ lệ gian lận, hiệu suất thẩm định và xu hướng 14 ngày ({metrics.total_transactions.toLocaleString("vi-VN")} giao dịch)
             </p>
@@ -166,14 +167,14 @@ export default function ManagerDashboardPage() {
           className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#0E7490] hover:bg-[#155E75] text-white rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer w-fit"
         >
           <Download className="w-4 h-4" strokeWidth={1.75} />
-          {exporting ? "Đang Xuất CSV..." : "Xuất Báo Cáo CSV"}
+          {exporting ? "Đang xuất CSV..." : "Xuất báo cáo CSV"}
         </button>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
         <div className="surface-card rounded-xl p-6 space-y-2 min-w-0">
           <div className="flex items-center justify-between gap-2 text-[#94A3B8] text-xs font-semibold">
-            <span>Tỷ Lệ Gian Lận Tổng Thể</span>
+            <span>Tỷ lệ gian lận tổng thể</span>
             <AlertOctagon className="w-4 h-4 text-[#F28B9C] shrink-0" strokeWidth={1.75} />
           </div>
           <div className="text-3xl font-bold text-[#F1F5F9] font-sans tabular-nums">{metrics.fraud_rate}%</div>
@@ -184,7 +185,7 @@ export default function ManagerDashboardPage() {
 
         <div className="surface-card rounded-xl p-6 space-y-2 min-w-0">
           <div className="flex items-center justify-between gap-2 text-[#94A3B8] text-xs font-semibold">
-            <span>Tỷ Lệ Cảnh Báo Sai (FPR)</span>
+            <span>Tỷ lệ cảnh báo sai (FPR)</span>
             <Activity className="w-4 h-4 text-[#60B6DF] shrink-0" strokeWidth={1.75} />
           </div>
           <div className="text-3xl font-bold text-[#60B6DF] font-sans tabular-nums">{metrics.fp_rate}%</div>
@@ -193,14 +194,14 @@ export default function ManagerDashboardPage() {
 
         <div className="surface-card rounded-xl p-6 space-y-2 min-w-0">
           <div className="flex items-center justify-between gap-2 text-[#94A3B8] text-xs font-semibold">
-            <span>Số Ca Đã Thẩm Định Hôm Nay</span>
+            <span>Vụ việc đã thẩm định hôm nay</span>
             <CheckSquare className="w-4 h-4 text-[#4ADE9E] shrink-0" strokeWidth={1.75} />
           </div>
           <div className="text-3xl font-bold text-[#F1F5F9] font-sans tabular-nums">
             {metrics.cases_reviewed_today.toLocaleString("vi-VN")}
           </div>
           <div className="text-xs text-[#94A3B8] font-medium tabular-nums">
-            Tổng hồ sơ: {metrics.total_cases.toLocaleString("vi-VN")} • SLA mục tiêu ≤ 5 phút/ca
+            Tổng vụ việc: {metrics.total_cases.toLocaleString("vi-VN")} • SLA mục tiêu ≤ 5 phút/vụ việc
           </div>
         </div>
       </div>
@@ -209,7 +210,7 @@ export default function ManagerDashboardPage() {
         <div className="lg:col-span-2 surface-card rounded-xl p-6 space-y-4 min-w-0">
           <h2 className="text-sm font-bold text-[#F1F5F9] flex items-center gap-2 border-b border-[#243247] pb-3">
             <Calendar className="w-4 h-4 text-[#60B6DF] shrink-0" strokeWidth={1.75} />
-            Biểu Đồ Xu Hướng Fraud Rate &amp; FPR 14 Ngày (%)
+            Xu hướng tỷ lệ gian lận và cảnh báo sai 14 ngày (%)
           </h2>
           {metrics.trend.length === 0 ? (
             <div className="h-64 flex items-center justify-center rounded-lg bg-[#182233] border border-[#243247] text-xs text-[#94A3B8]">
@@ -227,8 +228,8 @@ export default function ManagerDashboardPage() {
                     itemStyle={{ color: "#F1F5F9", fontWeight: 600, fontSize: "12px" }}
                     labelStyle={{ color: "#60B6DF", fontWeight: 600, fontSize: "12px" }}
                   />
-                  <Line type="monotone" dataKey="fraud_rate" stroke="#F28B9C" strokeWidth={2.5} dot={{ r: 3.5, fill: "#F28B9C" }} name="Fraud Rate (%)" />
-                  <Line type="monotone" dataKey="fp_rate" stroke="#60B6DF" strokeWidth={2.5} dot={{ r: 3.5, fill: "#60B6DF" }} name="FP Rate (%)" />
+                  <Line type="monotone" dataKey="fraud_rate" stroke="#F28B9C" strokeWidth={2.5} dot={{ r: 3.5, fill: "#F28B9C" }} name="Tỷ lệ gian lận (%)" />
+                  <Line type="monotone" dataKey="fp_rate" stroke="#60B6DF" strokeWidth={2.5} dot={{ r: 3.5, fill: "#60B6DF" }} name="Tỷ lệ cảnh báo sai (%)" />
                 </LineChart>
               </ResponsiveContainer>
             </div>
@@ -236,7 +237,7 @@ export default function ManagerDashboardPage() {
         </div>
 
         <div className="surface-card rounded-xl p-6 space-y-4 min-w-0">
-          <h2 className="text-sm font-bold text-[#F1F5F9] border-b border-[#243247] pb-3">Phân Bố Mức Độ Rủi Ro</h2>
+          <h2 className="text-sm font-bold text-[#F1F5F9] border-b border-[#243247] pb-3">Phân bố mức rủi ro</h2>
           {metrics.risk_distribution.length === 0 ? (
             <div className="h-48 flex items-center justify-center rounded-lg bg-[#182233] border border-[#243247] text-xs text-[#94A3B8]">
               Chưa có dữ liệu phân bố rủi ro.
@@ -256,21 +257,21 @@ export default function ManagerDashboardPage() {
                       contentStyle={TOOLTIP_STYLE}
                       itemStyle={{ color: "#F1F5F9", fontWeight: 600, fontSize: "12px" }}
                       labelStyle={{ color: "#60B6DF", fontWeight: 600, fontSize: "12px" }}
-                      formatter={(val: unknown, name: unknown) => [`${val} ca`, `Mức ${name}`]}
+                      formatter={(val: unknown, name: unknown) => [`${val} vụ việc`, formatRiskLevel(String(name))]}
                     />
                   </PieChart>
                 </ResponsiveContainer>
               </div>
               <div className="space-y-2 text-xs">
-                {/* { loop-2: hien thi chu giai so luong ca theo tung muc rui ro } */}
+                {/* { loop-2: hien thi chu giai so luong vu viec theo tung muc rui ro } */}
                 {metrics.risk_distribution.map((item) => (
                   <div key={item.level} className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#182233] border border-[#243247] min-w-0">
                     <span className="flex items-center gap-2 text-[#CBD5E1] font-semibold">
                       <span className="w-2 h-2 rounded-full" style={{ backgroundColor: DONUT_COLORS[item.level] || item.color }} />
-                      Mức {item.level}
+                      {formatRiskLevel(item.level)}
                     </span>
                     <span className="font-sans font-bold text-[#F1F5F9] tabular-nums">
-                      {item.count.toLocaleString("vi-VN")} ca
+                      {item.count.toLocaleString("vi-VN")} vụ việc
                     </span>
                   </div>
                 ))}

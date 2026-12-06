@@ -14,7 +14,7 @@ test.describe('E2E Fraud Review Workflow', () => {
     await page.click('button[type="submit"]');
 
     await expect(page).toHaveURL('/analyst');
-    await expect(page.locator('h1')).toContainText('Fraud Review Queue');
+    await expect(page.locator('h1')).toContainText('Hàng đợi thẩm định');
   });
 
   test('E2E-02: Analyst xem chi tiết Case và thấy biểu mẫu thẩm định', async ({ page }) => {

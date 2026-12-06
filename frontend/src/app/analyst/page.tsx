@@ -8,6 +8,7 @@ import { useNotification } from "@/components/NotificationProvider";
 import { PaySimSimulatorModal } from "@/components/PaySimSimulatorModal";
 import { FraudQueueTable } from "@/components/FraudQueueTable";
 import { useFraudCasesWebSocket } from "@/hooks/useFraudCasesWebSocket";
+import { formatCaseStatus, formatRiskFilter, formatRiskLevel } from "@/lib/terminology";
 import { RefreshCw, ShieldAlert, Filter, Zap, Wifi } from "lucide-react";
 
 /**
@@ -48,12 +49,12 @@ export default function AnalystQueuePage() {
         setCurrentCursor(cursor);
         currentCursorRef.current = cursor;
         if (isManual) {
-          showNotification("info", "Đồng Bộ Hàng Đợi", `Đã tải lại ${res.items.length} ca rủi ro qua Cursor Keyset.`);
+          showNotification("info", "Đã đồng bộ hàng đợi", `Đã tải lại ${res.items.length} vụ việc rủi ro.`);
         }
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : "Không thể kết nối đến máy chủ API.";
         setErrorMsg(msg);
-        showNotification("error", "Lỗi Đồng Bộ", msg);
+        showNotification("error", "Lỗi đồng bộ", msg);
       } finally {
         setLoading(false);
       }
@@ -79,8 +80,8 @@ export default function AnalystQueuePage() {
     (msg: { transaction_id?: string; risk_score?: number; risk_level?: string }) => {
       showNotification(
         "warning",
-        "Ca Rủi Ro Mới (Live)",
-        `Giao dịch ${msg.transaction_id} — Điểm ${msg.risk_score} (${msg.risk_level})`
+        "Vụ việc rủi ro mới",
+        `Giao dịch ${msg.transaction_id} — ${formatRiskLevel(msg.risk_level)} · ${msg.risk_score}`
       );
       if (currentCursorRef.current === null) {
         loadData(null, false);
@@ -122,16 +123,16 @@ export default function AnalystQueuePage() {
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-xl sm:text-2xl font-bold text-[#F1F5F9]">Fraud Review Queue</h1>
+              <h1 className="text-xl sm:text-2xl font-bold text-[#F1F5F9]">Hàng đợi thẩm định</h1>
               <span
-                className={`inline-flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-0.5 rounded-md border ${
+                className={`inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-md border ${
                   wsLive
                     ? "bg-[#047857]/20 text-[#4ADE9E] border-[#4ADE9E]/40"
                     : "bg-[#182233] text-[#94A3B8] border-[#243247]"
                 }`}
               >
                 <Wifi className="w-3 h-3" strokeWidth={1.75} />
-                {wsLive ? "Live WS" : "Offline"}
+                {wsLive ? "Kết nối trực tiếp" : "Ngoại tuyến"}
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-2.5 mt-1.5 text-xs text-[#94A3B8] tabular-nums">
@@ -139,7 +140,7 @@ export default function AnalystQueuePage() {
                 Cursor Keyset O(1)
               </span>
               <span>
-                Tổng số: <strong className="text-[#F1F5F9]">{totalCount}</strong> ca trong CSDL
+                Tổng số: <strong className="text-[#F1F5F9]">{totalCount}</strong> vụ việc trong cơ sở dữ liệu
               </span>
             </div>
           </div>
@@ -165,14 +166,14 @@ export default function AnalystQueuePage() {
                     : "text-[#94A3B8] hover:text-[#F1F5F9]"
                 }`}
               >
-                {lvl}
+                {formatRiskFilter(lvl)}
               </button>
             ))}
           </div>
 
           <div
             role="group"
-            aria-label="Lọc theo trạng thái ca"
+            aria-label="Lọc theo trạng thái vụ việc"
             className="flex items-center bg-[#182233] p-1 rounded-lg border border-[#243247]"
           >
             {/* { loop-2: bo loc trang thai xu ly } */}
@@ -188,7 +189,7 @@ export default function AnalystQueuePage() {
                     : "text-[#94A3B8] hover:text-[#F1F5F9]"
                 }`}
               >
-                {st}
+                {formatCaseStatus(st)}
               </button>
             ))}
           </div>
@@ -198,7 +199,7 @@ export default function AnalystQueuePage() {
             onClick={() => setSimulatorOpen(true)}
             className="flex items-center gap-1.5 px-3.5 py-2 bg-[#0E7490] hover:bg-[#155E75] text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer"
           >
-            <Zap className="w-3.5 h-3.5" strokeWidth={1.75} /> Bắn PaySim
+            <Zap className="w-3.5 h-3.5" strokeWidth={1.75} /> Chạy mô phỏng PaySim
           </button>
 
           <button
@@ -208,7 +209,7 @@ export default function AnalystQueuePage() {
             className="flex items-center gap-1.5 px-3.5 py-2 bg-[#182233] hover:bg-[#1E2B40] text-[#F1F5F9] border border-[#5B7192] rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 text-[#60B6DF] ${loading ? "animate-spin" : ""}`} strokeWidth={1.75} />
-            Làm Mới
+            Làm mới
           </button>
         </div>
       </div>

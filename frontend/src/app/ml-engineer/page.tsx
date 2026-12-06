@@ -12,6 +12,7 @@ import {
   toggleShadowMode,
 } from "@/lib/api";
 import { DriftMetrics, LatencyMetrics, ModelVersion, ShadowComparison } from "@/types/fraud.types";
+import { formatModelStatus } from "@/lib/terminology";
 import { MlOpsTelemetryBar } from "@/components/MlOpsTelemetryBar";
 import { PromoteConfirmModal } from "@/components/PromoteConfirmModal";
 import { useNotification } from "@/components/NotificationProvider";
@@ -56,7 +57,7 @@ export default function MLEngineerPage() {
       } else {
         const msg = mRes.reason instanceof Error ? mRes.reason.message : "Không thể lấy danh sách mô hình từ máy chủ.";
         setErrorMsg(msg);
-        showNotification("error", "Lỗi Tải Registry", msg);
+        showNotification("error", "Lỗi tải danh sách mô hình", msg);
       }
       if (dRes.status === "fulfilled") setDrift(dRes.value);
       if (lRes.status === "fulfilled") setLatency(lRes.value);
@@ -71,43 +72,43 @@ export default function MLEngineerPage() {
   }, [loadAll]);
 
   const handlePromote = async (version: string) => {
-    if (!isMLEngineer) return showNotification("error", "Quyền Hạn Bị Từ Chối", "Chỉ MLOps Engineer mới có quyền thăng cấp mô hình!");
+    if (!isMLEngineer) return showNotification("error", "Không đủ quyền thực hiện", "Chỉ kỹ sư MLOps mới có quyền thăng cấp mô hình.");
     setPromoting(true);
     try {
       await promoteModelVersion(version);
-      showNotification("success", "Thăng Cấp Thành Công", `Phiên bản ${version} đã được thăng cấp lên PRODUCTION.`);
+      showNotification("success", "Thăng cấp thành công", `Phiên bản ${version} đã chuyển sang trạng thái đang vận hành.`);
       setConfirmPromote(null);
       await loadAll();
     } catch {
-      showNotification("error", "Thăng Cấp Thất Bại", `Không thể thăng cấp mô hình ${version}.`);
+      showNotification("error", "Thăng cấp thất bại", `Không thể thăng cấp mô hình ${version}.`);
     } finally {
       setPromoting(false);
     }
   };
 
   const handleRollback = async (version: string) => {
-    if (!isMLEngineer) return showNotification("error", "Quyền Hạn Bị Từ Chối", "Chỉ MLOps Engineer mới có quyền Rollback mô hình!");
+    if (!isMLEngineer) return showNotification("error", "Không đủ quyền thực hiện", "Chỉ kỹ sư MLOps mới có quyền khôi phục mô hình.");
     setBusyVersion(version);
     try {
       await rollbackModelVersion(version);
-      showNotification("success", "Rollback Thành Công", `Đã khôi phục phiên bản ${version} làm PRODUCTION CHAMPION.`);
+      showNotification("success", "Khôi phục thành công", `Đã khôi phục phiên bản ${version} làm mô hình vận hành chính.`);
       await loadAll();
     } catch {
-      showNotification("error", "Rollback Thất Bại", `Không thể khôi phục mô hình ${version}.`);
+      showNotification("error", "Khôi phục thất bại", `Không thể khôi phục mô hình ${version}.`);
     } finally {
       setBusyVersion(null);
     }
   };
 
   const handleToggleShadow = async (version: string) => {
-    if (!isMLEngineer) return showNotification("error", "Quyền Hạn Bị Từ Chối", "Chỉ MLOps Engineer mới có quyền bật/tắt Shadow Mode!");
+    if (!isMLEngineer) return showNotification("error", "Không đủ quyền thực hiện", "Chỉ kỹ sư MLOps mới có quyền bật hoặc tắt chế độ Shadow.");
     setBusyVersion(version);
     try {
       await toggleShadowMode(version);
-      showNotification("info", "Chế Độ Shadow", `Đã chuyển đổi trạng thái Shadow Mode cho phiên bản ${version}.`);
+      showNotification("info", "Chế độ Shadow", `Đã chuyển đổi trạng thái Shadow cho phiên bản ${version}.`);
       await loadAll();
     } catch {
-      showNotification("error", "Lỗi Cập Nhật", "Chuyển đổi chế độ shadow thất bại.");
+      showNotification("error", "Lỗi cập nhật", "Chuyển đổi chế độ Shadow thất bại.");
     } finally {
       setBusyVersion(null);
     }
@@ -119,10 +120,10 @@ export default function MLEngineerPage() {
         <div className="px-4 py-3 rounded-xl bg-[#4338CA]/15 border border-[#A5B4FC]/35 flex flex-wrap items-center justify-between gap-2 text-xs text-[#F1F5F9]">
           <span className="flex items-center gap-2 font-semibold">
             <Eye className="w-4 h-4 text-[#A5B4FC]" strokeWidth={1.75} />
-            Chế độ Quan Sát Viên — Vai trò {user?.role}. Chỉ MLOps Engineer có quyền thay đổi Champion / Shadow / Rollback.
+            Chế độ chỉ xem — Vai trò {user?.role}. Chỉ kỹ sư MLOps mới có quyền thay đổi mô hình vận hành, Shadow hoặc khôi phục.
           </span>
           <span className="px-2.5 py-0.5 rounded-md bg-[#4338CA]/30 border border-[#A5B4FC]/40 text-[#A5B4FC] font-mono font-semibold">
-            Read-Only
+            Chỉ xem
           </span>
         </div>
       )}
@@ -133,9 +134,9 @@ export default function MLEngineerPage() {
             <Cpu className="w-5 h-5 text-[#60B6DF]" strokeWidth={1.75} />
           </div>
           <div>
-            <h1 className="text-xl sm:text-2xl font-bold text-[#F1F5F9]">MLOps Model Registry &amp; Release Control</h1>
+            <h1 className="text-xl sm:text-2xl font-bold text-[#F1F5F9]">Mô hình và MLOps</h1>
             <p className="text-xs sm:text-sm text-[#94A3B8] mt-0.5">
-              Giám sát Drift PSI, Latency P95, đối sánh Shadow thời gian thực và điều phối Promote / Rollback (BR-08, BR-09)
+              Giám sát độ lệch dữ liệu PSI, độ trễ P95, đối sánh Shadow thời gian thực và điều phối thăng cấp / khôi phục
             </p>
           </div>
         </div>
@@ -143,7 +144,7 @@ export default function MLEngineerPage() {
           <Radio className="w-4 h-4 text-[#60B6DF]" strokeWidth={1.75} />
           <span>Champion: {shadow?.champion_version || "v1.0.0"}</span>
           <span className="text-[#5B7192]">|</span>
-          <span>Shadow: {shadow?.shadow_version || "OFF"}</span>
+          <span>Shadow: {shadow?.shadow_version || "Tắt"}</span>
         </div>
       </div>
 
@@ -152,10 +153,10 @@ export default function MLEngineerPage() {
       <div className="surface-card rounded-xl overflow-hidden">
         <div className="p-6 border-b border-[#243247]">
           <h2 className="text-base font-bold text-[#F1F5F9]">
-            Bảng Đối Sánh Các Phiên Bản Mô Hình (16 Đặc Trưng Online + Platt Calibration)
+            Bảng đối sánh các phiên bản mô hình (16 đặc trưng online + hiệu chỉnh Platt)
           </h2>
           <p className="text-xs text-[#94A3B8] mt-0.5 tabular-nums">
-            Đánh giá trung thực trên tập Held-out Test IEEE-CIS (118,108 giao dịch)
+            Đánh giá độc lập trên tập kiểm thử IEEE-CIS (118.108 giao dịch)
           </p>
         </div>
 
@@ -169,29 +170,29 @@ export default function MLEngineerPage() {
             <AlertTriangle className="w-6 h-6 text-[#F28B9C] mx-auto" strokeWidth={1.75} />
             <p className="text-sm text-[#F28B9C] font-semibold">{errorMsg}</p>
             <button type="button" onClick={loadAll} className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#0E7490] hover:bg-[#155E75] text-white text-xs font-semibold transition-colors cursor-pointer">
-              <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} /> Thử Tải Lại
+              <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} /> Thử tải lại
             </button>
           </div>
         ) : models.length === 0 ? (
           <div className="p-10 text-center space-y-3">
-            <p className="text-sm text-[#94A3B8]">Chưa có phiên bản mô hình nào được đăng ký trong Model Registry.</p>
+            <p className="text-sm text-[#94A3B8]">Chưa có phiên bản mô hình nào được đăng ký.</p>
             <button type="button" onClick={loadAll} className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#182233] hover:bg-[#1E2B40] border border-[#5B7192] text-[#F1F5F9] text-xs font-semibold transition-colors cursor-pointer">
-              <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} /> Tải Lại Danh Sách
+              <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} /> Tải lại danh sách
             </button>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm text-[#CBD5E1]">
-              <thead className="bg-[#182233] text-[11px] uppercase tracking-wider text-[#94A3B8] font-semibold border-b border-[#243247]">
+              <thead className="bg-[#182233] text-xs text-[#94A3B8] font-semibold border-b border-[#243247]">
                 <tr>
-                  <th scope="col" className="px-6 py-3.5">Phiên Bản</th>
-                  <th scope="col" className="px-6 py-3.5">Trạng Thái</th>
+                  <th scope="col" className="px-6 py-3.5">Phiên bản</th>
+                  <th scope="col" className="px-6 py-3.5">Trạng thái</th>
                   <th scope="col" className="px-6 py-3.5">PR-AUC</th>
                   <th scope="col" className="px-6 py-3.5">Recall</th>
                   <th scope="col" className="px-6 py-3.5">Precision</th>
                   <th scope="col" className="px-6 py-3.5">Brier Score</th>
-                  <th scope="col" className="px-6 py-3.5">Chi Phí Kỳ Vọng</th>
-                  <th scope="col" className="px-6 py-3.5 text-right">Thao Tác</th>
+                  <th scope="col" className="px-6 py-3.5">Chi phí kỳ vọng</th>
+                  <th scope="col" className="px-6 py-3.5 text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#243247] text-xs">
@@ -220,7 +221,7 @@ export default function MLEngineerPage() {
                         </div>
                       </td>
                       <td className="px-6 py-4">
-                        <span className={`inline-block px-2.5 py-0.5 rounded-md text-[11px] font-semibold border ${statusClass}`}>{m.status}</span>
+                        <span className={`inline-block px-2.5 py-0.5 rounded-md text-[11px] font-semibold border ${statusClass}`}>{formatModelStatus(m.status)}</span>
                       </td>
                       <td className="px-6 py-4 font-semibold text-[#60B6DF] tabular-nums">{m.prAuc ?? m.pr_auc ?? 0}</td>
                       <td className="px-6 py-4 font-semibold text-[#F1F5F9] tabular-nums">{m.recall}</td>
@@ -238,7 +239,7 @@ export default function MLEngineerPage() {
                                 isShadow ? "bg-[#4338CA]/25 text-[#A5B4FC] border-[#A5B4FC]/40" : "bg-[#182233] text-[#CBD5E1] border-[#5B7192] hover:bg-[#1E2B40] hover:text-[#F1F5F9]"
                               }`}
                             >
-                              Shadow: {isShadow ? "BẬT" : "TẮT"}
+                              Shadow: {isShadow ? "Bật" : "Tắt"}
                             </button>
                             {isRetired ? (
                               <button
@@ -247,7 +248,7 @@ export default function MLEngineerPage() {
                                 onClick={() => handleRollback(m.version)}
                                 className="px-3 py-1.5 rounded-lg bg-[#F3C669]/15 hover:bg-[#F3C669]/25 text-[#F3C669] border border-[#F3C669]/40 text-xs font-semibold transition-colors inline-flex items-center gap-1 disabled:opacity-50 cursor-pointer"
                               >
-                                <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} /> Rollback
+                                <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} /> Khôi phục
                               </button>
                             ) : (
                               <button
@@ -256,7 +257,7 @@ export default function MLEngineerPage() {
                                 onClick={() => setConfirmPromote(m.version)}
                                 className="px-3 py-1.5 rounded-lg bg-[#0E7490] hover:bg-[#155E75] text-white text-xs font-semibold transition-colors inline-flex items-center gap-1 disabled:opacity-50 cursor-pointer"
                               >
-                                {!isMLEngineer ? <><Lock className="w-3.5 h-3.5" strokeWidth={1.75} /> Khóa</> : <>Thăng Cấp <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.75} /></>}
+                                {!isMLEngineer ? <><Lock className="w-3.5 h-3.5" strokeWidth={1.75} /> Khóa</> : <>Thăng cấp <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.75} /></>}
                               </button>
                             )}
                           </div>

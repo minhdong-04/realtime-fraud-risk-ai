@@ -37,14 +37,14 @@ export default function LoginPage() {
     setLoading(false);
 
     if (success) {
-      showNotification("success", "Đăng Nhập Thành Công", `Chào mừng ${email.trim()}! Mã JWT Token đã được cấp.`);
+      showNotification("success", "Đăng nhập thành công", `Chào mừng ${email.trim()}. Mã JWT đã được cấp.`);
       if (email.includes("manager")) router.push("/manager");
       else if (email.includes("ml")) router.push("/ml-engineer");
       else router.push("/analyst");
     } else {
       const msg = "Email hoặc mật khẩu không chính xác. Vui lòng kiểm tra lại thông tin.";
       setErrorMsg(msg);
-      showNotification("error", "Đăng Nhập Thất Bại", msg);
+      showNotification("error", "Đăng nhập thất bại", msg);
     }
   };
 
@@ -55,42 +55,42 @@ export default function LoginPage() {
     setLoading(false);
 
     if (success) {
-      showNotification("success", `Kích Hoạt Vai Trò: ${roleName}`, "Đã tạo phiên làm việc JWT hợp lệ và cấp quyền RBAC.");
+      showNotification("success", `Đã kích hoạt vai trò: ${roleName}`, "Đã tạo phiên làm việc JWT hợp lệ và cấp quyền RBAC.");
       router.push(targetRoute);
     } else {
       const msg = "Không thể tạo phiên làm việc JWT cho vai trò này.";
       setErrorMsg(msg);
-      showNotification("error", "Lỗi Cấp Quyền", msg);
+      showNotification("error", "Lỗi cấp quyền", msg);
     }
   };
 
   const demoRoles = [
     {
       role: "ANALYST" as UserRole,
-      title: "Fraud Analyst",
+      title: "Chuyên viên thẩm định",
       route: "/analyst",
       icon: UserCheck,
       accentText: "text-[#60B6DF]",
       btnClass: "bg-[#0E7490] hover:bg-[#155E75] text-white",
-      desc: "Kiểm tra hàng đợi, thẩm định ca rủi ro và xem giải thích SHAP.",
+      desc: "Kiểm tra hàng đợi, thẩm định vụ việc rủi ro và xem giải thích SHAP.",
     },
     {
       role: "MANAGER" as UserRole,
-      title: "Risk Manager",
+      title: "Quản lý rủi ro",
       route: "/manager",
       icon: BarChart3,
       accentText: "text-[#4ADE9E]",
       btnClass: "bg-[#047857] hover:bg-[#065F46] text-white",
-      desc: "Theo dõi KPI thời gian thực, Fraud Rate, FPR và xuất báo cáo CSV.",
+      desc: "Theo dõi tỷ lệ gian lận, cảnh báo sai (FPR) và xuất báo cáo CSV.",
     },
     {
       role: "ML_ENGINEER" as UserRole,
-      title: "MLOps Engineer",
+      title: "Kỹ sư MLOps",
       route: "/ml-engineer",
       icon: Cpu,
       accentText: "text-[#A5B4FC]",
       btnClass: "bg-[#4338CA] hover:bg-[#3730A3] text-white",
-      desc: "Quản lý Model Registry, đối sánh Champion vs Candidate và Promote.",
+      desc: "Quản lý phiên bản mô hình, đối sánh Shadow và điều phối thăng cấp.",
     },
   ];
 
@@ -99,10 +99,10 @@ export default function LoginPage() {
       <div className="w-full max-w-4xl min-w-0 space-y-8">
         <div className="text-center space-y-2.5">
           <h1 className="text-2xl sm:text-3xl font-bold text-[#F1F5F9] tracking-tight">
-            Đăng Nhập Cổng Điều Hành Rủi Ro
+            Đăng nhập cổng điều hành rủi ro
           </h1>
           <p className="text-sm text-[#94A3B8] max-w-lg mx-auto">
-            Hệ thống bảo mật sử dụng chuẩn mã hóa JWT Token (HS256) và phân quyền 3 tầng vai trò độc lập
+            Hệ thống xác thực JWT (HS256) với phân quyền độc lập theo 3 vai trò nghiệp vụ
           </p>
         </div>
 
@@ -135,7 +135,7 @@ export default function LoginPage() {
                     onClick={() => handleQuickRoleSelect(item.role, item.route, item.title)}
                     className={`w-full py-2.5 px-4 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed ${item.btnClass}`}
                   >
-                    Đăng Nhập 1-Chạm <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} />
+                    Đăng nhập nhanh <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} />
                   </button>
                 </div>
               );
@@ -146,13 +146,13 @@ export default function LoginPage() {
         <div className="surface-card w-full min-w-0 p-5 sm:p-8 rounded-xl max-w-md mx-auto space-y-5">
           <div className="border-b border-[#243247] pb-3 flex items-center gap-2 text-sm font-bold text-[#F1F5F9]">
             <Lock className="w-4 h-4 text-[#60B6DF]" strokeWidth={1.75} />
-            <span>Đăng Nhập Thủ Công Bằng Tài Khoản</span>
+            <span>Đăng nhập bằng tài khoản</span>
           </div>
 
           <form onSubmit={handleManualLogin} className="space-y-4">
             <div className="space-y-1.5">
               <label htmlFor="login-email" className="block text-xs text-[#CBD5E1] font-semibold">
-                Địa chỉ Email
+                Địa chỉ email
               </label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-3 pointer-events-none" strokeWidth={1.75} />
@@ -204,7 +204,7 @@ export default function LoginPage() {
               disabled={loading}
               className="w-full py-2.5 px-4 bg-[#0E7490] hover:bg-[#155E75] text-white rounded-lg text-sm font-semibold transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
             >
-              {loading ? "Đang xác thực JWT..." : "Cấp Quyền & Vào Dashboard"}
+              {loading ? "Đang xác thực..." : "Đăng nhập"}
               <ArrowRight className="w-4 h-4" strokeWidth={1.75} />
             </button>
           </form>

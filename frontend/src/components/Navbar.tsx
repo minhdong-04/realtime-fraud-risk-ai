@@ -49,22 +49,22 @@ export const Navbar: React.FC = () => {
   }, []);
 
   const navItems = [
-    { label: "Analyst Queue", href: "/analyst", icon: ShieldAlert },
-    { label: "Manager Dashboard", href: "/manager", icon: BarChart3 },
-    { label: "ML Engine & MLOps", href: "/ml-engineer", icon: Cpu },
+    { label: "Hàng đợi thẩm định", href: "/analyst", icon: ShieldAlert },
+    { label: "Bảng điều hành", href: "/manager", icon: BarChart3 },
+    { label: "Mô hình & MLOps", href: "/ml-engineer", icon: Cpu },
   ];
 
   const roleOptions: Array<{ role: UserRole; label: string; href: string; color: string; dotColor: string }> = [
-    { role: "ANALYST", label: "Fraud Analyst", href: "/analyst", color: "text-[#60B6DF]", dotColor: "bg-[#60B6DF]" },
-    { role: "MANAGER", label: "Risk Manager", href: "/manager", color: "text-[#4ADE9E]", dotColor: "bg-[#4ADE9E]" },
-    { role: "ML_ENGINEER", label: "MLOps Engineer", href: "/ml-engineer", color: "text-[#A5B4FC]", dotColor: "bg-[#A5B4FC]" },
+    { role: "ANALYST", label: "Chuyên viên thẩm định", href: "/analyst", color: "text-[#60B6DF]", dotColor: "bg-[#60B6DF]" },
+    { role: "MANAGER", label: "Quản lý rủi ro", href: "/manager", color: "text-[#4ADE9E]", dotColor: "bg-[#4ADE9E]" },
+    { role: "ML_ENGINEER", label: "Kỹ sư MLOps", href: "/ml-engineer", color: "text-[#A5B4FC]", dotColor: "bg-[#A5B4FC]" },
   ];
 
   const handleRoleSwitch = async (role: UserRole, targetHref: string, label: string) => {
     setDropdownOpen(false);
     const success = await quickLogin(role);
     if (success) {
-      showNotification("success", `Chuyển Quyền: ${label}`, "Đã cấp mới mã Token JWT tương ứng với đầy đủ quyền RBAC.");
+      showNotification("success", `Đã chuyển quyền: ${label}`, "Đã cấp mới mã JWT tương ứng với quyền RBAC.");
       router.push(targetHref);
     }
   };
@@ -72,7 +72,7 @@ export const Navbar: React.FC = () => {
   const handleLogout = () => {
     setDropdownOpen(false);
     logout();
-    showNotification("info", "Đã Đăng Xuất", "Mã Token JWT đã được thu hồi.");
+    showNotification("info", "Đã đăng xuất", "Mã JWT đã được thu hồi.");
     router.push("/login");
   };
 
@@ -96,7 +96,7 @@ export const Navbar: React.FC = () => {
                   SentinelRisk AI
                 </span>
                 <span className="hidden sm:block text-[11px] font-medium text-[#94A3B8] tabular-nums">
-                  JWT Auth • PaySim 2.77M
+                  JWT • PaySim 2,77M
                 </span>
               </div>
             </Link>
@@ -136,8 +136,8 @@ export const Navbar: React.FC = () => {
                 className="flex items-center gap-1 sm:gap-1.5 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-lg bg-[#0E7490] hover:bg-[#155E75] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
               >
                 <Zap className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
-                <span className="hidden sm:inline">Bắn PaySim</span>
-                <span className="sm:hidden">PaySim</span>
+                <span className="hidden sm:inline">Chạy mô phỏng PaySim</span>
+                <span className="sm:hidden">Mô phỏng</span>
               </button>
 
               <div className="relative">
@@ -160,8 +160,8 @@ export const Navbar: React.FC = () => {
                     aria-label="Menu vai trò JWT"
                     className="absolute right-0 mt-2 w-64 bg-[#121A27] border border-[#334764] rounded-xl p-2 shadow-[0_12px_28px_-6px_rgba(0,0,0,0.55)] z-50 space-y-1"
                   >
-                    <div className="px-3 py-2 text-[11px] uppercase tracking-wider font-semibold text-[#94A3B8] border-b border-[#243247] flex items-center justify-between">
-                      <span>Chuyển Quyền JWT Nhanh</span>
+                    <div className="px-3 py-2 text-xs font-semibold text-[#94A3B8] border-b border-[#243247] flex items-center justify-between">
+                      <span>Chuyển quyền JWT nhanh</span>
                       <Shield className="w-3.5 h-3.5 text-[#60B6DF]" strokeWidth={1.75} />
                     </div>
 
@@ -193,7 +193,7 @@ export const Navbar: React.FC = () => {
                         onClick={handleLogout}
                         className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-[#F28B9C] hover:bg-[#BE123C]/15 flex items-center gap-2 transition-colors cursor-pointer"
                       >
-                        <LogOut className="w-3.5 h-3.5 text-[#F28B9C]" strokeWidth={1.75} /> Đăng Xuất & Về Login
+                        <LogOut className="w-3.5 h-3.5 text-[#F28B9C]" strokeWidth={1.75} /> Đăng xuất và về trang đăng nhập
                       </button>
                     </div>
                   </div>

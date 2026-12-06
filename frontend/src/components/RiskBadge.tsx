@@ -1,5 +1,6 @@
 import React from "react";
 import { RiskLevel } from "@/types/fraud.types";
+import { formatRiskLevel } from "@/lib/terminology";
 import { ShieldAlert, AlertTriangle, ShieldCheck } from "lucide-react";
 
 interface RiskBadgeProps {
@@ -11,7 +12,7 @@ interface RiskBadgeProps {
 /**
  * {
  *   func   : RiskBadge
- *   desc   : Hien thi badge muc do rui ro chuan WCAG AA (HIGH, MEDIUM, LOW)
+ *   desc   : Hien thi badge muc do rui ro chuan WCAG AA (Rui ro cao / trung binh / thap)
  *   input  : level (RiskLevel), score (number | undefined), showScore (boolean)
  *   output : JSX.Element
  *   loop   : 0 loops
@@ -43,13 +44,13 @@ export const RiskBadge: React.FC<RiskBadgeProps> = ({ level, score, showScore = 
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border ${style.bg} ${style.text} ${style.border}`}
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border whitespace-nowrap ${style.bg} ${style.text} ${style.border}`}
     >
       {style.icon}
-      <span>{level}</span>
+      <span>{formatRiskLevel(level)}</span>
       {showScore && score !== undefined && (
-        <span className="font-mono tabular-nums font-bold border-l border-[#243247] pl-1.5 ml-0.5 text-[#F1F5F9]">
-          {score}
+        <span className="font-mono tabular-nums font-bold text-[#F1F5F9]">
+          · {score}
         </span>
       )}
     </span>

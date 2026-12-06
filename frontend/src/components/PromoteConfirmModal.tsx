@@ -59,7 +59,7 @@ export function PromoteConfirmModal({
               <AlertTriangle className="w-5 h-5 text-[#F28B9C]" strokeWidth={1.75} />
             </div>
             <h2 id="promote-modal-title" className="text-base sm:text-lg font-bold text-[#F1F5F9]">
-              Xác Nhận Thăng Cấp Mô Hình
+              Xác nhận thăng cấp mô hình
             </h2>
           </div>
           <button
@@ -74,9 +74,9 @@ export function PromoteConfirmModal({
         </div>
 
         <p className="text-xs sm:text-sm text-[#CBD5E1] leading-relaxed">
-          Thăng cấp <span className="font-mono font-bold text-[#60B6DF] tabular-nums">{version}</span> lên{" "}
-          <span className="text-[#4ADE9E] font-semibold">PRODUCTION CHAMPION</span>? Phiên bản hiện tại sẽ tự động chuyển về{" "}
-          <span className="font-semibold text-[#F1F5F9]">RETIRED</span> (có thể Rollback tức thì).
+          Thăng cấp <span className="font-mono font-bold text-[#60B6DF] tabular-nums">{version}</span> lên trạng thái{" "}
+          <span className="text-[#4ADE9E] font-semibold">đang vận hành</span>? Phiên bản hiện tại sẽ tự động chuyển về{" "}
+          <span className="font-semibold text-[#F1F5F9]">đã lưu trữ</span> và có thể khôi phục tức thì.
         </p>
 
         <div className="flex items-center justify-end gap-3 pt-1">
@@ -86,7 +86,7 @@ export function PromoteConfirmModal({
             onClick={onClose}
             className="px-4 py-2 rounded-lg text-xs font-semibold text-[#CBD5E1] hover:text-[#F1F5F9] bg-[#182233] hover:bg-[#1E2B40] border border-[#5B7192] transition-colors disabled:opacity-50 cursor-pointer"
           >
-            Hủy Bỏ
+            Hủy bỏ
           </button>
           <button
             type="button"
@@ -97,12 +97,12 @@ export function PromoteConfirmModal({
             {promoting ? (
               <>
                 <RefreshCw className="w-4 h-4 animate-spin" strokeWidth={1.75} />
-                Đang Thăng Cấp...
+                Đang thăng cấp...
               </>
             ) : (
               <>
                 <ShieldCheck className="w-4 h-4" strokeWidth={1.75} />
-                Đồng Ý Thăng Cấp
+                Đồng ý thăng cấp
               </>
             )}
           </button>

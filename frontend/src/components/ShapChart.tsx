@@ -2,7 +2,9 @@
 
 import React from "react";
 import { ShapFeature } from "@/types/fraud.types";
-import { Info, TrendingUp, TrendingDown } from "lucide-react";
+import { formatFeatureLabel, TERM_TOOLTIPS } from "@/lib/terminology";
+import { TermTooltip } from "@/components/TermTooltip";
+import { Info } from "lucide-react";
 
 interface ShapChartProps {
   features: ShapFeature[];
@@ -11,10 +13,10 @@ interface ShapChartProps {
 /**
  * {
  *   func   : ShapChart
- *   desc   : Bieu do SHAP su dung bang ma mau #F28B9C (+SHAP) va #60B6DF (-SHAP)
+ *   desc   : Bieu do SHAP 2 tang thong tin (ten nghiep vu + ma ky thuat) kem tooltip giai thich
  *   input  : features (ShapFeature[])
  *   output : JSX.Element
- *   loop   : 1 loop — anh xa cac dac trung thanh thanh bieu do
+ *   loop   : 1 loop — anh xa cac yeu to anh huong thanh thanh bieu do
  * }
  */
 export const ShapChart: React.FC<ShapChartProps> = ({ features }) => {
@@ -22,7 +24,7 @@ export const ShapChart: React.FC<ShapChartProps> = ({ features }) => {
     return (
       <div className="p-8 text-center text-[#94A3B8] text-sm bg-[#121A27] rounded-xl border border-[#243247]">
         <Info className="w-5 h-5 text-[#60B6DF] mx-auto mb-2" strokeWidth={1.75} />
-        Chưa có dữ liệu giải thích đặc trưng SHAP cho giao dịch này.
+        Chưa có dữ liệu giải thích SHAP cho giao dịch này.
       </div>
     );
   }
@@ -34,18 +36,24 @@ export const ShapChart: React.FC<ShapChartProps> = ({ features }) => {
     <div className="bg-[#121A27] rounded-xl p-6 border border-[#243247] space-y-5 shadow-[0_1px_2px_rgba(0,0,0,0.3)]">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-[#243247] pb-4 gap-3">
         <div>
-          <h3 className="text-sm font-bold text-[#F1F5F9]">
-            Top 10 Đặc Trưng SHAP Đóng Góp Lớn Nhất
+          <h3 className="text-sm font-bold text-[#F1F5F9] flex items-center gap-1.5">
+            <span>10 yếu tố ảnh hưởng nhất đến điểm rủi ro</span>
+            <TermTooltip text={TERM_TOOLTIPS.shap} label="Giải thích SHAP" align="left" />
           </h3>
-          <p className="text-xs text-[#94A3B8] mt-0.5">TreeExplainer Model Interpretability</p>
+          <p className="text-xs text-[#94A3B8] mt-1 flex items-center gap-1.5">
+            <span>Giải thích bởi mô hình TreeExplainer</span>
+            <TermTooltip text={TERM_TOOLTIPS.treeExplainer} label="Giải thích TreeExplainer" align="left" />
+          </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="inline-flex items-center gap-1.5 text-[#F28B9C] font-semibold bg-[#BE123C]/15 px-2.5 py-1 rounded-md border border-[#F28B9C]/35">
-            <TrendingUp className="w-3.5 h-3.5" strokeWidth={1.75} /> Tăng rủi ro (+SHAP)
+        <div className="flex flex-wrap items-center gap-4 text-xs text-[#CBD5E1]">
+          <span className="inline-flex items-center gap-1.5 font-medium">
+            <span className="w-2.5 h-2.5 rounded-sm bg-[#F28B9C]" aria-hidden="true" />
+            Làm tăng rủi ro
           </span>
-          <span className="inline-flex items-center gap-1.5 text-[#60B6DF] font-semibold bg-[#0E7490]/15 px-2.5 py-1 rounded-md border border-[#60B6DF]/35">
-            <TrendingDown className="w-3.5 h-3.5" strokeWidth={1.75} /> Giảm rủi ro (-SHAP)
+          <span className="inline-flex items-center gap-1.5 font-medium">
+            <span className="w-2.5 h-2.5 rounded-sm bg-[#60B6DF]" aria-hidden="true" />
+            Làm giảm rủi ro
           </span>
         </div>
       </div>
@@ -55,14 +63,18 @@ export const ShapChart: React.FC<ShapChartProps> = ({ features }) => {
         {sorted.map((item, idx) => {
           const isIncrease = item.shapValue >= 0;
           const barWidthPercent = Math.min(100, Math.round((Math.abs(item.shapValue) / maxAbsShap) * 100));
+          const displayLabel = formatFeatureLabel(item.featureName, item.label);
 
           return (
             <div key={idx} className="group flex flex-col gap-1.5 text-xs">
               <div className="flex items-center justify-between gap-3">
                 <span className="font-medium text-[#CBD5E1] group-hover:text-[#F1F5F9] transition-colors flex flex-wrap items-center gap-1.5">
-                  <span>{item.label || item.featureName}</span>
+                  <span>{displayLabel}</span>
+                  {item.featureName === "amount_log" && (
+                    <TermTooltip text={TERM_TOOLTIPS.logScale} label="Giải thích thang log" align="left" />
+                  )}
                   <span className="text-[#94A3B8] font-mono tabular-nums text-[11px]">
-                    ({item.featureName} = <strong className="text-[#F1F5F9]">{item.featureValue}</strong>)
+                    ({item.featureName} = <strong className="text-[#CBD5E1]">{item.featureValue}</strong>)
                   </span>
                 </span>
                 <span className={`font-mono tabular-nums font-bold text-xs shrink-0 ${isIncrease ? "text-[#F28B9C]" : "text-[#60B6DF]"}`}>
