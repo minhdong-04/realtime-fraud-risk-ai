@@ -32,6 +32,16 @@ const TOOLTIP_STYLE: React.CSSProperties = {
   color: "#F1F5F9",
 };
 
+const formatShortDate = (iso: string): string => {
+  const parts = String(iso).split("-");
+  return parts.length === 3 ? `${parts[2]}/${parts[1]}` : String(iso);
+};
+
+const formatFullDate = (iso: string): string => {
+  const parts = String(iso).split("-");
+  return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : String(iso);
+};
+
 interface Props {
   trend: DashboardMetrics["trend"];
   riskDistribution: DashboardMetrics["risk_distribution"];
@@ -48,7 +58,7 @@ export function ManagerAnalyticsCharts({ trend, riskDistribution }: Props) {
       <div className="lg:col-span-2 surface-card rounded-xl p-6 space-y-4 min-w-0">
         <h2 className="text-sm font-bold text-[#F1F5F9] flex items-center gap-2 border-b border-[#243247] pb-3">
           <Calendar className="w-4 h-4 text-[#60B6DF] shrink-0" strokeWidth={1.75} />
-          Xu hướng tỷ lệ gian lận và cảnh báo sai 14 ngày (%)
+          Xu hướng 14 ngày: tỷ lệ gian lận và cảnh báo sai (%)
         </h2>
         {trend.length === 0 ? (
           <div className="h-64 flex items-center justify-center rounded-lg bg-[#182233] border border-[#243247] text-xs text-[#94A3B8]">
@@ -59,12 +69,13 @@ export function ManagerAnalyticsCharts({ trend, riskDistribution }: Props) {
             <ResponsiveContainer width="100%" height="100%" minWidth={0}>
               <LineChart data={trend}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#243247" />
-                <XAxis dataKey="date" stroke="#94A3B8" fontSize={11} tickLine={false} axisLine={{ stroke: "#243247" }} />
+                <XAxis dataKey="date" stroke="#94A3B8" fontSize={11} tickLine={false} axisLine={{ stroke: "#243247" }} tickFormatter={formatShortDate} />
                 <YAxis stroke="#94A3B8" fontSize={11} tickLine={false} axisLine={{ stroke: "#243247" }} tickFormatter={(v) => `${v}%`} />
                 <Tooltip
                   contentStyle={TOOLTIP_STYLE}
                   itemStyle={{ color: "#F1F5F9", fontWeight: 600, fontSize: "12px" }}
                   labelStyle={{ color: "#60B6DF", fontWeight: 600, fontSize: "12px" }}
+                  labelFormatter={(label: unknown) => `Ngày ${formatFullDate(String(label ?? ""))}`}
                   formatter={(val: unknown, name: unknown) => [`${formatViNumber(Number(val ?? 0), 2)}%`, String(name)]}
                 />
                 <Legend wrapperStyle={{ fontSize: "12px", paddingTop: "8px" }} />

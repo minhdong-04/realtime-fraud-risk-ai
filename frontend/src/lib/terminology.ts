@@ -33,7 +33,7 @@ export const TERM_TOOLTIPS = {
   psi: "Mức thay đổi của dữ liệu hiện tại so với dữ liệu lúc huấn luyện. Càng thấp càng ổn định.",
   championShadow: "Champion là mô hình đang vận hành chính; Shadow là mô hình mới chạy thử song song để so sánh mà chưa ảnh hưởng đến kết quả thật.",
   expectedCost: "Tổng chi phí sai lầm ước tính trên tập kiểm thử, với mỗi vụ gian lận bỏ sót chịu phạt gấp 100 lần một cảnh báo sai. Càng thấp càng tốt.",
-  fpr: "Tỷ lệ giao dịch hợp lệ bị hệ thống gắn nhầm thành cảnh báo rủi ro trên tổng số vụ việc đã thẩm định.",
+  fpr: "Tỷ lệ giao dịch hợp lệ bị cảnh báo nhầm là gian lận (Số cảnh báo sai / Tổng số giao dịch hợp lệ đã kiểm tra).",
 } as const;
 
 const CASE_STATUS_LABELS: Record<string, string> = {

@@ -141,7 +141,7 @@ export default function ManagerDashboardPage() {
           <div className="min-w-0">
             <h1 className="text-xl sm:text-2xl font-bold text-[#F1F5F9]">Bảng điều hành rủi ro</h1>
             <p className="text-xs sm:text-sm text-[#94A3B8] mt-0.5 tabular-nums">
-              Thống kê tỷ lệ gian lận, hiệu suất thẩm định và xu hướng 14 ngày ({metrics.total_transactions.toLocaleString("vi-VN")} giao dịch)
+              Thống kê 14 ngày gần nhất: tỷ lệ gian lận, hiệu suất thẩm định ({metrics.total_transactions.toLocaleString("vi-VN")} giao dịch)
             </p>
           </div>
         </div>
@@ -168,7 +168,7 @@ export default function ManagerDashboardPage() {
           </div>
           <div className={`text-xs flex items-center gap-1.5 font-semibold tabular-nums ${fraudOk ? "text-[#4ADE9E]" : "text-[#F28B9C]"}`}>
             <TrendingUp className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
-            {fraudOk ? "Đạt mục tiêu kiểm soát ≤ 2,0%" : "Vượt mục tiêu kiểm soát ≤ 2,0%"}
+            {fraudOk ? "Đạt mục tiêu: ≤ 2,0%" : "Vượt mục tiêu: ≤ 2,0%"}
           </div>
         </div>
 
@@ -184,7 +184,7 @@ export default function ManagerDashboardPage() {
             {formatViNumber(metrics.fp_rate, 2)}%
           </div>
           <div className={`text-xs font-semibold tabular-nums ${fpOk ? "text-[#4ADE9E]" : "text-[#F28B9C]"}`}>
-            {fpOk ? "Đạt mục tiêu ngân hàng ≤ 8,0%" : "Vượt mục tiêu ngân hàng ≤ 8,0%"}
+            {fpOk ? "Đạt mục tiêu: ≤ 8,0%" : "Vượt mục tiêu: ≤ 8,0%"}
           </div>
         </div>
 
@@ -197,7 +197,7 @@ export default function ManagerDashboardPage() {
             {metrics.cases_reviewed_today.toLocaleString("vi-VN")}
           </div>
           <div className="text-xs text-[#94A3B8] font-medium tabular-nums">
-            Tổng vụ việc: {metrics.total_cases.toLocaleString("vi-VN")} • Mục tiêu ≤ 5 phút/vụ việc
+            Tổng vụ việc: {metrics.total_cases.toLocaleString("vi-VN")} • Mục tiêu xử lý: ≤ 5 phút/vụ việc
           </div>
         </div>
       </div>
