@@ -26,8 +26,19 @@ from backend.services.rule_engine_service import RuleEngineService
 client = TestClient(app)
 
 
-def _login(email: str) -> dict[str, str]:
+def _reset_login_rate_limit() -> None:
     login_rate_limiter._local_counts.clear()
+    cache = getattr(login_rate_limiter, "_cache", None)
+    redis_cli = getattr(cache, "_client", None)
+    if redis_cli is not None:
+        try:
+            redis_cli.delete("rate_limit:login:testclient")
+        except Exception:
+            pass
+
+
+def _login(email: str) -> dict[str, str]:
+    _reset_login_rate_limit()
     res = client.post("/api/v1/auth/login", json={"email": email, "password": "test-password-123"})
     assert res.status_code == 200, res.text
     return {"Authorization": f"Bearer {res.json()['access_token']}"}
@@ -90,6 +101,22 @@ def test_w1_02_internal_score_persists_transaction_satisfying_fk():
         db.close()
         eng.dispose()
 
+    # Kiểm chứng thêm trực tiếp qua HTTP trên DB chính (PostgreSQL trên CI / SQLite local)
+    live_id = f"W1-INT-LIVE-{uuid4().hex[:8]}"
+    live_res = client.post(
+        "/internal/v1/score",
+        headers={"X-Internal-API-Key": settings.internal_api_key},
+        json={
+            "transaction_id": live_id,
+            "account_id": str(uuid4()),
+            "merchant_id": str(uuid4()),
+            "device_id": str(uuid4()),
+            "amount": 15_000_000.0,
+            "currency": "VND",
+        },
+    )
+    assert live_res.status_code == 200, live_res.text
+
 
 def test_w1_03_and_05_shadow_isolated_and_csv_formula_sanitized():
     """#3 & #5: Dự đoán Shadow không đè Champion ở CSV/Case, và ô CSV chống công thức độc hại."""
@@ -126,12 +153,16 @@ def test_w1_03_and_05_shadow_isolated_and_csv_formula_sanitized():
         assert ",11,LOW," in matching[0]
         assert ",99,HIGH," not in matching[0]
     finally:
+        if "txn" in locals():
+            db.query(ModelPredictionORM).filter_by(transaction_id=txn.id).delete()
+            db.query(TransactionORM).filter_by(id=txn.id).delete()
+            db.commit()
         db.close()
 
 
 def test_w1_04_login_rate_limit_cannot_be_bypassed_by_fake_auth_header():
     """#4: Header Authorization ngẫu nhiên không vượt qua được rate-limit theo IP trên /login."""
-    login_rate_limiter._local_counts.clear()
+    _reset_login_rate_limit()
     orig_max = login_rate_limiter._max
     login_rate_limiter._max = 3
     try:
@@ -146,7 +177,7 @@ def test_w1_04_login_rate_limit_cannot_be_bypassed_by_fake_auth_header():
         assert 429 in statuses
     finally:
         login_rate_limiter._max = orig_max
-        login_rate_limiter._local_counts.clear()
+        _reset_login_rate_limit()
 
 
 def test_w1_07_psi_detects_total_distribution_collapse():

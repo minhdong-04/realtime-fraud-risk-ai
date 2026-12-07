@@ -9,7 +9,9 @@ from backend.apps.api.main import app
 from backend.infrastructure.db.models.orm_models import (
     AuditLogORM,
     BusinessRuleORM,
+    FraudCaseORM,
     FraudLabelORM,
+    ModelPredictionORM,
     ModelVersionORM,
     TransactionORM,
 )
@@ -58,12 +60,14 @@ def test_dynamic_rule_engine_crud_rbac_and_scoring_effect() -> None:
 
     db = SessionLocal()
     txn_id = f"RULE-TXN-{uuid4().hex[:8]}"
+    txn_pk: str | None = None
     try:
         txn = TransactionORM(
             id=str(uuid4()), transaction_id=txn_id, account_id="ACC-RULE-1",
             merchant_id="MERCH-RULE-1", device_id="DEV-KNOWN", amount=8_000_000.0,
             currency="VND", transaction_type="TRANSFER", channel="MOBILE", status="PENDING",
         )
+        txn_pk = txn.id
         db.add(txn)
         db.commit()
         risk_score, _, _ = ScoringService(db).score_transaction(
@@ -82,6 +86,9 @@ def test_dynamic_rule_engine_crud_rbac_and_scoring_effect() -> None:
         assert {"CREATE_RULE", "UPDATE_RULE", "DELETE_RULE"}.issubset(actions)
     finally:
         db.query(BusinessRuleORM).filter_by(id=rule_id).delete()
+        if txn_pk:
+            db.query(FraudCaseORM).filter_by(transaction_id=txn_pk).delete()
+            db.query(ModelPredictionORM).filter_by(transaction_id=txn_pk).delete()
         db.query(TransactionORM).filter_by(transaction_id=txn_id).delete()
         db.commit()
         db.close()
@@ -128,3 +135,6 @@ def test_closed_loop_feedback_retrain_end_to_end() -> None:
         db.close()
         if artifact_file and Path(artifact_file).exists():
             Path(artifact_file).unlink()
+            platt_sidecar = Path(artifact_file).with_suffix(".platt.json")
+            if platt_sidecar.exists():
+                platt_sidecar.unlink()

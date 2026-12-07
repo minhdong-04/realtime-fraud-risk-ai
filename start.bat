@@ -210,6 +210,7 @@ if errorlevel 1 (
 )
 
 echo [2/3] Chay Ruff Lint va PyTest (Unit, ML, Security, Integration, sentinelrisk-core, ^<300 dong/file)...
+set "PYTHONPATH=%CD%\packages\sentinelrisk-core\src;%PYTHONPATH%"
 "%PY%" -m ruff check --select E4,E7,E9,F backend tests scripts notebooks packages || goto fail_exit
 "%PY%" -m pytest tests/ packages/sentinelrisk-core/tests -q || goto fail_exit
 
