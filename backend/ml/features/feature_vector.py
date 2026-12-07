@@ -34,8 +34,7 @@ def extract_online_features(
 ) -> dict[str, float]:
     """Trích xuất đầy đủ 16 đặc trưng nhân quả theo đúng schema FEATURE_NAMES."""
     ts = created_at or datetime.now(timezone.utc)
-    if ts.tzinfo is None:
-        ts = ts.replace(tzinfo=timezone.utc)
+    ts = ts.replace(tzinfo=timezone.utc) if ts.tzinfo is None else ts.astimezone(timezone.utc)
 
     raw_amt = float(amount)
     safe_amt = max(0.0, raw_amt) if math.isfinite(raw_amt) else 0.0

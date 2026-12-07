@@ -25,3 +25,51 @@ def test_feature_and_scoring_consumers_pipeline() -> None:
     assert 0 <= low_res["score"] <= 100
     assert high_res["score"] > low_res["score"]
     assert high_res["risk_level"] == "HIGH"
+
+
+def test_streaming_outbox_to_consumer_to_case_e2e() -> None:
+    """E2E in-process luồng streaming: Outbox PENDING -> OutboxPublisher -> FeatureConsumer -> ScoringConsumer -> FraudCase."""
+    from uuid import uuid4
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from backend.apps.worker.outbox_publisher import OutboxPublisher
+    from backend.infrastructure.db.models.orm_models import Base, FraudCaseORM, OutboxEventORM
+    from backend.infrastructure.db.repositories.postgres_outbox_repository import PostgresOutboxRepository
+    from backend.infrastructure.messaging.event_bus import event_bus
+
+    engine = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False})
+    Base.metadata.create_all(bind=engine)
+    db = sessionmaker(bind=engine)()
+    topic = f"transaction.created.test.{uuid4().hex[:8]}"
+    captured_cases: list[str] = []
+
+    def _on_created(payload: dict) -> None:
+        features = FeatureConsumer().process_event(payload)
+        scored = ScoringConsumer().process_event({**features, "amount": payload["amount"], "new_device_flag": 1.0})
+        if scored["risk_level"] == "HIGH":
+            case_id = f"CASE-STREAM-{uuid4().hex[:6]}"
+            db.add(FraudCaseORM(id=case_id, transaction_id=payload["transaction_id"], risk_score=scored["score"], risk_level="HIGH", status="OPEN"))
+            db.commit()
+            captured_cases.append(case_id)
+
+    event_bus.subscribe(topic, _on_created)
+    try:
+        txn_id = f"TXN-STREAM-{uuid4().hex[:8]}"
+        PostgresOutboxRepository(db).enqueue(
+            event_type=topic,
+            aggregate_id=txn_id,
+            payload={"transaction_id": txn_id, "amount": 25_000_000.0, "device_id": "new-dev-99", "merchant_id": "m-99"},
+        )
+        db.commit()
+
+        published = OutboxPublisher(db).publish_pending_events()
+        assert published == 1
+        outbox_row = db.query(OutboxEventORM).filter_by(aggregate_id=txn_id).one()
+        assert outbox_row.status == "PUBLISHED"
+        assert len(captured_cases) == 1
+        saved_case = db.query(FraudCaseORM).filter_by(id=captured_cases[0]).one()
+        assert saved_case.risk_level == "HIGH" and saved_case.status == "OPEN"
+    finally:
+        event_bus._subscribers.pop(topic, None)
+        db.close()
+        engine.dispose()

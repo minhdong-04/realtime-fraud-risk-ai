@@ -14,7 +14,7 @@ def _ensure_utc(dt: datetime) -> datetime:
         return datetime.now(timezone.utc)
     if dt.tzinfo is None:
         return dt.replace(tzinfo=timezone.utc)
-    return dt
+    return dt.astimezone(timezone.utc)
 
 def compute_txn_count_5m(
     history: list[Transaction],
@@ -112,7 +112,7 @@ def compute_unique_merchants_1h(
     ts = _ensure_utc(current_ts)
     cutoff = ts - timedelta(hours=1)
     # { loop-4: trích xuất danh sách các merchant_id duy nhất trong 1 giờ }
-    merchants = {t.merchant_id for t in history if cutoff <= _ensure_utc(t.created_at) < ts}
+    merchants = {t.merchant_id for t in history if t.merchant_id and cutoff <= _ensure_utc(t.created_at) < ts}
     return len(merchants)
 
 

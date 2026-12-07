@@ -9,5 +9,14 @@ This software is licensed under the GNU Affero General Public License v3.0
 network/SaaS deployment of modified versions must preserve this notice and
 provide complete corresponding source code under AGPL-3.0-only.
 
-For proprietary or closed-source commercial licensing, contact the author
-via GitHub (https://github.com/minhdong-04) or ORCID above.
+For proprietary or closed-source commercial licensing of the software source
+code, contact the author via GitHub (https://github.com/minhdong-04) or ORCID
+above.
+
+Notice on Third-Party Datasets & Bundled Pre-Trained Artifacts:
+Commercial licensing applies solely to the SentinelRisk AI software source
+code. Pre-trained model artifacts in backend/ml/artifacts/ were trained on
+public competition/research datasets (notably IEEE-CIS Fraud Detection on
+Kaggle, subject to non-commercial competition terms) and are provided strictly
+for academic research, benchmarking, and demonstration. Commercial deployments
+must retrain models on their own properly licensed data.

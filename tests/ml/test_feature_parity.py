@@ -41,3 +41,73 @@ def test_ml_fp_05_preprocessing_transformations_consistency():
     sample_dict = {"amount": 500000}
     vec = build_feature_vector(sample_dict)
     assert vec.dtype == np.float64
+
+
+def test_ml_fp_06_zero_training_serving_skew_sequence():
+    """ML-FP-06: Cùng chuỗi giao dịch đa cửa sổ/múi giờ cho 16 đặc trưng batch và online trùng khớp số học."""
+    from datetime import datetime, timedelta, timezone
+    from uuid import NAMESPACE_DNS, uuid5
+    from sentinelrisk_core import CAUSAL_FEATURE_NAMES, CausalOnlineFeatureBuilder
+    from backend.domain.entities.transaction import Transaction
+    from backend.ml.features.feature_vector import extract_online_features
+
+    assert tuple(FEATURE_NAMES) == CAUSAL_FEATURE_NAMES
+
+    acc_id = uuid5(NAMESPACE_DNS, "acct-parity-1")
+    dev_a, dev_b = uuid5(NAMESPACE_DNS, "dev-a"), uuid5(NAMESPACE_DNS, "dev-b")
+    m_1, m_2 = uuid5(NAMESPACE_DNS, "m-1"), uuid5(NAMESPACE_DNS, "m-2")
+    vn_tz = timezone(timedelta(hours=7))
+    base_utc = datetime(2026, 6, 15, 8, 0, 0, tzinfo=timezone.utc)
+
+    # Chuỗi 6 giao dịch phủ: giao dịch đầu, trong 5p, đổi merchant, múi giờ +07:00, rớt cửa sổ 5p/1h, thiết bị mới & None
+    sequence = [
+        (base_utc, 125_000.0, m_1, dev_a),
+        (base_utc + timedelta(minutes=2), 250_000.75, m_2, dev_a),
+        ((base_utc + timedelta(minutes=4)).astimezone(vn_tz), 500_000.0, m_1, dev_b),
+        (base_utc + timedelta(minutes=20), 75_000.25, m_2, None),
+        (base_utc + timedelta(hours=2), 1_500_000.0, m_1, dev_a),
+        (base_utc + timedelta(days=2), 99_999.5, m_2, dev_b),
+    ]
+
+    batch_records = [
+        {
+            "account_id": str(acc_id),
+            "timestamp": ts.timestamp(),
+            "amount": amt,
+            "merchant_id": str(mid),
+            "device_id": str(did) if did is not None else None,
+        }
+        for ts, amt, mid, did in sequence
+    ]
+    batch_matrix = CausalOnlineFeatureBuilder(default_avg_amount=100_000.0).transform_batch(batch_records)
+
+    history: list[Transaction] = []
+    for idx, (ts, amt, mid, did) in enumerate(sequence):
+        online_dict = extract_online_features(
+            amount=amt,
+            created_at=ts,
+            device_id=did,
+            merchant_id=mid,
+            history=history,
+        )
+        online_vec = build_feature_vector(online_dict)[0]
+        np.testing.assert_allclose(
+            online_vec,
+            batch_matrix[idx].astype(np.float64),
+            rtol=1e-5,
+            atol=1e-5,
+            err_msg=f"Training-serving skew tai giao dich #{idx}: online={online_dict}",
+        )
+        history.append(
+            Transaction(
+                transaction_id=uuid5(NAMESPACE_DNS, f"txn-{idx}"),
+                account_id=acc_id,
+                merchant_id=mid,
+                amount=amt,
+                currency="VND",
+                transaction_type="PAYMENT",
+                channel="WEB",
+                device_id=did,
+                created_at=ts,
+            )
+        )

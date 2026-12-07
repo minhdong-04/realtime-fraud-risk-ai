@@ -27,6 +27,10 @@ scratch/
 .agents/
 *.md
 !README.md
+!SECURITY.md
+!CONTRIBUTING.md
+!CHANGELOG.md
+!MODEL_CARD.md
 !packages/sentinelrisk-core/README.md
 docs/
 dist/
