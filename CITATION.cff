@@ -1,7 +1,15 @@
 cff-version: 1.2.0
 type: software
 title: "SentinelRisk AI: Real-Time Fraud & Transaction Risk Detection Platform"
-message: "If you use this software or experimental notebooks, please cite it using the metadata below."
+message: >-
+  If you use SentinelRisk AI, the sentinelrisk-core Python package, or the
+  3.65M-transaction benchmark and experimental notebooks in your research,
+  please cite all versions via Concept DOI 10.5281/zenodo.24865910 (or the
+  specific version DOI shown in the Citation panel). Raw third-party Kaggle
+  datasets (ULB CreditCard, IEEE-CIS, PaySim) are excluded from this archive
+  due to upstream licenses; see README.md, scripts/run_scientific_benchmark.py,
+  and notebooks/01_eda.ipynb through 07_shap.ipynb to reproduce all results
+  (Python 3.12, Next.js 16.5, MIT License).
 authors:
   - family-names: "Phan"
     given-names: "Võ Minh Đồng"
@@ -21,10 +29,14 @@ keywords:
   - shap
   - fastapi
   - nextjs
+  - data-leakage
+  - mlops
 abstract: >-
-  Real-time financial fraud and transaction risk detection platform combining
-  XGBoost supervised classification, Isolation Forest anomaly detection,
-  cost-sensitive threshold optimization, Platt probability calibration, and
-  SHAP TreeExplainer explanations within a Clean Architecture FastAPI backend
-  and Next.js human-in-the-loop review workspace, evaluated on ULB CreditCard,
-  IEEE-CIS, and PaySim datasets.
+  Leakage-free real-time financial fraud and transaction risk detection platform
+  combining 16 causal online features, calibrated XGBoost + Platt scaling,
+  Isolation Forest novelty detection, cost-sensitive threshold optimization,
+  SHAP TreeExplainer explanations, a no-code Dynamic Rule Engine, closed-loop
+  analyst feedback retraining, Shadow Deployment evaluation, and the standalone
+  sentinelrisk-core Python library within a Clean Architecture FastAPI backend
+  and Next.js 16.5 human-in-the-loop workspace—reproducibly benchmarked across
+  3.65M transactions (ULB CreditCard, IEEE-CIS, PaySim).
