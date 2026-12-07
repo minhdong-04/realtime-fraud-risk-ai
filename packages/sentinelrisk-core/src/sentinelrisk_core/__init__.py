@@ -5,7 +5,7 @@ from sentinelrisk_core.causal_features import CAUSAL_FEATURE_NAMES, CausalOnline
 from sentinelrisk_core.cost_threshold import CostSensitiveThresholdOptimizer
 from sentinelrisk_core.leakage_guard import LeakageGuard, LeakageViolation
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 __all__ = [
     "__version__",
     "CAUSAL_FEATURE_NAMES",
