@@ -9,7 +9,7 @@ message: >-
   datasets (ULB CreditCard, IEEE-CIS, PaySim) are excluded from this archive
   due to upstream licenses; see README.md, scripts/run_scientific_benchmark.py,
   and notebooks/01_eda.ipynb through 07_shap.ipynb to reproduce all results
-  (Python 3.12, Next.js 16.5, MIT License).
+  (Python 3.12, Next.js 16.5, AGPL-3.0-only License).
 authors:
   - family-names: "Phan"
     given-names: "Võ Minh Đồng"
@@ -18,7 +18,7 @@ version: "2.1.0"
 doi: "10.5281/zenodo.24865910"
 date-released: "2026-12-07"
 repository-code: "https://github.com/minhdong-04/realtime-fraud-risk-ai"
-license: MIT
+license: AGPL-3.0-only
 keywords:
   - fraud-detection
   - transaction-risk

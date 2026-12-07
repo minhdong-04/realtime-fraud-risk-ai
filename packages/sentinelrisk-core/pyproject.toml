@@ -7,7 +7,7 @@ name = "sentinelrisk-core"
 version = "0.1.0"
 description = "Leakage-free causal online fraud features, temporal leakage guard, Platt probability calibration, and cost-sensitive thresholding."
 readme = "README.md"
-license = "MIT"
+license = "AGPL-3.0-only"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
 authors = [{ name = "Phan Vo Minh Dong" }]

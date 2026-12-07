@@ -47,3 +47,7 @@ python -m build
 twine check dist/*
 twine upload dist/*
 ```
+
+## License
+
+Licensed under **GNU AGPL-3.0-only** (see [`LICENSE`](LICENSE)). Proprietary or closed-source commercial deployment requires a separate Commercial License from the author.
