@@ -50,4 +50,4 @@ twine upload dist/*
 
 ## License
 
-Licensed under **GNU AGPL-3.0-only** (see [`LICENSE`](LICENSE)). Proprietary or closed-source commercial deployment requires a separate Commercial License from the author.
+Copyright (C) 2026 **Phan Võ Minh Đồng** ([ORCID 0009-0002-0608-8608](https://orcid.org/0009-0002-0608-8608)). Licensed under **GNU AGPL-3.0-only** (see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE)). Proprietary or closed-source commercial deployment requires a separate Commercial License from the author.

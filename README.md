@@ -172,7 +172,7 @@ python scripts/run_scientific_benchmark.py && python scripts/plot_scientific_ben
 
 Copyright (c) 2026 Phan Võ Minh Đồng.
 
-- **Open-Source License:** Starting from **`v2.1.0`**, SentinelRisk AI and `sentinelrisk-core` are licensed under the **GNU Affero General Public License v3.0 (`AGPL-3.0-only`)** — see [`LICENSE`](LICENSE). Any modification, redistribution, or **network/SaaS deployment** must preserve original copyright notices and disclose complete corresponding source code under `AGPL-3.0-only`.
+- **Open-Source License:** Starting from **`v2.1.0`**, SentinelRisk AI and `sentinelrisk-core` are licensed under the **GNU Affero General Public License v3.0 (`AGPL-3.0-only`)** — see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE). Any modification, redistribution, or **network/SaaS deployment** must preserve original copyright notices and disclose complete corresponding source code under `AGPL-3.0-only`.
 - **Commercial / Proprietary Licensing:** If your organization wishes to embed or operate SentinelRisk AI in a **closed-source or proprietary commercial product** without AGPL-3.0 source-disclosure obligations, please contact the author via [GitHub](https://github.com/minhdong-04) or [ORCID](https://orcid.org/0009-0002-0608-8608) for a separate Commercial License.
 
 ---
@@ -185,8 +185,8 @@ Copyright (c) 2026 Phan Võ Minh Đồng.
 
 ```bibtex
 @software{phan2026sentinelrisk,
-  author  = {Phan, V{\~o} Minh {\DJ}{\^o}ng},
-  title   = {SentinelRisk AI: Real-Time Leakage-Free Fraud \& Transaction Risk Detection Platform},
+  author  = {Phan, Võ Minh Đồng},
+  title   = {SentinelRisk AI: Real-Time Fraud \& Transaction Risk Detection Platform},
   version = {2.1.0},
   year    = {2026},
   doi     = {10.5281/zenodo.24865910},

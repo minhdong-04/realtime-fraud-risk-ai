@@ -8,9 +8,9 @@ version = "0.1.0"
 description = "Leakage-free causal online fraud features, temporal leakage guard, Platt probability calibration, and cost-sensitive thresholding."
 readme = "README.md"
 license = "AGPL-3.0-only"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.10"
-authors = [{ name = "Phan Vo Minh Dong" }]
+authors = [{ name = "Phan Võ Minh Đồng" }]
 keywords = ["fraud-detection", "fintech", "data-leakage", "calibration", "mlops", "risk-scoring"]
 classifiers = [
     "Development Status :: 4 - Beta",
