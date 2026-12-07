@@ -7,7 +7,7 @@ authors:
     given-names: "Võ Minh Đồng"
     orcid: "https://orcid.org/0009-0002-0608-8608"
 version: "2.1.0"
-doi: "10.5281/zenodo.2486591"
+doi: "10.5281/zenodo.24865910"
 date-released: "2026-12-07"
 repository-code: "https://github.com/minhdong-04/realtime-fraud-risk-ai"
 license: MIT

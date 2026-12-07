@@ -1,6 +1,6 @@
 # sentinelrisk-core
 
-Lightweight, zero-web-framework Python toolkit extracted from **[SentinelRisk AI](https://github.com/minhdong-04/realtime-fraud-risk-ai)** (DOI [`10.5281/zenodo.2486591`](https://doi.org/10.5281/zenodo.2486591)) for building **leakage-free** financial fraud and risk models.
+Lightweight, zero-web-framework Python toolkit extracted from **[SentinelRisk AI](https://github.com/minhdong-04/realtime-fraud-risk-ai)** (DOI [`10.5281/zenodo.24865910`](https://doi.org/10.5281/zenodo.24865910)) for building **leakage-free** financial fraud and risk models.
 
 ## What's Included
 

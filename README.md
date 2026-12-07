@@ -1,15 +1,15 @@
 # SentinelRisk AI — Real-Time Leakage-Free Fraud & Transaction Risk Platform
 
 [![CI/CD Pipeline](https://github.com/minhdong-04/realtime-fraud-risk-ai/actions/workflows/test.yml/badge.svg)](https://github.com/minhdong-04/realtime-fraud-risk-ai/actions/workflows/test.yml)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.2486591.svg)](https://doi.org/10.5281/zenodo.2486591)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24865910.svg)](https://doi.org/10.5281/zenodo.24865910)
 [![ORCID](https://img.shields.io/badge/ORCID-0009--0002--0608--8608-A6CE39?logo=orcid&logoColor=white)](https://orcid.org/0009-0002-0608-8608)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](backend/requirements.txt)
 [![Next.js 16.5](https://img.shields.io/badge/Next.js-16.5-000000?logo=next.js&logoColor=white)](frontend/package.json)
 
-**An open-source, leakage-free real-time financial fraud detection platform and reproducible ML benchmark.** Most public fraud-detection repositories stop at static notebooks that leak future information (random train/test splits or post-transaction balances) and omit calibration, serving latency, and analyst workflows. **SentinelRisk AI (`v2.0.0`)** delivers sub-millisecond causal online scoring, Platt probability calibration, cost-sensitive thresholding, per-transaction SHAP explanations, shadow deployments, and a Next.js 16.5 Human-in-the-Loop (HITL) workspace—empirically benchmarked across **3.65M real transactions** (ULB CreditCard, IEEE-CIS, PaySim).
+**An open-source, leakage-free real-time financial fraud detection platform and reproducible ML benchmark.** Most public fraud-detection repositories stop at static notebooks that leak future information (random train/test splits or post-transaction balances) and omit calibration, serving latency, and analyst workflows. **SentinelRisk AI (`v2.1.0`)** delivers sub-millisecond causal online scoring, Platt probability calibration, cost-sensitive thresholding, per-transaction SHAP explanations, shadow deployments, and a Next.js 16.5 Human-in-the-Loop (HITL) workspace—empirically benchmarked across **3.65M real transactions** (ULB CreditCard, IEEE-CIS, PaySim).
 
-> **Tóm tắt (Tiếng Việt):** **SentinelRisk AI (`v2.1.0`)** là nền tảng phát hiện gian lận tài chính thời gian thực mã nguồn mở (MIT, lưu trữ học thuật qua [Zenodo DOI `10.5281/zenodo.2486591`](https://doi.org/10.5281/zenodo.2486591)) kết hợp **16 đặc trưng nhân quả chống rò rỉ dữ liệu**, mô hình lai **XGBoost + Platt Calibration + Isolation Forest**, giải thích **SHAP TreeExplainer**, **Quy tắc rủi ro động không cần sửa code**, **vòng lặp học lại từ phản hồi thẩm định**, kiểm thử **Shadow Deployment (BR-08)**, gói Python độc lập [`sentinelrisk-core`](packages/sentinelrisk-core/README.md) và giao diện **Next.js 16.5**. Dự án đi kèm bộ benchmark khoa học tái lập trên **3,65 triệu giao dịch thật** (ULB, IEEE-CIS, PaySim) chứng minh định lượng tác động của rò rỉ dữ liệu, hiệu chỉnh xác suất và độ trễ suy luận `< 1 ms`.
+> **Tóm tắt (Tiếng Việt):** **SentinelRisk AI (`v2.1.0`)** là nền tảng phát hiện gian lận tài chính thời gian thực mã nguồn mở (MIT, lưu trữ học thuật qua [Zenodo DOI `10.5281/zenodo.24865910`](https://doi.org/10.5281/zenodo.24865910)) kết hợp **16 đặc trưng nhân quả chống rò rỉ dữ liệu**, mô hình lai **XGBoost + Platt Calibration + Isolation Forest**, giải thích **SHAP TreeExplainer**, **Quy tắc rủi ro động không cần sửa code**, **vòng lặp học lại từ phản hồi thẩm định**, kiểm thử **Shadow Deployment (BR-08)**, gói Python độc lập [`sentinelrisk-core`](packages/sentinelrisk-core/README.md) và giao diện **Next.js 16.5**. Dự án đi kèm bộ benchmark khoa học tái lập trên **3,65 triệu giao dịch thật** (ULB, IEEE-CIS, PaySim) chứng minh định lượng tác động của rò rỉ dữ liệu, hiệu chỉnh xác suất và độ trễ suy luận `< 1 ms`.
 
 ---
 
@@ -171,7 +171,7 @@ python scripts/run_scientific_benchmark.py && python scripts/plot_scientific_ben
 ## Author & Citation
 
 - **Author:** Phan Võ Minh Đồng — ORCID: [0009-0002-0608-8608](https://orcid.org/0009-0002-0608-8608)
-- **Archive DOI:** [10.5281/zenodo.2486591](https://doi.org/10.5281/zenodo.2486591)
+- **Archive DOI:** [10.5281/zenodo.24865910](https://doi.org/10.5281/zenodo.24865910)
 - **Citation Metadata:** [`CITATION.cff`](CITATION.cff) (or click **Cite this repository** on GitHub)
 
 ```bibtex
@@ -180,7 +180,7 @@ python scripts/run_scientific_benchmark.py && python scripts/plot_scientific_ben
   title   = {SentinelRisk AI: Real-Time Leakage-Free Fraud \& Transaction Risk Detection Platform},
   version = {2.1.0},
   year    = {2026},
-  doi     = {10.5281/zenodo.2486591},
+  doi     = {10.5281/zenodo.24865910},
   url     = {https://github.com/minhdong-04/realtime-fraud-risk-ai}
 }
 ```

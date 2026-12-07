@@ -30,7 +30,7 @@ dependencies = [
 [project.urls]
 Homepage = "https://github.com/minhdong-04/realtime-fraud-risk-ai"
 Repository = "https://github.com/minhdong-04/realtime-fraud-risk-ai"
-DOI = "https://doi.org/10.5281/zenodo.2486591"
+DOI = "https://doi.org/10.5281/zenodo.24865910"
 
 [tool.setuptools.packages.find]
 where = ["src"]
