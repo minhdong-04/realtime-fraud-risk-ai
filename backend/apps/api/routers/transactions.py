@@ -67,9 +67,12 @@ def submit_transaction(
     service = TransactionService(repo)
 
     try:
+        account_uuid = UUID(payload.account_id)
+        # Lấy lịch sử TRƯỚC khi lưu txn để tránh tự nhiễm (look-ahead self-contamination)
+        history = service.get_account_history(account_uuid)
         txn = service.submit_transaction(
             transaction_id=payload.transaction_id,
-            account_id=UUID(payload.account_id),
+            account_id=account_uuid,
             merchant_id=UUID(payload.merchant_id),
             amount=payload.amount,
             currency=payload.currency,
@@ -79,8 +82,14 @@ def submit_transaction(
         )
 
         scoring_svc = ScoringService(db=db, engine=risk_engine_instance)
-        history = service.get_account_history(txn.account_id)
-        scoring_svc.score_transaction(txn, history)
+        try:
+            scoring_svc.score_transaction(txn, history)
+        except Exception:
+            failed_orm = db.query(TransactionORM).filter_by(id=str(txn.id)).first()
+            if failed_orm and failed_orm.status == "PENDING":
+                failed_orm.status = "SCORING_FAILED"
+                db.commit()
+            raise
 
         return {
             "message": "Giao dịch đã được chấp nhận xử lý chấm điểm",
@@ -208,7 +217,15 @@ def get_transaction_detail(
     if not txn_orm:
         raise HTTPException(status_code=404, detail="Không tìm thấy giao dịch")
 
-    pred_orm = db.query(ModelPredictionORM).filter_by(transaction_id=txn_orm.id).first()
+    pred_orm = (
+        db.query(ModelPredictionORM)
+        .filter(
+            ModelPredictionORM.transaction_id == txn_orm.id,
+            ModelPredictionORM.is_shadow.is_(False),
+        )
+        .order_by(ModelPredictionORM.created_at.desc())
+        .first()
+    )
 
     return TransactionResponseSchema(
         id=txn_orm.id,

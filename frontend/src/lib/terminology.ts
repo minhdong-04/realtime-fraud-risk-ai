@@ -38,6 +38,7 @@ export const TERM_TOOLTIPS = {
 
 const CASE_STATUS_LABELS: Record<string, string> = {
   OPEN: "Đang mở",
+  ASSIGNED: "Đã phân công",
   UNDER_REVIEW: "Đang thẩm định",
   ESCALATED: "Đã chuyển cấp",
   CLOSED: "Đã đóng",

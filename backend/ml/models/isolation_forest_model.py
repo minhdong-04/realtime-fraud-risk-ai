@@ -5,6 +5,7 @@
 }
 """
 
+import math
 from typing import Any
 import numpy as np
 from backend.ml.models.base_model import FraudModelStrategy
@@ -50,11 +51,11 @@ class IsolationForestStrategy(FraudModelStrategy):
             return 0.15
 
         if hasattr(self._model, "score_samples"):
-            raw = self._model.score_samples(features)[0]
-            score = max(0.0, min(1.0, -float(raw)))
+            raw = -float(self._model.score_samples(features)[0])
+            score = max(0.0, min(1.0, raw)) if math.isfinite(raw) else 0.15
         elif hasattr(self._model, "decision_function"):
-            raw = self._model.decision_function(features)[0]
-            score = max(0.0, min(1.0, 0.5 - float(raw)))
+            raw = 0.5 - float(self._model.decision_function(features)[0])
+            score = max(0.0, min(1.0, raw)) if math.isfinite(raw) else 0.15
         else:
             score = 0.15
         return score

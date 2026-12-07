@@ -10,14 +10,14 @@ from typing import Any
 from datetime import datetime
 
 class TransactionCreateSchema(BaseModel):
-    transaction_id: str = Field(..., description="Mã định danh duy nhất của giao dịch phục vụ chống trùng lặp (Idempotency)")
-    account_id: str = Field(..., description="ID tài khoản (UUID)")
-    merchant_id: str = Field(..., description="ID merchant (UUID)")
-    amount: float = Field(..., gt=0, description="Số tiền giao dịch phải lớn hơn 0")
-    currency: str = Field(default="VND", description="Mã tiền tệ tiêu chuẩn ISO 4217")
+    transaction_id: str = Field(..., min_length=1, max_length=100, description="Mã định danh duy nhất của giao dịch phục vụ chống trùng lặp (Idempotency)")
+    account_id: str = Field(..., min_length=1, max_length=36, description="ID tài khoản (UUID)")
+    merchant_id: str = Field(..., min_length=1, max_length=36, description="ID merchant (UUID)")
+    amount: float = Field(..., gt=0, allow_inf_nan=False, description="Số tiền giao dịch phải lớn hơn 0")
+    currency: str = Field(default="VND", pattern=r"^[A-Z]{3}$", description="Mã tiền tệ tiêu chuẩn ISO 4217")
     transaction_type: str = Field(default="PURCHASE", description="PURCHASE | TRANSFER | WITHDRAWAL | DEPOSIT")
     channel: str = Field(default="WEB", description="WEB | MOBILE | POS | API")
-    device_id: str | None = Field(default=None, description="ID thiết bị (UUID)")
+    device_id: str | None = Field(default=None, max_length=36, description="ID thiết bị (UUID)")
 
 class TransactionResponseSchema(BaseModel):
     id: str

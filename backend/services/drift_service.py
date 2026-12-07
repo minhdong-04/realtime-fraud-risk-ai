@@ -23,18 +23,32 @@ def compute_psi(expected: np.ndarray, actual: np.ndarray, bins: int = 10) -> flo
         loop   : 0 loops
     }
     """
-    if expected.size == 0 or actual.size == 0:
+    exp = np.asarray(expected, dtype=np.float64)
+    act = np.asarray(actual, dtype=np.float64)
+    exp = exp[np.isfinite(exp)]
+    act = act[np.isfinite(act)]
+    if exp.size == 0 or act.size == 0:
         return 0.0
 
-    expected_hist, bin_edges = np.histogram(expected, bins=bins)
-    actual_hist, _ = np.histogram(actual, bins=bin_edges)
+    quantiles = np.linspace(0.0, 1.0, bins + 1)[1:-1]
+    inner_edges = np.unique(np.quantile(exp, quantiles))
+    if inner_edges.size == 0:
+        inner_edges = np.array([float(exp[0])], dtype=np.float64)
+    bin_edges = np.concatenate(([-np.inf], inner_edges, [np.inf]))
 
-    # Laplace smoothing de tranh chia cho 0
-    expected_pct = (expected_hist + 1) / (expected_hist.sum() + bins)
-    actual_pct = (actual_hist + 1) / (actual_hist.sum() + bins)
+    expected_hist, _ = np.histogram(exp, bins=bin_edges)
+    actual_hist, _ = np.histogram(act, bins=bin_edges)
+    n_bins = expected_hist.size
+
+    # Laplace smoothing nhẹ theo tỷ lệ tối thiểu để không che lấp phân bố dịch chuyển hoàn toàn
+    eps = 1e-4
+    expected_pct = (expected_hist / max(expected_hist.sum(), 1)) + eps
+    actual_pct = (actual_hist / max(actual_hist.sum(), 1)) + eps
+    expected_pct = expected_pct / expected_pct.sum()
+    actual_pct = actual_pct / actual_pct.sum()
 
     psi_val = np.sum((actual_pct - expected_pct) * np.log(actual_pct / expected_pct))
-    return round(float(psi_val), 4)
+    return round(float(max(0.0, psi_val)), 4) if n_bins > 0 else 0.0
 
 
 class DriftService:

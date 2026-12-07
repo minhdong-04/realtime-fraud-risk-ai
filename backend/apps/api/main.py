@@ -5,6 +5,8 @@
 }
 """
 
+import asyncio
+import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -22,11 +24,18 @@ from backend.ml.features.feature_definitions import FEATURE_NAMES
 from backend.ml.inference.model_loader import get_active_model_version
 
 
+logger = logging.getLogger(__name__)
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    """Khởi tạo schema CSDL và nạp model sẵn khi ứng dụng khởi động."""
+    """Khởi tạo schema CSDL, lưu event loop cho WebSocket và nạp model sẵn khi ứng dụng khởi động."""
     init_db()
-    yield
+    websocket.ws_manager.set_event_loop(asyncio.get_running_loop())
+    try:
+        yield
+    finally:
+        websocket.ws_manager.set_event_loop(None)
 
 
 _is_prod = settings.app_env == "production"
@@ -73,10 +82,11 @@ async def domain_exception_handler(request: Request, exc: DomainError):
 
 @app.exception_handler(ScoringError)
 async def scoring_exception_handler(request: Request, exc: ScoringError):
-    """Chuẩn hóa phản hồi lỗi động cơ chấm điểm rủi ro (HTTP 503)."""
+    """Chuẩn hóa phản hồi lỗi động cơ chấm điểm rủi ro (HTTP 503) không lộ chi tiết nội bộ."""
+    logger.error("ScoringError tai %s: %s", request.url.path, exc)
     return JSONResponse(
         status_code=503,
-        content={"error": "Dịch vụ chấm điểm rủi ro tạm thời không khả dụng", "detail": str(exc)},
+        content={"error": "Dịch vụ chấm điểm rủi ro tạm thời không khả dụng"},
     )
 
 

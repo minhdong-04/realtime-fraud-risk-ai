@@ -36,10 +36,17 @@ class PlattCalibrator:
         self.b = float(b)
 
     def fit(self, y_val: np.ndarray, raw_proba: np.ndarray) -> "PlattCalibrator":
-        """Fit Platt slope (a) and intercept (b) via 1D logistic regression on clipped logits."""
-        clipped = np.clip(np.asarray(raw_proba, dtype=np.float64), 1e-6, 1.0 - 1e-6)
-        logits = np.log(clipped / (1.0 - clipped)).reshape(-1, 1)
+        """Fit Platt slope (a) and intercept (b) via 1D logistic regression on finite clipped logits."""
+        raw = np.asarray(raw_proba, dtype=np.float64)
         y = np.asarray(y_val, dtype=np.int32)
+        if raw.size == 0 or raw.size != y.size:
+            raise ValueError("y_val and raw_proba must be non-empty arrays of equal length")
+        if not np.all(np.isfinite(raw)):
+            raise ValueError("raw_proba must contain only finite values")
+        if len(np.unique(y)) < 2:
+            raise ValueError("y_val must contain at least 2 distinct classes to fit Platt calibration")
+        clipped = np.clip(raw, 1e-6, 1.0 - 1e-6)
+        logits = np.log(clipped / (1.0 - clipped)).reshape(-1, 1)
         clf = LogisticRegression(C=1e4, max_iter=500, solver="lbfgs")
         clf.fit(logits, y)
         self.a = float(np.asarray(clf.coef_).ravel()[0])

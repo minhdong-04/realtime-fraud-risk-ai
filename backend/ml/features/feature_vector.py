@@ -37,8 +37,9 @@ def extract_online_features(
     if ts.tzinfo is None:
         ts = ts.replace(tzinfo=timezone.utc)
 
-    safe_amt = max(0.0, float(amount))
-    avg_30d = compute_avg_amount_30d(history)
+    raw_amt = float(amount)
+    safe_amt = max(0.0, raw_amt) if math.isfinite(raw_amt) else 0.0
+    avg_30d = compute_avg_amount_30d(history, current_time=ts)
     cents = safe_amt - math.floor(safe_amt)
 
     return {
@@ -55,8 +56,8 @@ def extract_online_features(
         "is_round_amount": 1.0 if abs(cents) < 1e-6 else 0.0,
         "hour_of_day": float(ts.hour),
         "day_of_week": float(ts.weekday()),
-        "new_device_flag": float(compute_new_device_flag(device_id, history)),
-        "new_merchant_flag": float(compute_new_merchant_flag(merchant_id, history)),
+        "new_device_flag": float(compute_new_device_flag(device_id, history, current_time=ts)),
+        "new_merchant_flag": float(compute_new_merchant_flag(merchant_id, history, current_time=ts)),
         "has_device_info": 1.0 if device_id else 0.0,
     }
 

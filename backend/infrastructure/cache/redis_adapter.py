@@ -8,8 +8,15 @@
 from collections import OrderedDict
 import logging
 import os
+import threading
 import time
 from typing import Any
+
+_INCR_WINDOW_LUA = (
+    "local c = redis.call('INCR', KEYS[1]); "
+    "if c == 1 then redis.call('EXPIRE', KEYS[1], tonumber(ARGV[1])); end; "
+    "return c"
+)
 
 logger = logging.getLogger(__name__)
 _shared_adapter: "RedisAdapter | None" = None
@@ -58,6 +65,7 @@ class RedisAdapter:
         self._client = redis_client
         self._max_keys = max(1, max_memory_keys)
         self._memory_store: OrderedDict[str, tuple[str, float]] = OrderedDict()
+        self._lock = threading.Lock()
 
     def get(self, key: str) -> Any | None:
         """Lấy giá trị theo khóa từ Redis hoặc bộ nhớ đệm có kiểm tra hết hạn TTL."""
@@ -67,15 +75,16 @@ class RedisAdapter:
                 return val.decode("utf-8") if isinstance(val, bytes) else val
             except Exception:
                 pass
-        entry = self._memory_store.get(key)
-        if entry is None:
-            return None
-        val, expires_at = entry
-        if time.monotonic() >= expires_at:
-            self._memory_store.pop(key, None)
-            return None
-        self._memory_store.move_to_end(key)
-        return val
+        with self._lock:
+            entry = self._memory_store.get(key)
+            if entry is None:
+                return None
+            val, expires_at = entry
+            if time.monotonic() >= expires_at:
+                self._memory_store.pop(key, None)
+                return None
+            self._memory_store.move_to_end(key)
+            return val
 
     def set(self, key: str, value: Any, ttl: int = 300) -> None:
         """Ghi giá trị vào cache kèm TTL; tự đẩy khóa cũ nhất nếu vượt quá max_memory_keys."""
@@ -86,16 +95,19 @@ class RedisAdapter:
             except Exception:
                 pass
         expires_at = time.monotonic() + max(0.0, float(ttl))
-        self._memory_store[key] = (str(value), expires_at)
-        self._memory_store.move_to_end(key)
-        while len(self._memory_store) > self._max_keys:
-            self._memory_store.popitem(last=False)
+        with self._lock:
+            self._memory_store[key] = (str(value), expires_at)
+            self._memory_store.move_to_end(key)
+            while len(self._memory_store) > self._max_keys:
+                self._memory_store.popitem(last=False)
 
     def incr_window(self, key: str, window_seconds: int) -> int | None:
-        """Tăng bộ đếm rate-limit trên Redis với TTL cửa sổ; trả None nếu đang chạy fallback."""
+        """Tăng bộ đếm rate-limit trên Redis nguyên tử (Lua INCR+EXPIRE); trả None nếu fallback."""
         if not self._client:
             return None
         try:
+            if hasattr(self._client, "eval"):
+                return int(self._client.eval(_INCR_WINDOW_LUA, 1, key, int(window_seconds)))
             count = int(self._client.incr(key))
             if count == 1:
                 self._client.expire(key, window_seconds)

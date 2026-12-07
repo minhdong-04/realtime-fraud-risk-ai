@@ -68,11 +68,14 @@ class FraudCase:
         """
         {
             func   : close
-            desc   : Đóng case sau khi analyst gửi quyết định kiểm tra
+            desc   : Đóng case sau khi analyst gửi quyết định kiểm tra (bất biến khi đã CLOSED)
             input  : None
             output : None (thay đổi nội tại object)
             loop   : 0 loops
+            throws : CaseAlreadyClosedError nếu case đã đóng trước đó
         }
         """
+        if self.status == CaseStatus.CLOSED:
+            raise CaseAlreadyClosedError(f"Fraud case {self.id} đã được đóng trước đó")
         self.status = CaseStatus.CLOSED
         self.closed_at = datetime.now(timezone.utc)

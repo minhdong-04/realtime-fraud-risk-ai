@@ -71,8 +71,8 @@ export function DynamicRulesPanel({ rules, canEdit, onRefresh }: Props) {
     try {
       await updateBusinessRule(rule.id, { enabled: !rule.enabled });
       await onRefresh();
-    } catch {
-      showNotification("error", "Lỗi cập nhật", "Không thể đổi trạng thái quy tắc.");
+    } catch (err: unknown) {
+      showNotification("error", "Lỗi cập nhật", err instanceof Error ? err.message : "Không thể đổi trạng thái quy tắc.");
     } finally {
       setBusyId(null);
     }
@@ -85,8 +85,8 @@ export function DynamicRulesPanel({ rules, canEdit, onRefresh }: Props) {
       await deleteBusinessRule(rule.id);
       showNotification("info", "Đã xóa quy tắc", `Đã gỡ quy tắc "${rule.name}".`);
       await onRefresh();
-    } catch {
-      showNotification("error", "Lỗi xóa quy tắc", "Không thể xóa quy tắc này.");
+    } catch (err: unknown) {
+      showNotification("error", "Lỗi xóa quy tắc", err instanceof Error ? err.message : "Không thể xóa quy tắc này.");
     } finally {
       setBusyId(null);
     }
@@ -133,7 +133,7 @@ export function DynamicRulesPanel({ rules, canEdit, onRefresh }: Props) {
               <option value="ADD_SCORE">Cộng điểm rủi ro</option>
             </select>
             {action === "ADD_SCORE" && (
-              <input type="number" min={-50} max={50} value={scoreDelta} onChange={(e) => setScoreDelta(e.target.value)} aria-label="Điểm cộng" className="w-16 px-2 py-2 rounded-lg bg-[#121A27] border border-[#5B7192] text-[#F1F5F9] font-mono tabular-nums" />
+              <input type="number" min={-50} max={50} step={1} required value={scoreDelta} onChange={(e) => setScoreDelta(e.target.value)} aria-label="Điểm cộng" className="w-16 px-2 py-2 rounded-lg bg-[#121A27] border border-[#5B7192] text-[#F1F5F9] font-mono tabular-nums" />
             )}
           </div>
           <button

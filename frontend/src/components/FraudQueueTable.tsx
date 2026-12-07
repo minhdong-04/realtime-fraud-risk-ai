@@ -45,6 +45,7 @@ export function FraudQueueTable({
 }: FraudQueueTableProps) {
   const statusStyles: Record<string, string> = {
     OPEN: "bg-[#F3C669]/15 text-[#F3C669] border-[#F3C669]/40",
+    ASSIGNED: "bg-[#4338CA]/20 text-[#A5B4FC] border-[#A5B4FC]/40",
     UNDER_REVIEW: "bg-[#0E7490]/20 text-[#60B6DF] border-[#60B6DF]/40",
     ESCALATED: "bg-[#BE123C]/20 text-[#F28B9C] border-[#F28B9C]/40",
     CLOSED: "bg-[#182233] text-[#94A3B8] border-[#243247]",

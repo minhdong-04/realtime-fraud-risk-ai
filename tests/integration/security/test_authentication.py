@@ -49,8 +49,8 @@ def test_sec_auth_04_sqli_in_login_handled_safely():
     """SEC-AUTH-04: SQL Injection trong form login bị ngăn chặn an toàn"""
     payload = {"email": "admin' OR '1'='1", "password": "password"}
     response = client.post("/api/v1/auth/login", json=payload)
-    # Login với payload SQLi vẫn được validate an toàn (200 trả JWT hoặc 401/422)
-    assert response.status_code in [200, 401, 422]
+    # Login với payload SQLi bắt buộc bị từ chối (không bao giờ trả 200)
+    assert response.status_code in [401, 422]
 
 def test_sec_auth_05_internal_score_with_api_key():
     """SEC-AUTH-05: Gọi /internal/v1/score thành công với đúng API Key"""

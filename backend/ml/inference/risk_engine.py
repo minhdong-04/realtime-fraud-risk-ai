@@ -5,6 +5,7 @@
 }
 """
 
+import math
 from collections.abc import Mapping
 import numpy as np
 from backend.domain.policies.risk_threshold_policy import RiskThresholdPolicy
@@ -29,9 +30,12 @@ def compute_hybrid_score(
     beta: float = 0.3,
 ) -> int:
     """Kết hợp xác suất XGBoost và điểm dị thường Isolation Forest thành điểm rủi ro 0-100."""
-    assert abs(alpha + beta - 1.0) < 1e-9, "alpha + beta phải bằng 1.0"
-    assert 0.0 <= fraud_proba <= 1.0, "fraud_proba phải nằm trong [0, 1]"
-    assert 0.0 <= anomaly_score <= 1.0, "anomaly_score phải nằm trong [0, 1]"
+    if not (math.isfinite(alpha) and math.isfinite(beta)) or abs(alpha + beta - 1.0) >= 1e-9:
+        raise ValueError("alpha + beta phải bằng 1.0")
+    if not math.isfinite(fraud_proba) or not (0.0 <= fraud_proba <= 1.0):
+        raise ValueError("fraud_proba phải nằm trong [0, 1]")
+    if not math.isfinite(anomaly_score) or not (0.0 <= anomaly_score <= 1.0):
+        raise ValueError("anomaly_score phải nằm trong [0, 1]")
     raw = alpha * fraud_proba + beta * anomaly_score
     return min(100, max(0, round(raw * 100)))
 

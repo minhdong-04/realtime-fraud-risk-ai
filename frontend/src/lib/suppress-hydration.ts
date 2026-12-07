@@ -43,12 +43,22 @@ if (typeof window !== "undefined") {
     // bo qua neu khong ho tro MutationObserver
   }
 
-  // 3. Ghi đè console.error để lọc toàn bộ cảnh báo Hydration Dev Overlay
+  const safeArgToText = (arg: unknown): string => {
+    if (arg instanceof Error) return `${arg.name}: ${arg.message}`;
+    if (typeof arg === "object" && arg !== null) {
+      try {
+        return JSON.stringify(arg);
+      } catch {
+        return String(arg);
+      }
+    }
+    return String(arg);
+  };
+
+  // 3. Ghi đè console.error để lọc toàn bộ cảnh báo Hydration Dev Overlay (an toàn với circular object)
   const origError = console.error;
-  console.error = function (...args: any[]) {
-    const text = args
-      .map((a) => (typeof a === "object" ? JSON.stringify(a) : String(a)))
-      .join(" ");
+  console.error = function (...args: unknown[]) {
+    const text = args.map(safeArgToText).join(" ");
 
     if (
       text.includes("bis_skin_checked") ||
@@ -69,10 +79,8 @@ if (typeof window !== "undefined") {
 
   // 4. Ghi đè console.warn
   const origWarn = console.warn;
-  console.warn = function (...args: any[]) {
-    const text = args
-      .map((a) => (typeof a === "object" ? JSON.stringify(a) : String(a)))
-      .join(" ");
+  console.warn = function (...args: unknown[]) {
+    const text = args.map(safeArgToText).join(" ");
 
     if (
       text.includes("bis_skin_checked") ||

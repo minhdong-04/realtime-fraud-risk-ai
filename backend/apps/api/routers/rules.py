@@ -21,7 +21,7 @@ class RuleCreateSchema(BaseModel):
     name: str = Field(..., min_length=3, max_length=150)
     field: str
     operator: str
-    threshold: float
+    threshold: float = Field(..., allow_inf_nan=False)
     action: str = "FORCE_HIGH"
     score_delta: int = Field(default=0, ge=-50, le=50)
     enabled: bool = True
@@ -29,7 +29,7 @@ class RuleCreateSchema(BaseModel):
 
 class RuleUpdateSchema(BaseModel):
     enabled: bool | None = None
-    threshold: float | None = None
+    threshold: float | None = Field(default=None, allow_inf_nan=False)
     score_delta: int | None = Field(default=None, ge=-50, le=50)
 
 

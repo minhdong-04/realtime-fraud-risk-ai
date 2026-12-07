@@ -55,3 +55,83 @@ def test_calibration_and_cost_threshold_optimizer() -> None:
     opt = CostSensitiveThresholdOptimizer(cost_fn=100.0, cost_fp=1.0).fit(y, cal_p)
     assert opt.optimal_threshold_ < 0.5
     assert opt.cost_reduction_pct(y, cal_p) > 0.0
+
+
+def test_causal_builder_edge_cases_none_weekday_lru_and_order() -> None:
+    """Verify None/NaN IDs, Monday=0 weekday parity, bounded LRU, and out-of-order rejection."""
+    builder = CausalOnlineFeatureBuilder(default_avg_amount=100.0, max_accounts=16)
+    # 1970-01-05 00:00:00 UTC was Monday (4 days * 86400s)
+    monday_ts = 4 * 86400.0
+    mat = builder.transform_batch([
+        {"account_id": "A1", "timestamp": monday_ts, "amount": 50.0, "merchant_id": None, "device_id": None},
+        {"account_id": "A1", "timestamp": monday_ts + 60.0, "amount": 75.0, "merchant_id": None, "device_id": None},
+    ])
+    day_idx = CAUSAL_FEATURE_NAMES.index("day_of_week")
+    has_dev_idx = CAUSAL_FEATURE_NAMES.index("has_device_info")
+    new_dev_idx = CAUSAL_FEATURE_NAMES.index("new_device_flag")
+    assert mat[0, day_idx] == 0.0
+    assert mat[0, has_dev_idx] == 0.0 and mat[1, has_dev_idx] == 0.0
+    assert mat[1, new_dev_idx] == 1.0
+
+    with pytest.raises(ValueError):
+        builder.process(account_id="A1", timestamp=monday_ts - 10.0, amount=10.0)
+    with pytest.raises(ValueError):
+        builder.process(account_id="A1", timestamp=monday_ts + 120.0, amount=float("inf"))
+
+    for i in range(40):
+        builder.process(account_id=f"ACC-{i}", timestamp=monday_ts + 200.0 + i, amount=10.0)
+    assert len(builder._lru) <= 16
+
+
+def test_leakage_guard_and_calibration_reject_nan_and_single_class() -> None:
+    """Ensure NaN cannot bypass LeakageGuard and single-class/zero-cost edge cases behave safely."""
+    with pytest.raises(LeakageViolation):
+        LeakageGuard.assert_chronological_splits([100.0, float("nan")], [1.0, 2.0])
+
+    y = np.array([0, 0, 1, 1, 0, 1], dtype=np.int32)
+    X_nan = np.column_stack([np.array([0.0, np.nan, 1.0, 1.0, 0.0, 1.0]), np.arange(6, dtype=float)])
+    flagged = LeakageGuard.find_suspicious_proxy_features(X_nan, y, ["nan_proxy", "normal"])
+    assert flagged and flagged[0][0] == "nan_proxy"
+
+    with pytest.raises(ValueError):
+        PlattCalibrator().fit(np.zeros(10, dtype=np.int32), np.linspace(0.1, 0.9, 10))
+    opt = CostSensitiveThresholdOptimizer().fit(np.zeros(4, dtype=np.int32), np.zeros(4))
+    assert opt.cost_reduction_pct(np.zeros(4, dtype=np.int32), np.zeros(4)) == 0.0
+    # Zero baseline cost must report 0.0% reduction, never 100.0%
+    assert opt.cost_reduction_pct(np.zeros(10, dtype=np.int32), np.zeros(10)) == 0.0
+
+
+def test_sentinelrisk_core_edge_cases_and_safety() -> None:
+    """Verify None->'', Monday=0 day_of_week, LRU cap, out-of-order guard, and NaN leakage guards."""
+    builder = CausalOnlineFeatureBuilder(default_avg_amount=100.0, max_accounts=16)
+    # 1970-01-05 00:00:00 UTC was Monday (0)
+    monday_ts = 4 * 86400.0
+    mat = builder.transform_batch([
+        {"account_id": "A_NONE", "timestamp": monday_ts, "amount": 50.0, "device_id": None, "merchant_id": None},
+        {"account_id": "A_NONE", "timestamp": monday_ts + 10.0, "amount": 50.0, "device_id": None, "merchant_id": None},
+    ])
+    idx = {name: i for i, name in enumerate(CAUSAL_FEATURE_NAMES)}
+    assert mat[0, idx["day_of_week"]] == 0.0
+    assert mat[0, idx["has_device_info"]] == 0.0
+    assert mat[1, idx["new_device_flag"]] == 1.0
+    assert mat[1, idx["new_merchant_flag"]] == 1.0
+
+    with pytest.raises(ValueError):
+        builder.process(account_id="A_NONE", timestamp=monday_ts - 1.0, amount=10.0)
+    with pytest.raises(ValueError):
+        builder.process(account_id="A_NONE", timestamp=monday_ts + 20.0, amount=float("inf"))
+
+    for i in range(40):
+        builder.process(account_id=f"ACC_{i}", timestamp=monday_ts + i, amount=10.0)
+    assert len(builder._lru) <= 16
+
+    with pytest.raises(LeakageViolation):
+        LeakageGuard.assert_chronological_splits([100.0, float("nan")], [1.0, 2.0])
+
+    y = np.array([0, 0, 1, 1, 0, 1], dtype=np.int32)
+    X_nan = np.column_stack([np.array([0.0, 0.0, 1.0, 1.0, np.nan, 1.0]), np.arange(6, dtype=float)])
+    flagged = LeakageGuard.find_suspicious_proxy_features(X_nan, y, ["leaky_nan", "seq"])
+    assert flagged and flagged[0][0] == "leaky_nan"
+
+    with pytest.raises(ValueError):
+        PlattCalibrator().fit(np.zeros(10, dtype=np.int32), np.linspace(0.1, 0.9, 10))

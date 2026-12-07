@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from backend.apps.api.dependencies import get_current_user, roles_required
 from backend.domain.entities.model_version import ModelStatus, ModelVersion
-from backend.infrastructure.db.models.orm_models import ModelPredictionORM, ModelVersionORM
+from backend.infrastructure.db.models.orm_models import AuditLogORM, ModelPredictionORM, ModelVersionORM
 from backend.infrastructure.db.repositories.postgres_model_repository import PostgresModelRepository
 from backend.infrastructure.db.session import get_db
 from backend.ml.inference.model_loader import get_model_metadata, set_active_model_version
@@ -113,13 +113,10 @@ def get_shadow_comparison(
         .first()
     )
 
-    shadow_preds = (
-        db.query(ModelPredictionORM)
-        .filter(ModelPredictionORM.is_shadow.is_(True))
-        .order_by(ModelPredictionORM.created_at.desc())
-        .limit(200)
-        .all()
-    )
+    shadow_query = db.query(ModelPredictionORM).filter(ModelPredictionORM.is_shadow.is_(True))
+    if shadow is not None:
+        shadow_query = shadow_query.filter(ModelPredictionORM.model_version == shadow.version)
+    shadow_preds = shadow_query.order_by(ModelPredictionORM.created_at.desc()).limit(200).all()
     if not shadow_preds:
         return {
             "champion_version": champ.version if champ else "v1.0.0",
@@ -170,12 +167,21 @@ def get_shadow_comparison(
     }
 
 
-def _switch_production_atomic(db: Session, version: str, *, clear_shadow: bool) -> None:
-    """Chuyển PRODUCTION sang version mục tiêu trong 1 transaction DB nguyên tử duy nhất."""
-    target = db.query(ModelVersionORM).filter_by(version=version).first()
+def _switch_production_atomic(
+    db: Session,
+    version: str,
+    *,
+    clear_shadow: bool,
+    actor_id: str,
+    action: str,
+) -> None:
+    """Chuyển PRODUCTION sang version mục tiêu có khóa hàng (FOR UPDATE) và ghi AuditLog BR-10."""
+    target = db.query(ModelVersionORM).filter_by(version=version).with_for_update().first()
     if not target:
         raise HTTPException(status_code=404, detail=f"Không tìm thấy phiên bản mô hình {version}")
 
+    prev = db.query(ModelVersionORM).filter_by(status=ModelStatus.PRODUCTION.value).first()
+    before_state = {"production_version": prev.version if prev else None, "target_status": target.status}
     try:
         (
             db.query(ModelVersionORM)
@@ -186,6 +192,15 @@ def _switch_production_atomic(db: Session, version: str, *, clear_shadow: bool) 
         if clear_shadow:
             target.is_shadow = False
         target.promoted_at = datetime.now(timezone.utc)
+        db.add(AuditLogORM(
+            actor_id=actor_id,
+            actor_type="USER",
+            action=action,
+            resource_type="model_version",
+            resource_id=str(target.id),
+            before_state=before_state,
+            after_state={"production_version": version, "status": target.status, "is_shadow": target.is_shadow},
+        ))
         db.commit()
     except Exception:
         db.rollback()
@@ -222,8 +237,9 @@ def promote_model(
     db: Session = Depends(get_db),
     current_user=Depends(roles_required("ML_ENGINEER")),
 ):
-    """Thăng cấp phiên bản mô hình ứng viên sang chạy thực tế PRODUCTION (US-05)."""
-    _switch_production_atomic(db, version, clear_shadow=True)
+    """Thăng cấp phiên bản mô hình ứng viên sang chạy thực tế PRODUCTION (US-05, BR-10)."""
+    actor_id = str(getattr(current_user, "id", None) or getattr(current_user, "email", "unknown"))
+    _switch_production_atomic(db, version, clear_shadow=True, actor_id=actor_id, action="PROMOTE_MODEL")
     return {"message": f"Mô hình phiên bản {version} đã được thăng cấp lên PRODUCTION", "version": version, "status": "PRODUCTION"}
 
 
@@ -233,8 +249,9 @@ def rollback_model(
     db: Session = Depends(get_db),
     current_user=Depends(roles_required("ML_ENGINEER")),
 ):
-    """Khôi phục lại phiên bản mô hình trước đó làm Champion (BR-09)."""
-    _switch_production_atomic(db, version, clear_shadow=False)
+    """Khôi phục lại phiên bản mô hình trước đó làm Champion (BR-09, BR-10)."""
+    actor_id = str(getattr(current_user, "id", None) or getattr(current_user, "email", "unknown"))
+    _switch_production_atomic(db, version, clear_shadow=False, actor_id=actor_id, action="ROLLBACK_MODEL")
     return {"message": f"Đã rollback thành công về phiên bản {version}", "version": version, "status": "PRODUCTION"}
 
 
@@ -244,12 +261,24 @@ def toggle_shadow_mode(
     db: Session = Depends(get_db),
     current_user=Depends(roles_required("ML_ENGINEER")),
 ):
-    """Bật/Tắt chế độ chạy ngầm thử nghiệm Shadow Deployment cho phiên bản mô hình (US-06)."""
-    repo = PostgresModelRepository(db)
-    target = repo.find_by_version(version)
+    """Bật/Tắt chế độ chạy ngầm thử nghiệm Shadow Deployment kèm AuditLog BR-10 (US-06)."""
+    target = db.query(ModelVersionORM).filter_by(version=version).first()
     if not target:
         raise HTTPException(status_code=404, detail=f"Không tìm thấy phiên bản mô hình {version}")
+    if target.status == ModelStatus.PRODUCTION.value and not target.is_shadow:
+        raise HTTPException(status_code=400, detail="Không thể bật chế độ Shadow trên phiên bản đang chạy PRODUCTION")
 
+    actor_id = str(getattr(current_user, "id", None) or getattr(current_user, "email", "unknown"))
+    before_shadow = target.is_shadow
     target.is_shadow = not target.is_shadow
-    repo.save(target)
+    db.add(AuditLogORM(
+        actor_id=actor_id,
+        actor_type="USER",
+        action="TOGGLE_SHADOW_MODE",
+        resource_type="model_version",
+        resource_id=str(target.id),
+        before_state={"version": version, "is_shadow": before_shadow},
+        after_state={"version": version, "is_shadow": target.is_shadow},
+    ))
+    db.commit()
     return {"version": version, "is_shadow": target.is_shadow}

@@ -56,6 +56,7 @@ def get_model_drift_metrics(
     # Lay score theo dung thu tu thoi gian created_at (cu -> moi) de so sanh baseline vs hien tai
     predictions = (
         db.query(ModelPredictionORM.fraud_probability)
+        .filter(ModelPredictionORM.is_shadow.is_(False))
         .order_by(ModelPredictionORM.created_at.desc())
         .limit(2000)
         .all()

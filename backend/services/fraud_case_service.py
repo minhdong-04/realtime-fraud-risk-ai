@@ -84,14 +84,21 @@ class FraudCaseService:
         if not reason or len(reason.strip()) < 10:
             raise ValueError("Lý do giải trình là bắt buộc và phải có ít nhất 10 ký tự")
 
+        # Khóa hàng trên PostgreSQL (FOR UPDATE) để chặn tranh chấp 2 Analyst duyệt trùng 1 ca
+        locked_orm = (
+            self._db.query(FraudCaseORM)
+            .filter_by(id=str(case_id))
+            .with_for_update()
+            .first()
+        )
         case = self._repo.find_by_id(case_id)
         if not case:
             raise ValueError(f"Không tìm thấy fraud case {case_id}")
 
-        if case.status == CaseStatus.CLOSED:
+        if (locked_orm and locked_orm.status == CaseStatus.CLOSED.value) or case.status == CaseStatus.CLOSED:
             raise CaseAlreadyClosedError(f"Fraud case {case_id} đã được đóng trước đó")
 
-        # Gom cập nhật case + review + label + audit vào 1 DB transaction nguyên tử duy nhất
+        raw_txn_id = locked_orm.transaction_id if locked_orm else str(case.transaction_id)
         before_state = {"status": case.status.value, "assigned_to": str(case.assigned_to) if case.assigned_to else None}
         case.assign(analyst_id)
         if decision == AnalystDecision.NEED_MORE_INFO:
@@ -113,10 +120,14 @@ class FraudCaseService:
                 reason=reason.strip(),
             ))
 
-            if decision == AnalystDecision.CONFIRMED_FRAUD:
-                self._db.add(FraudLabelORM(transaction_id=str(case.transaction_id), label=1, source="ANALYST_REVIEW"))
-            elif decision == AnalystDecision.LEGITIMATE:
-                self._db.add(FraudLabelORM(transaction_id=str(case.transaction_id), label=0, source="ANALYST_REVIEW"))
+            if decision in (AnalystDecision.CONFIRMED_FRAUD, AnalystDecision.LEGITIMATE):
+                label_val = 1 if decision == AnalystDecision.CONFIRMED_FRAUD else 0
+                existing_label = self._db.query(FraudLabelORM).filter_by(transaction_id=raw_txn_id).first()
+                if existing_label:
+                    existing_label.label = label_val
+                    existing_label.source = "ANALYST_REVIEW"
+                else:
+                    self._db.add(FraudLabelORM(transaction_id=raw_txn_id, label=label_val, source="ANALYST_REVIEW"))
 
             self._db.add(AuditLogORM(
                 actor_id=str(analyst_id),

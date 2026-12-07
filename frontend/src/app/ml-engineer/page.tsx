@@ -43,6 +43,7 @@ export default function MLEngineerPage() {
   const [rules, setRules] = useState<BusinessRule[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [telemetryError, setTelemetryError] = useState<string | null>(null);
   const [confirmPromote, setConfirmPromote] = useState<string | null>(null);
   const [promoting, setPromoting] = useState(false);
   const [retraining, setRetraining] = useState(false);
@@ -76,6 +77,8 @@ export default function MLEngineerPage() {
       if (sRes.status === "fulfilled") setShadow(sRes.value);
       if (fRes.status === "fulfilled") setFeedback(fRes.value);
       if (rRes.status === "fulfilled") setRules(rRes.value);
+      const failedCount = [dRes, lRes, sRes, fRes, rRes].filter((r) => r.status === "rejected").length;
+      setTelemetryError(failedCount > 0 ? `Có ${failedCount} nguồn dữ liệu MLOps tạm thời không phản hồi; chỉ số hiển thị có thể chưa đầy đủ.` : null);
     } finally {
       setLoading(false);
     }
@@ -93,8 +96,8 @@ export default function MLEngineerPage() {
       showNotification("success", "Nâng cấp thành công", `Phiên bản ${version} đã chuyển sang trạng thái đang vận hành.`);
       setConfirmPromote(null);
       await loadAll();
-    } catch {
-      showNotification("error", "Nâng cấp thất bại", `Không thể nâng cấp mô hình ${version}.`);
+    } catch (err: unknown) {
+      showNotification("error", "Nâng cấp thất bại", err instanceof Error ? err.message : `Không thể nâng cấp mô hình ${version}.`);
     } finally {
       setPromoting(false);
     }
@@ -107,8 +110,8 @@ export default function MLEngineerPage() {
       await rollbackModelVersion(version);
       showNotification("success", "Khôi phục thành công", `Đã khôi phục phiên bản ${version} làm mô hình vận hành chính.`);
       await loadAll();
-    } catch {
-      showNotification("error", "Khôi phục thất bại", `Không thể khôi phục mô hình ${version}.`);
+    } catch (err: unknown) {
+      showNotification("error", "Khôi phục thất bại", err instanceof Error ? err.message : `Không thể khôi phục mô hình ${version}.`);
     } finally {
       setBusyVersion(null);
     }
@@ -121,8 +124,8 @@ export default function MLEngineerPage() {
       await toggleShadowMode(version);
       showNotification("info", "Chế độ Shadow", `Đã chuyển đổi trạng thái Shadow cho phiên bản ${version}.`);
       await loadAll();
-    } catch {
-      showNotification("error", "Lỗi cập nhật", "Chuyển đổi chế độ Shadow thất bại.");
+    } catch (err: unknown) {
+      showNotification("error", "Lỗi cập nhật", err instanceof Error ? err.message : "Chuyển đổi chế độ Shadow thất bại.");
     } finally {
       setBusyVersion(null);
     }
@@ -175,6 +178,12 @@ export default function MLEngineerPage() {
           <span>Shadow: {shadow?.shadow_version || "Tắt"}</span>
         </div>
       </div>
+
+      {telemetryError && (
+        <div role="alert" className="px-4 py-3 rounded-xl bg-[#BE123C]/15 border border-[#F28B9C]/40 text-xs text-[#F28B9C] font-medium">
+          {telemetryError}
+        </div>
+      )}
 
       <MlOpsTelemetryBar drift={drift} latency={latency} shadow={shadow} />
       <FeedbackRetrainCard summary={feedback} canRetrain={isMLEngineer} retraining={retraining} onRetrain={handleRetrain} />

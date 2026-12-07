@@ -191,22 +191,16 @@ class ScoringService:
 
     @staticmethod
     def _broadcast_new_case(txn_pk: str, txn_id: str, risk_score: RiskScore, amount: float) -> None:
-        """Phát thông báo ca gian lận mới qua WebSocket nếu có event loop đang chạy."""
+        """Phát thông báo ca gian lận mới qua WebSocket an toàn từ cả sync threadpool lẫn async loop."""
         try:
-            import asyncio
             from backend.apps.api.routers.websocket import ws_manager
-            try:
-                loop = asyncio.get_running_loop()
-            except RuntimeError:
-                loop = None
-            if loop and loop.is_running():
-                loop.create_task(ws_manager.broadcast({
-                    "type": "NEW_FRAUD_CASE",
-                    "transaction_id": txn_id,
-                    "transaction_pk": txn_pk,
-                    "amount": amount,
-                    "risk_level": risk_score.level.value,
-                    "risk_score": risk_score.value,
-                }))
+            ws_manager.broadcast_threadsafe({
+                "type": "NEW_FRAUD_CASE",
+                "transaction_id": txn_id,
+                "transaction_pk": txn_pk,
+                "amount": amount,
+                "risk_level": risk_score.level.value,
+                "risk_score": risk_score.value,
+            })
         except Exception as ws_exc:
             logger.debug("Bo qua broadcast WebSocket: %s", ws_exc)

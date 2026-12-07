@@ -70,7 +70,16 @@ if not exist "frontend\node_modules" (
     )
     popd
 )
-if not exist "frontend\.next\standalone\server.js" (
+if /i "%FLAG%"=="--rebuild" (
+    echo [INFO] Build lai Next.js standalone production...
+    pushd frontend
+    call npm run build
+    if errorlevel 1 (
+        popd
+        goto fail_exit
+    )
+    popd
+) else if not exist "frontend\.next\standalone\server.js" (
     echo [INFO] Build Next.js standalone production...
     pushd frontend
     call npm run build
@@ -80,7 +89,7 @@ if not exist "frontend\.next\standalone\server.js" (
     )
     popd
 )
-if not exist "frontend\.next\standalone\.next\static" (
+if exist "frontend\.next\static" (
     xcopy /E /I /Y "frontend\.next\static" "frontend\.next\standalone\.next\static" >nul
 )
 
@@ -194,10 +203,15 @@ echo [1/3] Kiem tra moi truong kiem thu...
 call :ensure_python || goto fail_exit
 call :ensure_node || goto fail_exit
 call :ensure_venv || goto fail_exit
+"%PY%" -c "import pytest, ruff" >nul 2>&1
+if errorlevel 1 (
+    echo [INFO] Cai dat cong cu kiem thu backend\requirements-test.txt...
+    "%PY%" -m pip install -r backend\requirements-test.txt || goto fail_exit
+)
 
-echo [2/3] Chay Ruff Lint va PyTest (Unit, ML, Security, Integration, ^<300 dong/file)...
-"%PY%" -m ruff check --select E4,E7,E9,F backend tests scripts notebooks || goto fail_exit
-"%PY%" -m pytest tests/ -q || goto fail_exit
+echo [2/3] Chay Ruff Lint va PyTest (Unit, ML, Security, Integration, sentinelrisk-core, ^<300 dong/file)...
+"%PY%" -m ruff check --select E4,E7,E9,F backend tests scripts notebooks packages || goto fail_exit
+"%PY%" -m pytest tests/ packages/sentinelrisk-core/tests -q || goto fail_exit
 
 echo [3/3] Chay Frontend TypeScript check...
 pushd frontend
@@ -244,7 +258,12 @@ exit /b 0
 if not exist ".env" exit /b 0
 for /f "usebackq tokens=1,* delims==" %%A in (".env") do (
     set "K=%%A"
-    if not "!K!"=="" if not "!K:~0,1!"=="#" set "%%A=%%B"
+    if not "!K!"=="" if not "!K:~0,1!"=="#" (
+        for /f "tokens=1 delims=#" %%V in ("%%B") do set "RAW_V=%%V"
+        for /f "tokens=* delims= " %%T in ("!RAW_V!") do set "TRIM_V=%%T"
+        for /l %%I in (1,1,8) do if "!TRIM_V:~-1!"==" " set "TRIM_V=!TRIM_V:~0,-1!"
+        set "%%A=!TRIM_V!"
+    )
 )
 exit /b 0
 

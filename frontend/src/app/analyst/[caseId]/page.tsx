@@ -236,7 +236,7 @@ export default function CaseDetailPage() {
                       type="button"
                       role="radio"
                       aria-checked={selected}
-                      disabled={!isAnalyst}
+                      disabled={!isAnalyst || fraudCase.status === "CLOSED"}
                       onClick={() => setDecision(opt.value)}
                       className={`w-full flex items-center gap-3 p-3.5 rounded-lg border text-xs font-semibold text-left transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed ${
                         selected ? opt.activeStyle : "bg-[#182233] border-[#5B7192] text-[#CBD5E1] hover:border-[#60B6DF] hover:text-[#F1F5F9]"
@@ -262,7 +262,7 @@ export default function CaseDetailPage() {
                 id="audit-reason"
                 name="reason"
                 rows={4}
-                disabled={!isAnalyst}
+                disabled={!isAnalyst || fraudCase.status === "CLOSED"}
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="Nêu căn cứ quyết định, ví dụ các yếu tố nổi bật trong biểu đồ SHAP..."
@@ -277,10 +277,12 @@ export default function CaseDetailPage() {
 
             <button
               type="submit"
-              disabled={submitting || !isAnalyst}
+              disabled={submitting || !isAnalyst || fraudCase.status === "CLOSED"}
               className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-lg bg-[#0E7490] hover:bg-[#155E75] text-white font-semibold text-xs transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
             >
-              {!isAnalyst ? (
+              {fraudCase.status === "CLOSED" ? (
+                <><Lock className="w-4 h-4" strokeWidth={1.75} /> Vụ việc đã đóng — chỉ xem</>
+              ) : !isAnalyst ? (
                 <><Lock className="w-4 h-4" strokeWidth={1.75} /> Chỉ chuyên viên thẩm định mới có quyền phê duyệt</>
               ) : submitting ? (
                 "Đang lưu..."

@@ -14,6 +14,7 @@ from backend.infrastructure.db.session import get_db
 from backend.infrastructure.db.repositories.postgres_fraud_case_repository import PostgresFraudCaseRepository
 from backend.infrastructure.db.models.orm_models import FraudCaseORM, TransactionORM, ModelPredictionORM
 from backend.domain.entities.fraud_case import AnalystDecision
+from backend.domain.exceptions import DomainError
 from backend.services.fraud_case_service import FraudCaseService
 from backend.services.sla_monitoring_service import SLAMonitoringService
 from backend.apps.api.schemas.fraud_case_schema import (
@@ -69,7 +70,8 @@ def list_fraud_cases(
             txn_map[t.transaction_id] = t
 
         preds = db.query(ModelPredictionORM).filter(
-            or_(ModelPredictionORM.transaction_id.in_(raw_txn_ids), ModelPredictionORM.id.in_(raw_txn_ids))
+            or_(ModelPredictionORM.transaction_id.in_(raw_txn_ids), ModelPredictionORM.id.in_(raw_txn_ids)),
+            ModelPredictionORM.is_shadow.is_(False),
         ).all()
         for p in preds:
             pred_map[p.transaction_id] = p
@@ -170,8 +172,9 @@ def get_fraud_case_detail(
         or_(TransactionORM.id == raw_txn_id, TransactionORM.transaction_id == raw_txn_id)
     ).first()
     pred_orm = db.query(ModelPredictionORM).filter(
-        or_(ModelPredictionORM.transaction_id == raw_txn_id, ModelPredictionORM.id == raw_txn_id)
-    ).first()
+        or_(ModelPredictionORM.transaction_id == raw_txn_id, ModelPredictionORM.id == raw_txn_id),
+        ModelPredictionORM.is_shadow.is_(False),
+    ).order_by(ModelPredictionORM.created_at.desc()).first()
 
     txn_human_id = txn_orm.transaction_id if txn_orm else f"TXN-{str(case_orm.transaction_id)[:8].upper()}"
     shap_list = pred_orm.shap_values if pred_orm and pred_orm.shap_values else []
@@ -243,8 +246,8 @@ def assign_fraud_case(
     try:
         service.assign_case(case_id=case_uuid, analyst_id=UUID(current_user.id))
         return {"message": "Nhan phan cong ca kiem duyet thanh cong", "assigned_to": str(current_user.id)}
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+    except (ValueError, DomainError) as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
 
 @router.post("/{id}/review")
 def submit_case_review(
@@ -271,6 +274,6 @@ def submit_case_review(
         )
         return {"message": "Gui ket qua danh gia kiem tra thanh cong", "status": new_status.value}
     except ValueError as e:
-        raise HTTPException(status_code=422, detail=str(e))
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=422, detail=str(e)) from e
+    except DomainError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e

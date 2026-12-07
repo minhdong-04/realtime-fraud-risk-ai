@@ -34,4 +34,6 @@ class CostSensitiveThresholdOptimizer:
         """Compute percentage business-cost reduction compared against a naive threshold (default 0.5)."""
         base = self.expected_cost(y_true, y_proba, baseline_threshold)
         opt = self.expected_cost(y_true, y_proba, self.optimal_threshold_)
-        return round((1.0 - opt / max(base, 1e-9)) * 100.0, 2)
+        if base <= 0.0:
+            return 0.0
+        return round((1.0 - opt / base) * 100.0, 2)

@@ -41,7 +41,7 @@ def find_optimal_threshold(
     """
     {
         func   : find_optimal_threshold
-        desc   : Quét các ngưỡng trong [0.10, 0.90] để tìm ngưỡng tối ưu hóa tối thiểu chi phí nghiệp vụ
+        desc   : Quét các ngưỡng trong [0.01, 0.90] để tìm ngưỡng tối ưu hóa tối thiểu chi phí nghiệp vụ
         input  : y_true (np.ndarray)
                  y_proba (np.ndarray)
                  cost_fn (float)
@@ -50,7 +50,7 @@ def find_optimal_threshold(
         loop   : 1 loop — quét lưới (grid search) qua các ngưỡng ứng viên
     }
     """
-    thresholds = np.linspace(0.1, 0.9, 81)
+    thresholds = np.concatenate([np.linspace(0.01, 0.10, 10), np.linspace(0.11, 0.90, 80)])
     best_threshold = 0.5
     min_cost = float("inf")
 

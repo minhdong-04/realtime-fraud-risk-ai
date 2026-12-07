@@ -21,9 +21,19 @@ import {
 
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
 
+/**
+ * Chuyển đổi API_BASE_URL sang WebSocket origin hợp lệ (hỗ trợ cả relative URL như /api/v1).
+ */
 export function getWebSocketUrl(): string {
   const origin = API_BASE_URL.replace(/\/api\/v1\/?$/, "");
-  return origin.replace(/^http/i, "ws");
+  if (/^https?:\/\//i.test(origin)) {
+    return origin.replace(/^http/i, "ws");
+  }
+  if (typeof window !== "undefined") {
+    const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+    return `${proto}//${window.location.host}${origin}`;
+  }
+  return "ws://localhost:8000";
 }
 
 export function getAuthHeaders(): Record<string, string> {
@@ -55,9 +65,23 @@ async function apiFetch(url: string, init: RequestInit = {}): Promise<Response> 
 
   if (!res.ok) {
     const errBody = await res.text();
-    throw new Error(errBody || `HTTP ${res.status}`);
+    let msg = errBody || `HTTP ${res.status}`;
+    try {
+      const parsed = JSON.parse(errBody);
+      if (typeof parsed?.detail === "string") msg = parsed.detail;
+      else if (typeof parsed?.error === "string") msg = parsed.error;
+    } catch {
+      // Giữ nguyên văn bản lỗi gốc nếu không phải JSON
+    }
+    throw new Error(msg);
   }
   return res;
+}
+
+/** Tải báo cáo CSV tổng hợp thông qua apiFetch (tự đính JWT và xử lý 401/403). */
+export async function exportAnalyticsCsvBlob(): Promise<Blob> {
+  const res = await apiFetch(`${API_BASE_URL}/analytics/export`, { method: "POST" });
+  return await res.blob();
 }
 
 export async function fetchFraudCases(
@@ -184,4 +208,10 @@ export async function fetchFeedbackSummary(): Promise<FeedbackSummary> {
 export async function retrainModelFromFeedback(): Promise<RetrainResult> {
   const res = await apiFetch(`${API_BASE_URL}/models/retrain`, { method: "POST" });
   return await res.json();
+}
+
+/** Xuất báo cáo CSV tổng hợp qua apiFetch (tự xử lý 401 và lỗi JSON). */
+export async function exportAnalyticsCsv(days: number = 30): Promise<Blob> {
+  const res = await apiFetch(`${API_BASE_URL}/analytics/export?days=${days}`, { method: "POST" });
+  return await res.blob();
 }

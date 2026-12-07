@@ -8,9 +8,9 @@
 import os
 import pytest
 
-# Thiet lap bien moi truong test truoc khi bat ky module backend nao duoc import
-os.environ["DATABASE_URL"] = "sqlite:///./test_fraud_platform.db"
-os.environ["JWT_SECRET"] = "super-secret-test-key-must-be-at-least-32-bytes-long!"
+# Thiet lap bien moi truong test truoc khi bat ky module backend nao duoc import (ton trong DATABASE_URL neu CI dat PostgreSQL)
+os.environ.setdefault("DATABASE_URL", "sqlite:///./test_fraud_platform.db")
+os.environ.setdefault("JWT_SECRET", "super-secret-test-key-must-be-at-least-32-bytes-long!")
 TEST_PASSWORD = "test-password-123"
 
 from backend.infrastructure.db.session import init_db, SessionLocal  # noqa: E402

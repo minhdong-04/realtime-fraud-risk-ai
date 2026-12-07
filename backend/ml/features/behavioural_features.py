@@ -5,28 +5,43 @@
 }
 """
 
+from datetime import datetime, timedelta, timezone
 from backend.domain.entities.transaction import Transaction
+
+
+def _norm_ts(dt: datetime) -> datetime:
+    return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
+
 
 def compute_avg_amount_30d(
     history: list[Transaction],
     default_avg: float = 100_000.0,
+    current_time: datetime | None = None,
 ) -> float:
     """
     {
         func   : compute_avg_amount_30d
-        desc   : Tính số tiền giao dịch trung bình trong lịch sử của tài khoản
+        desc   : Tính số tiền giao dịch trung bình trong cửa sổ 30 ngày trước thời điểm hiện tại
         input  : history (list[Transaction]) — lịch sử giao dịch của tài khoản
                  default_avg (float) — giá trị mặc định khi lịch sử trống
+                 current_time (datetime | None) — mốc thời gian hiện tại để chống look-ahead
         output : (float) — số tiền trung bình
-        loop   : 1 loop — cộng tổng số tiền các giao dịch
+        loop   : 1 loop — cộng tổng số tiền các giao dịch hợp lệ
     }
     """
-    if not history:
+    if current_time is not None:
+        ref = _norm_ts(current_time)
+        start = ref - timedelta(days=30)
+        window = [t for t in history if start <= _norm_ts(t.created_at) < ref]
+    else:
+        window = history
+
+    if not window:
         return default_avg
 
-    # { loop-1: tính tổng số tiền giao dịch trong lịch sử }
-    total_amount = sum(t.amount for t in history)
-    return float(total_amount / len(history))
+    # { loop-1: tính tổng số tiền giao dịch trong cửa sổ 30 ngày }
+    total_amount = sum(t.amount for t in window)
+    return float(total_amount / len(window))
 
 def compute_amount_ratio(
     current_amount: float,

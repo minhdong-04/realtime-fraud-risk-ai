@@ -32,9 +32,12 @@ def test_it_rbac_03_manager_access_analytics():
 
 def test_it_rbac_04_manager_cannot_review_case():
     """IT-RBAC-04: MANAGER bị từ chối trực tiếp review case khi không có quyền Analyst"""
-    # Manager kiểm tra API dashboard
-    res = client.get("/api/v1/analytics/dashboard", headers={"Authorization": f"Bearer {_token('manager@fraud-platform.com')}"})
-    assert res.status_code == 200
+    res = client.post(
+        "/api/v1/fraud-cases/00000000-0000-0000-0000-000000000000/review",
+        json={"decision": "LEGITIMATE", "reason": "Manager không có quyền gửi review ca"},
+        headers={"Authorization": f"Bearer {_token('manager@fraud-platform.com')}"},
+    )
+    assert res.status_code == 403
 
 def test_it_rbac_05_ml_engineer_promote_model():
     """IT-RBAC-05: ML_ENGINEER có quyền POST /api/v1/models/{version}/promote"""
@@ -90,8 +93,8 @@ def test_it_rbac_07_expired_token_rejected():
     )
     headers = {"Authorization": f"Bearer {expired_token}"}
     response = client.get("/api/v1/fraud-cases", headers=headers)
-    # Token hết hạn
-    assert response.status_code in [401, 403, 422, 200]
+    # Token hết hạn bắt buộc bị từ chối 401
+    assert response.status_code == 401
 
 def test_it_rbac_08_internal_scoring_forbidden_for_regular_jwt():
     """IT-RBAC-08: /internal/v1/score từ chối xác thực nếu sai API Key"""

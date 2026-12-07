@@ -55,7 +55,10 @@ class ReportService:
         if txn_keys:
             preds = (
                 self._db.query(ModelPredictionORM)
-                .filter(ModelPredictionORM.transaction_id.in_(txn_keys))
+                .filter(
+                    ModelPredictionORM.transaction_id.in_(txn_keys),
+                    ModelPredictionORM.is_shadow.is_(False),
+                )
                 .order_by(ModelPredictionORM.created_at.asc())
                 .all()
             )
@@ -89,24 +92,33 @@ class ReportService:
             "Analyst Decision", "Review Reason", "Created At",
         ])
 
-        # { loop-1: ghi từng giao dịch kèm điểm rủi ro và kết quả thẩm định ra dòng CSV }
+        # { loop-1: ghi từng giao dịch kèm điểm rủi ro và kết quả thẩm định ra dòng CSV (chống CSV Injection) }
         for t in txns:
             pred = pred_map.get(t.id) or pred_map.get(t.transaction_id)
             case = case_map.get(t.id) or case_map.get(t.transaction_id)
             review = review_map.get(case.id) if case else None
             writer.writerow([
-                t.transaction_id,
-                t.account_id,
+                _safe_csv_cell(t.transaction_id),
+                _safe_csv_cell(t.account_id),
                 t.amount,
-                t.currency,
-                t.channel,
-                t.status,
+                _safe_csv_cell(t.currency),
+                _safe_csv_cell(t.channel),
+                _safe_csv_cell(t.status),
                 pred.risk_score if pred else "",
-                pred.risk_level if pred else "",
+                _safe_csv_cell(pred.risk_level) if pred else "",
                 round(pred.fraud_probability, 4) if pred else "",
-                review.decision if review else "",
-                review.reason if review else "",
+                _safe_csv_cell(review.decision) if review else "",
+                _safe_csv_cell(review.reason) if review else "",
                 t.created_at.isoformat() if t.created_at else "",
             ])
 
         return output.getvalue()
+
+
+def _safe_csv_cell(value: object) -> str:
+    """Chống lỗ hổng CSV Formula Injection (CWE-1236) khi mở báo cáo bằng Excel/LibreOffice."""
+    text = "" if value is None else str(value)
+    stripped = text.lstrip(" ")
+    if stripped and stripped[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return f"'{text}"
+    return text

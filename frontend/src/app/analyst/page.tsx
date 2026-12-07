@@ -174,7 +174,7 @@ export default function AnalystQueuePage() {
             className="flex items-center bg-[#182233] p-1 rounded-lg border border-[#243247]"
           >
             {/* { loop-2: bo loc trang thai xu ly } */}
-            {["OPEN", "UNDER_REVIEW", "CLOSED", "ALL"].map((st) => (
+            {["OPEN", "ASSIGNED", "UNDER_REVIEW", "CLOSED", "ALL"].map((st) => (
               <button
                 key={st}
                 type="button"

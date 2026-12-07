@@ -6,6 +6,13 @@ on:
   pull_request:
     branches: [ main, master ]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   backend-checks:
     name: Backend Lint, Alembic, Standards & PyTest Suite
@@ -40,6 +47,7 @@ jobs:
         with:
           python-version: '3.12'
           cache: 'pip'
+          cache-dependency-path: 'backend/requirements*.txt'
 
       - name: Install Backend Dependencies
         run: |
@@ -47,18 +55,28 @@ jobs:
           pip install -r backend/requirements-test.txt
 
       - name: Run Ruff Lint (E4, E7, E9, F)
-        run: ruff check --select E4,E7,E9,F backend tests scripts notebooks
+        run: ruff check --select E4,E7,E9,F backend tests scripts notebooks packages
 
       - name: Verify Alembic Migration on PostgreSQL
         env:
-          DATABASE_URL: postgresql://postgres:postgrespassword@localhost:5432/fraud_detection_db
+          DATABASE_URL: postgresql+psycopg://postgres:postgrespassword@localhost:5432/fraud_detection_db
         run: alembic -c backend/alembic.ini upgrade head
 
       - name: Verify Code Standards (<300 lines/file)
         run: python -m pytest tests/quality/test_source_standards.py -v
 
-      - name: Run PyTest Test Suite (Unit, ML Contracts, Security, Integration)
+      - name: Run Standalone sentinelrisk-core Tests
+        run: python -m pytest packages/sentinelrisk-core/tests -v
+
+      - name: Run PyTest Test Suite (SQLite + Coverage)
         run: python -m pytest tests/ -v --cov=backend
+
+      - name: Run PostgreSQL & Redis Integration Verification
+        env:
+          DATABASE_URL: postgresql+psycopg://postgres:postgrespassword@localhost:5432/fraud_detection_db
+          REDIS_HOST: localhost
+          REDIS_PORT: 6379
+        run: python -m pytest tests/integration/api/test_v21_rules_and_retrain.py tests/integration/api/test_audit_wave1_security.py -v
 
   frontend-build:
     name: Frontend Next.js 16 Typecheck & Build

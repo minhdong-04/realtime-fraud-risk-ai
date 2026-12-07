@@ -44,7 +44,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
 
-  // Khoi tao phien dang nhap tu localStorage khi load trang
+  // Khởi tạo phiên đăng nhập từ localStorage và luôn kiểm tra lại khi chuyển trang
   useEffect(() => {
     try {
       const savedToken = localStorage.getItem("sentinel_token");
@@ -53,15 +53,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (savedToken && savedUser) {
         setToken(savedToken);
         setUser(JSON.parse(savedUser));
-      } else if (pathname !== "/login") {
-        router.replace("/login");
+      } else {
+        setToken(null);
+        setUser(null);
+        if (pathname !== "/login") {
+          router.replace("/login");
+        }
       }
     } catch (e) {
       console.error("Loi khoi tao phien Auth:", e);
+      localStorage.removeItem("sentinel_token");
+      localStorage.removeItem("sentinel_user");
+      setToken(null);
+      setUser(null);
+      if (pathname !== "/login") {
+        router.replace("/login");
+      }
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [pathname, router]);
 
   const login = async (email: string, pass: string): Promise<boolean> => {
     try {

@@ -2,7 +2,8 @@
 
 import "@/lib/suppress-hydration";
 import React, { useEffect, useState, useCallback, useRef } from "react";
-import { fetchDashboardMetrics, getAuthHeaders, API_BASE_URL } from "@/lib/api";
+import { exportAnalyticsCsv, fetchDashboardMetrics } from "@/lib/api";
+import { useAuth } from "@/components/AuthProvider";
 import { DashboardMetrics } from "@/types/fraud.types";
 import { formatViNumber, TERM_TOOLTIPS } from "@/lib/terminology";
 import { TermTooltip } from "@/components/TermTooltip";
@@ -26,6 +27,8 @@ export default function ManagerDashboardPage() {
   const [exporting, setExporting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const { showNotification } = useNotification();
+  const { user } = useAuth();
+  const canExportCsv = user?.role === "MANAGER" || user?.role === "ML_ENGINEER";
 
   const loadMetrics = useCallback((silent = false) => {
     if (!silent) {
@@ -61,12 +64,11 @@ export default function ManagerDashboardPage() {
   }, [loadMetrics]);
 
   const handleExportCSV = async () => {
+    if (!canExportCsv) return;
     setExporting(true);
     try {
       showNotification("info", "Đang xuất báo cáo", "Đang kết xuất dữ liệu thống kê tổng hợp sang định dạng CSV...");
-      const res = await fetch(`${API_BASE_URL}/analytics/export`, { method: "POST", headers: getAuthHeaders() });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const blob = await res.blob();
+      const blob = await exportAnalyticsCsv(30);
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -76,8 +78,8 @@ export default function ManagerDashboardPage() {
       a.remove();
       window.URL.revokeObjectURL(url);
       showNotification("success", "Xuất tệp thành công", "Đã tải xuống tệp fraud_summary_report.csv.");
-    } catch {
-      showNotification("error", "Lỗi xuất tệp", "Không thể kết xuất dữ liệu báo cáo CSV.");
+    } catch (err: unknown) {
+      showNotification("error", "Lỗi xuất tệp", err instanceof Error ? err.message : "Không thể kết xuất dữ liệu báo cáo CSV.");
     } finally {
       setExporting(false);
     }
@@ -146,15 +148,17 @@ export default function ManagerDashboardPage() {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={handleExportCSV}
-          disabled={exporting}
-          className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#0E7490] hover:bg-[#155E75] text-white rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer w-fit"
-        >
-          <Download className="w-4 h-4" strokeWidth={1.75} />
-          {exporting ? "Đang xuất CSV..." : "Xuất báo cáo CSV"}
-        </button>
+        {canExportCsv && (
+          <button
+            type="button"
+            onClick={handleExportCSV}
+            disabled={exporting}
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#0E7490] hover:bg-[#155E75] text-white rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer w-fit"
+          >
+            <Download className="w-4 h-4" strokeWidth={1.75} />
+            {exporting ? "Đang xuất CSV..." : "Xuất báo cáo CSV"}
+          </button>
+        )}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">

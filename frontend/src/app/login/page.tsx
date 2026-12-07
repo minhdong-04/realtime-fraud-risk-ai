@@ -38,8 +38,15 @@ export default function LoginPage() {
 
     if (success) {
       showNotification("success", "Đăng nhập thành công", `Chào mừng ${email.trim()}. Mã JWT đã được cấp.`);
-      if (email.includes("manager")) router.push("/manager");
-      else if (email.includes("ml")) router.push("/ml-engineer");
+      let role: UserRole | undefined;
+      try {
+        const saved = localStorage.getItem("sentinel_user");
+        role = saved ? (JSON.parse(saved).role as UserRole) : undefined;
+      } catch {
+        role = undefined;
+      }
+      if (role === "MANAGER") router.push("/manager");
+      else if (role === "ML_ENGINEER") router.push("/ml-engineer");
       else router.push("/analyst");
     } else {
       const msg = "Email hoặc mật khẩu không chính xác. Vui lòng kiểm tra lại thông tin.";

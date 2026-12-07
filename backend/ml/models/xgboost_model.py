@@ -5,6 +5,7 @@
 }
 """
 
+import math
 from typing import Any
 import numpy as np
 from backend.ml.evaluation.calibration import platt_scale_probabilities
@@ -34,16 +35,20 @@ class XGBoostStrategy(FraudModelStrategy):
             return 0.1
 
         if hasattr(self._model, "predict_proba"):
-            proba = self._model.predict_proba(features)
-            val = float(proba[0, 1])
+            proba = np.asarray(self._model.predict_proba(features))
+            val = float(proba[0, 1]) if proba.ndim == 2 and proba.shape[1] >= 2 else float(proba.ravel()[0])
         elif hasattr(self._model, "predict"):
             val = float(self._model.predict(features)[0])
         else:
             val = 0.1
 
+        if not math.isfinite(val):
+            return 0.1
         val = max(0.0, min(1.0, val))
         if self._platt_a != 1.0 or self._platt_b != 0.0:
             val = float(platt_scale_probabilities(np.array([val]), a=self._platt_a, b=self._platt_b)[0])
+        if not math.isfinite(val):
+            return 0.1
         return max(0.0, min(1.0, val))
 
     def get_anomaly_score(self, features: np.ndarray) -> float:

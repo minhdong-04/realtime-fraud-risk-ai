@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from datetime import datetime, timezone
+import math
 from typing import Callable
 from sqlalchemy.orm import Session
 
@@ -85,31 +86,43 @@ class RuleEngineService:
         amount: float,
         features: Mapping[str, float],
     ) -> tuple[RiskScore, list[str]]:
-        """Áp dụng các quy tắc đang bật trong DB lên RiskScore mà không dùng eval()."""
-        active = self._db.query(BusinessRuleORM).filter(BusinessRuleORM.enabled.is_(True)).all()
+        """Áp dụng các quy tắc đang bật theo thứ tự xác định (ADD_SCORE trước, FORCE_HIGH sau)."""
+        active = (
+            self._db.query(BusinessRuleORM)
+            .filter(BusinessRuleORM.enabled.is_(True))
+            .order_by(BusinessRuleORM.created_at.asc(), BusinessRuleORM.id.asc())
+            .all()
+        )
         if not active:
             return risk_score, []
 
         context = {**features, "amount": float(amount)}
-        score_val = risk_score.value
-        forced_high = risk_score.level == RiskLevel.HIGH
+        delta_total = 0
+        rule_forced_high = False
         triggered: list[str] = []
 
         for rule in active:
             op = OPERATORS.get(rule.operator)
             if op is None or rule.field not in context:
                 continue
-            if op(float(context[rule.field]), float(rule.threshold)):
+            val, th = float(context[rule.field]), float(rule.threshold)
+            if not (math.isfinite(val) and math.isfinite(th)):
+                continue
+            if op(val, th):
                 triggered.append(rule.name)
                 if rule.action == "FORCE_HIGH":
-                    forced_high = True
-                    score_val = max(score_val, 80)
+                    rule_forced_high = True
                 elif rule.action == "ADD_SCORE":
-                    delta = max(-50, min(50, int(rule.score_delta)))
-                    score_val = max(0, min(100, score_val + delta))
+                    delta_total += max(-50, min(50, int(rule.score_delta)))
 
-        level = RiskLevel.HIGH if forced_high else _score_to_level(score_val)
-        return RiskScore(value=score_val, level=level), triggered
+        score_val = max(0, min(100, risk_score.value + delta_total))
+        if rule_forced_high:
+            score_val = max(score_val, 80)
+            return RiskScore(value=score_val, level=RiskLevel.HIGH), triggered
+        # Bảo toàn BR-03 khi mức đầu vào là HIGH do override (điểm < 70) và không có delta hạ điểm
+        if risk_score.level == RiskLevel.HIGH and risk_score.value < 70 and delta_total >= 0:
+            return RiskScore(value=score_val, level=RiskLevel.HIGH), triggered
+        return RiskScore(value=score_val, level=_score_to_level(score_val)), triggered
 
     def create_rule(
         self,
@@ -124,9 +137,14 @@ class RuleEngineService:
         actor_id: str,
     ) -> BusinessRuleORM:
         """Validate allowlist, lưu quy tắc mới và ghi nhật ký kiểm toán bất biến."""
+        clean_name = name.strip()
+        if len(clean_name) < 3:
+            raise ValueError("Tên quy tắc phải có ít nhất 3 ký tự hợp lệ")
+        if not math.isfinite(float(threshold)):
+            raise ValueError("Ngưỡng threshold phải là số hữu hạn")
         self._validate(field, operator, action, score_delta)
         rule = BusinessRuleORM(
-            name=name.strip(),
+            name=clean_name,
             field=field,
             operator=operator,
             threshold=float(threshold),
@@ -164,6 +182,8 @@ class RuleEngineService:
         if enabled is not None:
             rule.enabled = enabled
         if threshold is not None:
+            if not math.isfinite(float(threshold)):
+                raise ValueError("Ngưỡng threshold phải là số hữu hạn")
             rule.threshold = float(threshold)
         if score_delta is not None:
             if not (-50 <= score_delta <= 50):

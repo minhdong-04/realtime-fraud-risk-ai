@@ -22,11 +22,11 @@ RAW_PATH = "data/raw/ubl_creditcard/creditcard.csv"
 PROCESSED_DIR = "data/processed/ubl_creditcard"
 SPLITS_DIR = "data/splits"
 
-def load_and_scale(path: str) -> pd.DataFrame:
+def load_raw_dataset(path: str) -> pd.DataFrame:
     """
     {
-        func   : load_and_scale
-        desc   : Load creditcard.csv, scale Amount va Time, doi ten Class -> isFraud
+        func   : load_raw_dataset
+        desc   : Load creditcard.csv theo đúng thứ tự thời gian, đổi tên Class -> isFraud (CHƯA scale để tránh data leakage)
         input  : path (str)
         output : pd.DataFrame
         loop   : 0 loops
@@ -36,15 +36,10 @@ def load_and_scale(path: str) -> pd.DataFrame:
         raise FileNotFoundError(f"Khong tim thay file dataset: {path}")
 
     df = pd.read_csv(path)
+    if "Time" in df.columns:
+        df = df.sort_values("Time").reset_index(drop=True)
     # { rename: dong nhat label column voi IEEE-CIS }
     df = df.rename(columns={"Class": "isFraud"})
-
-    scaler = StandardScaler()
-    # { scale: chi Amount va Time, V1-V28 da duoc PCA-scaled san }
-    df["Amount_scaled"] = scaler.fit_transform(df[["Amount"]])
-    df["Time_scaled"] = scaler.fit_transform(df[["Time"]])
-    df = df.drop(columns=["Amount", "Time"])
-
     print(f"[INFO] ULB Loaded: {df.shape}, fraud rate: {df['isFraud'].mean():.4f}")
     return df
 
@@ -56,10 +51,10 @@ def time_based_split(
     """
     {
         func   : time_based_split
-        desc   : Split theo thu tu thoi gian Time_scaled
+        desc   : Chia theo thứ tự thời gian 60/20/20 và chỉ fit StandardScaler trên tập Train (chống leakage)
         input  : df (pd.DataFrame), train_ratio (float), val_ratio (float)
         output : tuple(train, val, test)
-        loop   : 0 loops
+        loop   : 1 loop — transform 3 splits bang scaler da fit tren train
     }
     """
     n = len(df)
@@ -69,6 +64,13 @@ def time_based_split(
     train = df.iloc[:train_end].copy()
     val = df.iloc[train_end:val_end].copy()
     test = df.iloc[val_end:].copy()
+
+    # Fit StandardScaler CHỈ trên tập train và bỏ cột Time đơn điệu tránh split-index leakage
+    scaler = StandardScaler()
+    scaler.fit(train[["Amount"]])
+    for part in (train, val, test):
+        part["Amount_scaled"] = scaler.transform(part[["Amount"]])
+        part.drop(columns=[c for c in ("Amount", "Time") if c in part.columns], inplace=True)
     return train, val, test
 
 def main():
@@ -84,13 +86,13 @@ def main():
     os.makedirs(PROCESSED_DIR, exist_ok=True)
     os.makedirs(SPLITS_DIR, exist_ok=True)
 
-    df = load_and_scale(RAW_PATH)
+    df = load_raw_dataset(RAW_PATH)
     train, val, test = time_based_split(df)
 
     config = {
         "dataset": "ULB Credit Card Fraud Detection",
         "split_strategy": "time_based_row_order",
-        "split_column": "Time (row order — already sorted)",
+        "split_column": "Time (row order — dropped after split to prevent temporal leakage)",
         "train_ratio": 0.60,
         "val_ratio": 0.20,
         "test_ratio": 0.20,
@@ -101,9 +103,9 @@ def main():
         "fraud_rate_train": float(train["isFraud"].to_numpy().mean()),
         "fraud_rate_val": float(val["isFraud"].to_numpy().mean()),
         "fraud_rate_test": float(test["isFraud"].to_numpy().mean()),
-        "features": [c for c in df.columns if c != "isFraud"],
+        "features": [c for c in train.columns if c != "isFraud"],
         "label_column": "isFraud",
-        "note": "V1-V28 da PCA-scaled. Chi Amount_scaled va Time_scaled duoc StandardScaler.",
+        "note": "V1-V28 PCA-scaled. Amount_scaled fit strictly on Train split; raw Time dropped.",
     }
 
     # { loop-1: luu 3 splits train/val/test dinh dang parquet }

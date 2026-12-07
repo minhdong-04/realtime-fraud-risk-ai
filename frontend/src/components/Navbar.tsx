@@ -76,6 +76,8 @@ export const Navbar: React.FC = () => {
     router.push("/login");
   };
 
+  if (pathname === "/login") return null;
+
   const currentRole = roleOptions.find((r) => r.role === user?.role) || roleOptions[0];
 
   return (

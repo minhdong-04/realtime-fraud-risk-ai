@@ -16,18 +16,20 @@ interface Props {
  * Thanh 3 thẻ theo dõi sức khỏe mô hình: độ lệch dữ liệu (PSI), thời gian phản hồi (P95) và đối sánh Champion/Shadow.
  */
 export function MlOpsTelemetryBar({ drift, latency, shadow }: Props) {
-  const driftOk = !drift || drift.status === "HEALTHY";
+  const driftOk = drift ? drift.status === "HEALTHY" : false;
   const targetP95 = latency?.target_p95_ms ?? 100;
   const p95 = latency?.p95_ms ?? 0;
-  const latOk = !latency || (latency.status === "NORMAL" && p95 <= targetP95);
-  const latSevere = !latOk && p95 > targetP95 * 2;
+  const latOk = latency ? latency.status === "NORMAL" && p95 <= targetP95 : false;
+  const latSevere = Boolean(latency) && !latOk && p95 > targetP95 * 2;
 
-  const latBadgeClass = latOk
+  const latBadgeClass = !latency
+    ? "bg-[#182233] text-[#94A3B8] border-[#243247]"
+    : latOk
     ? "bg-[#047857]/20 text-[#4ADE9E] border-[#4ADE9E]/40"
     : latSevere
     ? "bg-[#BE123C]/20 text-[#F28B9C] border-[#F28B9C]/40"
     : "bg-[#F3C669]/15 text-[#F3C669] border-[#F3C669]/40";
-  const latValueClass = latOk ? "text-[#4ADE9E]" : latSevere ? "text-[#F28B9C]" : "text-[#F3C669]";
+  const latValueClass = !latency ? "text-[#94A3B8]" : latOk ? "text-[#4ADE9E]" : latSevere ? "text-[#F28B9C]" : "text-[#F3C669]";
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
@@ -40,16 +42,18 @@ export function MlOpsTelemetryBar({ drift, latency, shadow }: Props) {
           </span>
           <span
             className={`px-2 py-0.5 rounded-md text-[10px] font-bold border shrink-0 ${
-              driftOk
+              !drift
+                ? "bg-[#182233] text-[#94A3B8] border-[#243247]"
+                : driftOk
                 ? "bg-[#047857]/20 text-[#4ADE9E] border-[#4ADE9E]/40"
                 : "bg-[#BE123C]/20 text-[#F28B9C] border-[#F28B9C]/40"
             }`}
           >
-            {driftOk ? "Ổn định" : "Cảnh báo lệch"}
+            {!drift ? "Chưa có dữ liệu" : driftOk ? "Ổn định" : "Cảnh báo lệch"}
           </span>
         </div>
         <div className="text-2xl font-bold text-[#F1F5F9] tabular-nums">
-          {formatViNumber(drift ? drift.overall_psi : 0, 4, 4)}
+          {drift ? formatViNumber(drift.overall_psi, 4, 4) : "—"}
         </div>
         <div className="text-[11px] text-[#94A3B8] tabular-nums">
           Ngưỡng cảnh báo: ≤ {formatViNumber(drift?.threshold ?? 0.2, 2)} • Số mẫu: {(drift?.sample_count ?? 0).toLocaleString("vi-VN")}
@@ -63,14 +67,14 @@ export function MlOpsTelemetryBar({ drift, latency, shadow }: Props) {
             <span>Thời gian phản hồi (P95)</span>
           </span>
           <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border shrink-0 ${latBadgeClass}`}>
-            {latOk ? "Bình thường" : "Vượt ngưỡng"}
+            {!latency ? "Chưa có dữ liệu" : latOk ? "Bình thường" : "Vượt ngưỡng"}
           </span>
         </div>
         <div className={`text-2xl font-bold tabular-nums ${latValueClass}`}>
-          {formatViNumber(p95, 1)} ms
+          {latency ? `${formatViNumber(p95, 1)} ms` : "—"}
         </div>
         <div className="text-[11px] text-[#94A3B8] tabular-nums">
-          P50: {formatViNumber(latency?.p50_ms ?? 0, 1)} ms • P99: {formatViNumber(latency?.p99_ms ?? 0, 1)} ms • Mục tiêu &lt; {targetP95} ms
+          P50: {latency ? `${formatViNumber(latency.p50_ms, 1)} ms` : "—"} • P99: {latency ? `${formatViNumber(latency.p99_ms, 1)} ms` : "—"} • Mục tiêu &lt; {targetP95} ms
         </div>
       </div>
 
@@ -86,7 +90,7 @@ export function MlOpsTelemetryBar({ drift, latency, shadow }: Props) {
           </span>
         </div>
         <div className="text-lg sm:text-xl font-bold text-[#F1F5F9] tabular-nums">
-          Mức đồng thuận hai mô hình: {formatViNumber(shadow?.agreement_rate ?? 100, 1)}%
+          Mức đồng thuận hai mô hình: {shadow ? `${formatViNumber(shadow.agreement_rate, 1)}%` : "—"}
         </div>
         <div className="text-[11px] text-[#94A3B8] tabular-nums">
           Chênh lệch điểm trung bình: {formatViNumber(shadow?.avg_score_diff ?? 0, 2)} • Số vụ việc rủi ro cao: Champion {shadow?.champion_high_count ?? 0}, Shadow {shadow?.shadow_high_count ?? 0}

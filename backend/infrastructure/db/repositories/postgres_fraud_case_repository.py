@@ -7,7 +7,7 @@
 
 from typing import Sequence
 from uuid import UUID, uuid5, NAMESPACE_DNS
-from datetime import datetime
+from datetime import datetime, timezone
 import base64
 import json
 from sqlalchemy.orm import Session
@@ -130,8 +130,14 @@ class PostgresFraudCaseRepository(IFraudCaseRepository):
             try:
                 decoded = base64.b64decode(cursor).decode("utf-8")
                 cursor_data = json.loads(decoded)
-                cursor_ts = datetime.fromisoformat(cursor_data["created_at"])
+                if not isinstance(cursor_data, dict):
+                    raise ValueError("Cursor phai la JSON object")
+                cursor_ts = datetime.fromisoformat(str(cursor_data["created_at"]))
+                if cursor_ts.tzinfo is not None:
+                    cursor_ts = cursor_ts.astimezone(timezone.utc).replace(tzinfo=None)
                 cursor_id = cursor_data["id"]
+                if not isinstance(cursor_id, str) or not cursor_id:
+                    raise ValueError("Cursor id khong hop le")
 
                 query = query.filter(
                     (FraudCaseORM.created_at < cursor_ts)

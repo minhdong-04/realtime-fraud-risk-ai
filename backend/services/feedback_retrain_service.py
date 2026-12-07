@@ -5,8 +5,9 @@
 }
 """
 
-from datetime import datetime, timezone
+import threading
 from typing import Any, cast
+from uuid import uuid4
 
 import numpy as np
 from sklearn.metrics import auc, brier_score_loss, f1_score, precision_recall_curve, precision_score, recall_score
@@ -85,6 +86,9 @@ def _build_anchor_batch(champion: Any, n_samples: int = 360) -> tuple[np.ndarray
     return X_anchor, y_anchor
 
 
+_retrain_lock = threading.Lock()
+
+
 class FeedbackRetrainService:
     """Service điều phối vòng lặp Active Learning từ nhãn thẩm định của Analyst."""
 
@@ -106,6 +110,11 @@ class FeedbackRetrainService:
 
     def retrain_candidate(self, actor_id: str, version_tag: str | None = None) -> dict[str, Any]:
         """Huấn luyện bản XGBoost Candidate mới kết hợp nhãn Analyst (trọng số 3x) và đăng ký vào Registry."""
+        with _retrain_lock:
+            return self._retrain_candidate_locked(actor_id=actor_id, version_tag=version_tag)
+
+    def _retrain_candidate_locked(self, actor_id: str, version_tag: str | None = None) -> dict[str, Any]:
+        """Thực thi huấn luyện đơn luồng (single-flight), tách riêng tập val/test và gán hậu tố duy nhất."""
         summary = self.get_feedback_summary()
         if not summary["ready_for_retrain"]:
             raise ValueError("Cần ít nhất 1 vụ việc xác nhận gian lận và 1 vụ việc hợp lệ để huấn luyện lại mô hình.")
@@ -128,27 +137,40 @@ class FeedbackRetrainService:
         y_all = np.concatenate([y_anc, y_fb])
         weights = np.concatenate([np.ones(len(y_anc), dtype=np.float32), np.full(len(y_fb), 3.0, dtype=np.float32)])
 
-        X_tr, X_te, y_tr, y_te_raw, w_tr, _ = train_test_split(
-            X_all, y_all, weights, test_size=0.25, stratify=y_all, random_state=42
+        class_counts = np.bincount(y_all)
+        strat = y_all if len(class_counts) >= 2 and int(np.min(class_counts)) >= 4 else None
+        X_tr, X_hold, y_tr, y_hold_raw, w_tr, _ = train_test_split(
+            X_all, y_all, weights, test_size=0.30, stratify=strat, random_state=42
         )
+        y_hold = np.asarray(y_hold_raw, dtype=np.int32)
+        hold_counts = np.bincount(y_hold)
+        hold_strat = y_hold if len(hold_counts) >= 2 and int(np.min(hold_counts)) >= 2 else None
+        X_val, X_te, y_val_raw, y_te_raw = train_test_split(
+            X_hold, y_hold, test_size=0.50, stratify=hold_strat, random_state=42
+        )
+        y_val = np.asarray(y_val_raw, dtype=np.int32)
         y_te = np.asarray(y_te_raw, dtype=np.int32)
+
         clf = XGBClassifier(
             n_estimators=90, max_depth=4, learning_rate=0.08, subsample=0.85,
-            colsample_bytree=0.85, eval_metric="aucpr", random_state=42, n_jobs=-1,
+            colsample_bytree=0.85, eval_metric="aucpr", random_state=42, n_jobs=2,
         )
         clf.fit(X_tr, y_tr, sample_weight=w_tr, verbose=False)
 
+        raw_val = clf.predict_proba(X_val)[:, 1]
+        pa, pb = fit_platt_scaler(y_val, raw_val) if len(np.unique(y_val)) >= 2 else (1.0, 0.0)
+        cal_val = platt_scale_probabilities(raw_val, a=pa, b=pb)
+        opt_th, _ = find_optimal_threshold(y_val, cal_val, cost_fn=100.0, cost_fp=1.0)
+
         raw_te = clf.predict_proba(X_te)[:, 1]
-        pa, pb = fit_platt_scaler(y_te, raw_te)
         cal_te = platt_scale_probabilities(raw_te, a=pa, b=pb)
-        opt_th, _ = find_optimal_threshold(y_te, cal_te, cost_fn=100.0, cost_fp=1.0)
         pred_bin = (cal_te >= opt_th).astype(int)
         prec_c, rec_c, _ = precision_recall_curve(y_te, cal_te)
 
         existing_count = self._db.query(ModelVersionORM).filter(ModelVersionORM.version.like("v1.2.%")).count()
         version = version_tag or f"v1.2.{existing_count + 1}-feedback"
         if self._db.query(ModelVersionORM).filter_by(version=version).first():
-            version = f"{version}-{datetime.now(timezone.utc).strftime('%H%M%S')}"
+            version = f"{version}-{uuid4().hex[:6]}"
 
         artifact_path = register_trained_model(version, clf, pa, pb)
         pr_auc_val = round(float(auc(rec_c, prec_c)), 4)

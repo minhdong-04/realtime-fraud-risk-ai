@@ -9,12 +9,14 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from backend.core.security import create_access_token, verify_password
+from backend.core.security import create_access_token, hash_password, verify_password
 from backend.core.settings import settings
 from backend.infrastructure.db.session import get_db
 from backend.infrastructure.db.models.orm_models import UserORM
 
 router = APIRouter(prefix="/api/v1/auth", tags=["Auth"])
+# Dummy hash chống tấn công dò email qua độ trễ phản hồi (timing side-channel)
+_DUMMY_BCRYPT_HASH = hash_password("sentinelrisk-constant-time-dummy-secret")
 
 class LoginRequest(BaseModel):
     email: str
@@ -31,7 +33,7 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
     """
     {
         func   : login
-        desc   : Xác thực email/mật khẩu bằng bcrypt và trả về JWT chứa vai trò
+        desc   : Xác thực email/mật khẩu bằng bcrypt thời gian hằng và trả về JWT chứa vai trò
         input  : payload (LoginRequest), db (Session)
         output : TokenResponse
         loop   : 0 loops
@@ -39,7 +41,9 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
     }
     """
     user = db.query(UserORM).filter_by(email=payload.email).first()
-    if not user or not verify_password(payload.password, user.hashed_password):
+    target_hash = user.hashed_password if user else _DUMMY_BCRYPT_HASH
+    password_ok = verify_password(payload.password, target_hash)
+    if not user or not password_ok:
         raise HTTPException(status_code=401, detail="Email hoặc mật khẩu không chính xác")
 
     token = create_access_token(user.email, user.role, settings)
