@@ -2,6 +2,7 @@
 
 [![CI/CD Pipeline](https://github.com/minhdong-04/realtime-fraud-risk-ai/actions/workflows/test.yml/badge.svg)](https://github.com/minhdong-04/realtime-fraud-risk-ai/actions/workflows/test.yml)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24865910.svg)](https://doi.org/10.5281/zenodo.24865910)
+[![PyPI](https://img.shields.io/pypi/v/sentinelrisk-core.svg)](https://pypi.org/project/sentinelrisk-core/)
 [![ORCID](https://img.shields.io/badge/ORCID-0009--0002--0608--8608-A6CE39?logo=orcid&logoColor=white)](https://orcid.org/0009-0002-0608-8608)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
 [![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](backend/requirements.txt)
@@ -33,11 +34,16 @@ flowchart LR
     FS --> Risk["Hybrid Risk Engine\nXGBoost + Platt Calibration\n+ Isolation Forest + BR-01..BR-12"]
     Risk --> SHAP["SHAP TreeExplainer\n(Top-10 Feature Attributions)"]
     Risk -. "BR-08 Shadow Eval" .-> Shadow["Challenger Candidate\n(v1.1.0-candidate)"]
-    Risk --> DB[("PostgreSQL / Alembic\n9-Table Schema + Audit Trail")]
+    Risk --> DB[("PostgreSQL / Alembic\n10-Table Schema + Audit Trail")]
     SHAP --> DB
     DB --> WS["FastAPI REST + JWT WebSocket"]
     WS --> UI["Next.js 16.5 HITL Workspace\nAnalyst • Manager • ML Engineer"]
 ```
+
+### Architecture Trade-offs & Scale-Out Path (Why Redis + Kafka, Not Spark)
+- **Online Scoring (`< 1 ms`):** SentinelRisk AI intentionally uses **FastAPI + Redis + `aiokafka`** instead of **Spark Structured Streaming**. Spark's micro-batch execution adds `100–500 ms` latency and multi-GB JVM overhead, which would erase our verified **`0.44 ms` p95** single-transaction SLA.
+- **Offline Benchmark & Training (`3.65M` rows):** At single-node scale (`< 10 GB` Parquet), vectorized Python/NumPy/XGBoost completes the entire 7-model benchmark in **`174.8 s`** without JVM startup or shuffle overhead.
+- **When to Scale Out (`> 50M` rows/day or `> 10k` TPS):** Add **PySpark** strictly for distributed *offline* feature backfill (`Window.partitionBy(entity).orderBy(ts)`) and **Apache Flink** for *online* stateful event-time streaming—sharing the exact 16-feature contract in `sentinelrisk-core` to keep zero training–serving skew.
 
 ---
 
@@ -114,16 +120,16 @@ docker compose --profile streaming up -d          # optional: Kafka + Scoring Wo
 ```
 
 ### Standalone Python Library (`sentinelrisk-core`)
-Need only the leakage-free ML primitives without the web stack? Install the zero-framework package in [`packages/sentinelrisk-core/`](packages/sentinelrisk-core/README.md) (`CausalOnlineFeatureBuilder`, `LeakageGuard`, `PlattCalibrator`, `CostSensitiveThresholdOptimizer`):
+Need only the leakage-free ML primitives without the web stack? Install the zero-framework package directly from **[PyPI](https://pypi.org/project/sentinelrisk-core/)** (source in [`packages/sentinelrisk-core/`](packages/sentinelrisk-core/README.md)):
 
 ```bash
-pip install ./packages/sentinelrisk-core
-# Or build sdist/wheel for PyPI: python -m build packages/sentinelrisk-core && twine check packages/sentinelrisk-core/dist/*
+pip install sentinelrisk-core
+# Or editable from source: pip install -e ./packages/sentinelrisk-core
 ```
 
 ### Reproducing Benchmarks & Automated Quality Gates
 ```bash
-# Run full test suite (135 tests + sentinelrisk-core unit tests, <300 lines/file)
+# Run full test suite (148 PyTest checks incl. sentinelrisk-core & <300 lines/file gate)
 python -m pytest tests/ packages/sentinelrisk-core/tests -q
 
 # Re-run full 3.65M-row scientific benchmark & charts (after placing Kaggle datasets in data/raw/)
@@ -158,7 +164,7 @@ python scripts/run_scientific_benchmark.py && python scripts/plot_scientific_ben
 │   └── sentinelrisk-core/ # Standalone PyPI-ready Python library (CausalFeatures, LeakageGuard, Platt, CostOpt)
 ├── notebooks/             # 01–07 real-data experiment notebooks (ULB, IEEE-CIS, PaySim)
 ├── scripts/               # Reproducible pipeline, scientific benchmark & plotting scripts
-├── tests/                 # 135 PyTest checks (unit, ML leakage contracts, RBAC, rules, retrain, standards)
+├── tests/                 # 148 PyTest checks (unit, ML leakage contracts, RBAC, rules, retrain, standards)
 ├── assets/                # Verified UI screenshots & publication-grade benchmark figures
 ├── start.bat              # 1-click Windows launcher (Local, Docker Compose, Test Suite)
 ├── CITATION.cff           # Machine-readable citation metadata (GitHub Cite & Zenodo DOI)
