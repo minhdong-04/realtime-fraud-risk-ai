@@ -176,8 +176,7 @@ python scripts/run_scientific_benchmark.py && python scripts/plot_scientific_ben
 ```text
 .
 ├── .github/
-│   ├── dependabot.yml     # Automated weekly dependency updates (pip, npm, GitHub Actions)
-│   └── workflows/         # CI (Backend, Docker non-root smoke test, Frontend, Security) & PyPI OIDC
+│   └── workflows/         # CI (Backend, Docker non-root smoke test, Frontend, gitleaks/audit) & PyPI OIDC
 ├── backend/
 │   ├── apps/api/          # FastAPI routers (auth, transactions, cases, models, rules, analytics, ws, /docs)
 │   ├── apps/worker/       # OutboxPublisher, FeatureConsumer & ScoringConsumer (aiokafka)
