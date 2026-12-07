@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sentinelrisk-core"
+version = "0.1.0"
+description = "Leakage-free causal online fraud features, temporal leakage guard, Platt probability calibration, and cost-sensitive thresholding."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [{ name = "Phan Vo Minh Dong" }]
+keywords = ["fraud-detection", "fintech", "data-leakage", "calibration", "mlops", "risk-scoring"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "numpy>=1.24,<3",
+    "scikit-learn>=1.4,<2",
+]
+
+[project.urls]
+Homepage = "https://github.com/minhdong-04/realtime-fraud-risk-ai"
+Repository = "https://github.com/minhdong-04/realtime-fraud-risk-ai"
+DOI = "https://doi.org/10.5281/zenodo.2486591"
+
+[tool.setuptools.packages.find]
+where = ["src"]

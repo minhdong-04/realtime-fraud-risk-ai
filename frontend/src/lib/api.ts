@@ -7,12 +7,15 @@
 
 import {
   AnalystDecision,
+  BusinessRule,
   DashboardMetrics,
   DriftMetrics,
+  FeedbackSummary,
   FraudCase,
   LatencyMetrics,
   ModelVersion,
   PaginatedFraudCases,
+  RetrainResult,
   ShadowComparison,
 } from "@/types/fraud.types";
 
@@ -135,4 +138,50 @@ export async function rollbackModelVersion(version: string): Promise<void> {
 
 export async function toggleShadowMode(version: string): Promise<void> {
   await apiFetch(`${API_BASE_URL}/models/${version}/shadow`, { method: "POST" });
+}
+
+/** Lấy danh sách quy tắc rủi ro cấu hình động. */
+export async function fetchBusinessRules(): Promise<BusinessRule[]> {
+  const res = await apiFetch(`${API_BASE_URL}/rules`);
+  return await res.json();
+}
+
+/** Tạo mới một quy tắc rủi ro động. */
+export async function createBusinessRule(payload: {
+  name: string;
+  field: string;
+  operator: string;
+  threshold: number;
+  action: "FORCE_HIGH" | "ADD_SCORE";
+  score_delta: number;
+  enabled: boolean;
+}): Promise<BusinessRule> {
+  const res = await apiFetch(`${API_BASE_URL}/rules`, { method: "POST", body: JSON.stringify(payload) });
+  return await res.json();
+}
+
+/** Cập nhật trạng thái bật/tắt hoặc ngưỡng của một quy tắc rủi ro động. */
+export async function updateBusinessRule(
+  ruleId: string,
+  payload: { enabled?: boolean; threshold?: number; score_delta?: number }
+): Promise<BusinessRule> {
+  const res = await apiFetch(`${API_BASE_URL}/rules/${ruleId}`, { method: "PATCH", body: JSON.stringify(payload) });
+  return await res.json();
+}
+
+/** Xóa một quy tắc rủi ro động khỏi hệ thống. */
+export async function deleteBusinessRule(ruleId: string): Promise<void> {
+  await apiFetch(`${API_BASE_URL}/rules/${ruleId}`, { method: "DELETE" });
+}
+
+/** Lấy thống kê nhãn thẩm định sẵn sàng cho vòng huấn luyện lại mô hình. */
+export async function fetchFeedbackSummary(): Promise<FeedbackSummary> {
+  const res = await apiFetch(`${API_BASE_URL}/models/feedback-summary`);
+  return await res.json();
+}
+
+/** Kích hoạt vòng huấn luyện lại XGBoost Candidate từ nhãn phản hồi của thẩm định viên. */
+export async function retrainModelFromFeedback(): Promise<RetrainResult> {
+  const res = await apiFetch(`${API_BASE_URL}/models/retrain`, { method: "POST" });
+  return await res.json();
 }

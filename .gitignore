@@ -5,6 +5,7 @@
 
 # Du lieu & artifact nang (tai dataset theo README)
 data/
+backend/ml/artifacts/generated/
 *.db
 *.sqlite
 mlflow.db
@@ -21,12 +22,16 @@ node_modules/
 .next/
 *.tsbuildinfo
 
-# Scratch & tai lieu noi bo: chi giu README.md
+# Scratch & tai lieu noi bo: chi giu README.md va package README
 scratch/
 .agents/
 *.md
 !README.md
+!packages/sentinelrisk-core/README.md
 docs/
+dist/
+build/
+*.egg-info/
 
 # IDE / OS
 .idea/

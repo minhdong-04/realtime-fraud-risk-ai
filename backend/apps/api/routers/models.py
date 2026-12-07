@@ -16,6 +16,7 @@ from backend.infrastructure.db.models.orm_models import ModelPredictionORM, Mode
 from backend.infrastructure.db.repositories.postgres_model_repository import PostgresModelRepository
 from backend.infrastructure.db.session import get_db
 from backend.ml.inference.model_loader import get_model_metadata, set_active_model_version
+from backend.services.feedback_retrain_service import FeedbackRetrainService
 
 router = APIRouter(prefix="/api/v1/models", tags=["Models"])
 
@@ -191,6 +192,28 @@ def _switch_production_atomic(db: Session, version: str, *, clear_shadow: bool) 
         raise
 
     set_active_model_version(version)
+
+
+@router.get("/feedback-summary")
+def get_feedback_summary(
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    """Thống kê số lượng nhãn thẩm định của chuyên viên sẵn sàng cho vòng huấn luyện lại."""
+    return FeedbackRetrainService(db).get_feedback_summary()
+
+
+@router.post("/retrain", status_code=201)
+def retrain_from_feedback(
+    db: Session = Depends(get_db),
+    current_user=Depends(roles_required("ML_ENGINEER")),
+):
+    """Huấn luyện phiên bản mô hình ứng viên mới từ nhãn thẩm định thực tế (Closed-loop Active Learning)."""
+    actor_id = str(getattr(current_user, "id", None) or getattr(current_user, "email", "unknown"))
+    try:
+        return FeedbackRetrainService(db).retrain_candidate(actor_id=actor_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @router.post("/{version}/promote")

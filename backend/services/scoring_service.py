@@ -25,6 +25,7 @@ from backend.infrastructure.db.models.orm_models import (
 from backend.ml.features.feature_vector import build_feature_vector, extract_online_features
 from backend.ml.inference.risk_engine import RiskEngine
 from backend.ml.inference.shap_explainer import generate_shap_explanation
+from backend.services.rule_engine_service import RuleEngineService
 
 logger = logging.getLogger(__name__)
 _shadow_engines: dict[str, RiskEngine] = {}
@@ -126,11 +127,16 @@ class ScoringService:
             feature_vector = build_feature_vector(features_dict)
             is_new_device = bool(features_dict["new_device_flag"])
 
-            # 2. Đánh giá rủi ro qua Champion Risk Engine
+            # 2. Đánh giá rủi ro qua Champion Risk Engine + Bộ quy tắc rủi ro động
             fraud_proba, anomaly_score, risk_score = self._engine.evaluate(
                 features=feature_vector,
                 amount=amount,
                 is_new_device=is_new_device,
+            )
+            risk_score, _ = RuleEngineService(self._db).evaluate_active_rules(
+                risk_score=risk_score,
+                amount=amount,
+                features=features_dict,
             )
             active_sup = self._engine._active_supervised()
 

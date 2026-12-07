@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
 from backend.apps.api.middleware.latency_tracker import LatencyTrackerMiddleware
 from backend.apps.api.middleware.rate_limit_middleware import RateLimitMiddleware
 from backend.apps.api.routers import (
-    analytics, auth, fraud_cases, internal_scoring, metrics, models, transactions, websocket,
+    analytics, auth, fraud_cases, internal_scoring, metrics, models, rules, transactions, websocket,
 )
 from backend.core.settings import settings
 from backend.domain.exceptions import DomainError, ScoringError
@@ -32,7 +32,7 @@ async def lifespan(_app: FastAPI):
 _is_prod = settings.app_env == "production"
 app = FastAPI(
     title="Real-Time Fraud & Transaction Risk Detection Platform API",
-    version="2.0.0",
+    version="2.1.0",
     description="Hệ thống chấm điểm rủi ro giao dịch real-time, Explainable AI (SHAP) và giao diện kiểm duyệt Fraud Analyst.",
     lifespan=lifespan,
     docs_url=None if _is_prod else "/docs",
@@ -84,6 +84,7 @@ app.include_router(auth.router)
 app.include_router(transactions.router)
 app.include_router(fraud_cases.router)
 app.include_router(models.router)
+app.include_router(rules.router)
 app.include_router(analytics.router)
 app.include_router(websocket.router)
 app.include_router(metrics.router)
@@ -95,7 +96,7 @@ def health_check():
     """Kiểm tra trạng thái hoạt động, phiên bản mô hình champion và số đặc trưng online."""
     return {
         "status": "HEALTHY",
-        "version": "2.0.0",
+        "version": "2.1.0",
         "active_model_version": get_active_model_version(),
         "features_count": len(FEATURE_NAMES),
     }

@@ -145,3 +145,65 @@ export interface ShadowComparison {
   readonly champion_high_count: number;
   readonly shadow_high_count: number;
 }
+
+export interface BusinessRule {
+  readonly id: string;
+  readonly name: string;
+  readonly field: string;
+  readonly operator: string;
+  readonly threshold: number;
+  readonly action: "FORCE_HIGH" | "ADD_SCORE";
+  readonly score_delta: number;
+  readonly enabled: boolean;
+  readonly updated_by?: string | null;
+  readonly created_at: string;
+}
+
+export interface FeedbackSummary {
+  readonly total_labels: number;
+  readonly fraud_labels: number;
+  readonly legitimate_labels: number;
+  readonly min_required_per_class: number;
+  readonly ready_for_retrain: boolean;
+}
+
+export interface RetrainResult {
+  readonly version: string;
+  readonly status: string;
+  readonly is_shadow: boolean;
+  readonly labels_used: number;
+  readonly pr_auc: number;
+  readonly brier_score: number;
+  readonly expected_cost: number;
+}
+
+export interface BusinessRule {
+  readonly id: string;
+  readonly name: string;
+  readonly field: string;
+  readonly operator: string;
+  readonly threshold: number;
+  readonly action: "FORCE_HIGH" | "ADD_SCORE";
+  readonly score_delta: number;
+  readonly enabled: boolean;
+  readonly updated_by?: string | null;
+  readonly created_at: string;
+  readonly updated_at: string;
+}
+
+export interface FeedbackSummary {
+  readonly total_labels: number;
+  readonly fraud_labels: number;
+  readonly legitimate_labels: number;
+  readonly min_required_per_class: number;
+  readonly ready_for_retrain: boolean;
+}
+
+export interface RetrainResult {
+  readonly version: string;
+  readonly status: string;
+  readonly is_shadow: boolean;
+  readonly labels_used: number;
+  readonly pr_auc: number;
+  readonly brier_score: number;
+}

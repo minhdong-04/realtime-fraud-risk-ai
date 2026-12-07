@@ -25,9 +25,11 @@ _SYNC_TTL_SECONDS = 2.0
 _ACTIVE_VER_KEY = "ml:active_model_version"
 
 ARTIFACTS_DIR = os.path.join(os.path.dirname(__file__), "..", "artifacts")
+GENERATED_ARTIFACTS_DIR = os.path.join(ARTIFACTS_DIR, "generated")
 DEFAULT_XGB_PATH = os.path.join(ARTIFACTS_DIR, "xgboost_hybrid_v1.0.0.joblib")
 IF_PATH = os.path.join(ARTIFACTS_DIR, "isolation_forest_v1.0.0.joblib")
 METADATA_PATH = os.path.join(ARTIFACTS_DIR, "metadata.json")
+_runtime_platt: dict[str, tuple[float, float]] = {}
 
 
 def _load_joblib_safe(path: str) -> Any:
@@ -110,19 +112,33 @@ def set_active_model_version(version: str) -> None:
     load_xgboost_model(version)
 
 
+def register_trained_model(version: str, model: Any, platt_a: float = 1.0, platt_b: float = 0.0) -> str:
+    """Lưu binary XGBoost của phiên bản mới sinh vào artifacts/generated và nạp ngay vào cache."""
+    import joblib
+
+    _ensure_models_loaded()
+    os.makedirs(GENERATED_ARTIFACTS_DIR, exist_ok=True)
+    path = os.path.join(GENERATED_ARTIFACTS_DIR, f"xgboost_hybrid_{version}.joblib")
+    joblib.dump(model, path)
+    _xgb_cache[version] = model
+    _runtime_platt[version] = (float(platt_a), float(platt_b))
+    return path
+
+
 def load_xgboost_model(version: str | None = None) -> Any:
-    """Trả về XGBoost model theo phiên bản (nạp file riêng nếu tồn tại, fallback champion gốc)."""
+    """Trả về XGBoost model theo phiên bản (ưu tiên artifacts/generated rồi artifacts/, fallback champion gốc)."""
     _ensure_models_loaded()
     target = version or _active_version
     if target in _xgb_cache:
         return _xgb_cache[target]
 
-    versioned_path = os.path.join(ARTIFACTS_DIR, f"xgboost_hybrid_{target}.joblib")
-    model = _load_joblib_safe(versioned_path)
-    if model is not None:
-        _xgb_cache[target] = model
-        logger.info("Da load XGBoost model phien ban %s tu %s", target, versioned_path)
-        return model
+    for folder in (GENERATED_ARTIFACTS_DIR, ARTIFACTS_DIR):
+        versioned_path = os.path.join(folder, f"xgboost_hybrid_{target}.joblib")
+        model = _load_joblib_safe(versioned_path)
+        if model is not None:
+            _xgb_cache[target] = model
+            logger.info("Da load XGBoost model phien ban %s tu %s", target, versioned_path)
+            return model
 
     # shortcut: falls back to v1.0.0 binary for ad-hoc registry versions without a joblib file, train and save xgboost_hybrid_<version>.joblib when shipping a new production model family
     return _xgb_cache.get("v1.0.0")
@@ -132,6 +148,8 @@ def load_platt_params(version: str | None = None) -> tuple[float, float]:
     """Trả về cặp tham số Platt Scaling (a, b) cho phiên bản chỉ định (mặc định 1.0, 0.0)."""
     _ensure_models_loaded()
     target = version or _active_version
+    if target in _runtime_platt:
+        return _runtime_platt[target]
     versions_map = _metadata_cache.get("versions", {})
     if isinstance(versions_map, dict) and target in versions_map:
         entry = versions_map[target]

@@ -9,7 +9,7 @@
 
 **An open-source, leakage-free real-time financial fraud detection platform and reproducible ML benchmark.** Most public fraud-detection repositories stop at static notebooks that leak future information (random train/test splits or post-transaction balances) and omit calibration, serving latency, and analyst workflows. **SentinelRisk AI (`v2.0.0`)** delivers sub-millisecond causal online scoring, Platt probability calibration, cost-sensitive thresholding, per-transaction SHAP explanations, shadow deployments, and a Next.js 16.5 Human-in-the-Loop (HITL) workspace—empirically benchmarked across **3.65M real transactions** (ULB CreditCard, IEEE-CIS, PaySim).
 
-> **Tóm tắt (Tiếng Việt):** **SentinelRisk AI (`v2.0.0`)** là nền tảng phát hiện gian lận tài chính thời gian thực mã nguồn mở (MIT, lưu trữ học thuật qua [Zenodo DOI `10.5281/zenodo.2486591`](https://doi.org/10.5281/zenodo.2486591)) kết hợp **16 đặc trưng nhân quả chống rò rỉ dữ liệu**, mô hình lai **XGBoost + Platt Calibration + Isolation Forest**, giải thích **SHAP TreeExplainer**, kiểm thử **Shadow Deployment (BR-08)**, backend **FastAPI / PostgreSQL / Redis / Kafka** và giao diện thẩm định **Next.js 16.5**. Dự án đi kèm bộ benchmark khoa học tái lập trên **3,65 triệu giao dịch thật** (ULB, IEEE-CIS, PaySim) chứng minh định lượng tác động của rò rỉ dữ liệu, hiệu chỉnh xác suất và độ trễ suy luận `< 1 ms`.
+> **Tóm tắt (Tiếng Việt):** **SentinelRisk AI (`v2.1.0`)** là nền tảng phát hiện gian lận tài chính thời gian thực mã nguồn mở (MIT, lưu trữ học thuật qua [Zenodo DOI `10.5281/zenodo.2486591`](https://doi.org/10.5281/zenodo.2486591)) kết hợp **16 đặc trưng nhân quả chống rò rỉ dữ liệu**, mô hình lai **XGBoost + Platt Calibration + Isolation Forest**, giải thích **SHAP TreeExplainer**, **Quy tắc rủi ro động không cần sửa code**, **vòng lặp học lại từ phản hồi thẩm định**, kiểm thử **Shadow Deployment (BR-08)**, gói Python độc lập [`sentinelrisk-core`](packages/sentinelrisk-core/README.md) và giao diện **Next.js 16.5**. Dự án đi kèm bộ benchmark khoa học tái lập trên **3,65 triệu giao dịch thật** (ULB, IEEE-CIS, PaySim) chứng minh định lượng tác động của rò rỉ dữ liệu, hiệu chỉnh xác suất và độ trễ suy luận `< 1 ms`.
 
 ---
 
@@ -113,10 +113,18 @@ docker compose --profile monitoring up -d         # optional: Prometheus + Grafa
 docker compose --profile streaming up -d          # optional: Kafka + Scoring Worker
 ```
 
+### Standalone Python Library (`sentinelrisk-core`)
+Need only the leakage-free ML primitives without the web stack? Install the zero-framework package in [`packages/sentinelrisk-core/`](packages/sentinelrisk-core/README.md) (`CausalOnlineFeatureBuilder`, `LeakageGuard`, `PlattCalibrator`, `CostSensitiveThresholdOptimizer`):
+
+```bash
+pip install ./packages/sentinelrisk-core
+# Or build sdist/wheel for PyPI: python -m build packages/sentinelrisk-core && twine check packages/sentinelrisk-core/dist/*
+```
+
 ### Reproducing Benchmarks & Automated Quality Gates
 ```bash
-# Run full test suite (133+ tests: unit, ML leakage contracts, RBAC, API integration, <300 lines/file)
-python -m pytest tests/ -v
+# Run full test suite (135 tests + sentinelrisk-core unit tests, <300 lines/file)
+python -m pytest tests/ packages/sentinelrisk-core/tests -q
 
 # Re-run full 3.65M-row scientific benchmark & charts (after placing Kaggle datasets in data/raw/)
 python scripts/run_full_pipeline.py
@@ -128,9 +136,9 @@ python scripts/run_scientific_benchmark.py && python scripts/plot_scientific_ben
 ## Business Rules & Security Hardening
 
 - **BR-01 (HITL Sovereignty):** AI never auto-locks accounts; all legal/blocking actions require authenticated Analyst review.
-- **BR-02 / BR-03 (Risk Policy):** `LOW (<30)`, `MEDIUM (30–69)`, `HIGH (≥70)`; transactions `> 10,000,000 VND` on a new device force `HIGH`.
+- **BR-02 / BR-03 & Dynamic Rule Engine:** `LOW (<30)`, `MEDIUM (30–69)`, `HIGH (≥70)`; plus UI-configurable allowlisted risk rules (`/api/v1/rules`, zero `eval()`, RBAC + immutable audit trail) evaluated live alongside the ML engine.
 - **BR-04 / BR-05 (Case Integrity & Idempotency):** `HIGH` transactions auto-create cases; duplicate `transaction_id` returns HTTP `409 Conflict`.
-- **BR-08 / BR-09 / BR-10 (MLOps & Compliance):** Live Champion vs Shadow scoring comparison, one-click model rollback, and immutable audit logs.
+- **BR-08 / BR-09 / BR-10 & Closed-Loop Active Learning:** Live Champion vs Shadow scoring comparison, one-click model rollback, immutable audit logs, and `/api/v1/models/retrain` to train calibrated `Candidate` models directly from verified Analyst labels (`fraud_labels`).
 - **Security:** `bcrypt` password verification, strict RBAC (`ANALYST` / `MANAGER` / `ML_ENGINEER`), JWT-authenticated WebSocket (`/ws/fraud-cases`), `X-Frame-Options: DENY` + `nosniff` + `Cache-Control: no-store` headers, non-root Docker containers (`read_only`, `cap_drop: ALL`, `internal_net`), and fail-closed startup in `staging`/`production` without explicit secrets.
 
 ---
@@ -140,16 +148,19 @@ python scripts/run_scientific_benchmark.py && python scripts/plot_scientific_ben
 ```text
 .
 ├── backend/
-│   ├── apps/api/          # FastAPI routers, schemas, JWT/RBAC dependencies & security middleware
+│   ├── apps/api/          # FastAPI routers (auth, transactions, cases, models, rules, analytics, ws)
 │   ├── domain/            # Zero-dependency entities, value objects, policies & repository interfaces
 │   ├── ml/                # 16 causal features, XGBoost/IsoForest strategies, Platt calibration, SHAP, artifacts
-│   ├── infrastructure/    # SQLAlchemy ORM, Alembic (9-table DDL), Redis feature store, Kafka consumer
-│   └── services/          # Transaction, Scoring, FraudCase, Analytics & ModelRegistry services
+│   ├── infrastructure/    # SQLAlchemy ORM, Alembic (10-table DDL), Redis feature store, Kafka consumer
+│   └── services/          # Transaction, Scoring, FraudCase, RuleEngine, FeedbackRetrain & Analytics services
 ├── frontend/              # Next.js 16.5 (App Router, standalone build, TypeScript, Tailwind, Recharts)
+├── packages/
+│   └── sentinelrisk-core/ # Standalone PyPI-ready Python library (CausalFeatures, LeakageGuard, Platt, CostOpt)
 ├── notebooks/             # 01–07 real-data experiment notebooks (ULB, IEEE-CIS, PaySim)
 ├── scripts/               # Reproducible pipeline, scientific benchmark & plotting scripts
-├── tests/                 # PyTest suite (unit, ML leakage contracts, security/RBAC, integration, standards)
+├── tests/                 # 135 PyTest checks (unit, ML leakage contracts, RBAC, rules, retrain, standards)
 ├── assets/                # Verified UI screenshots & publication-grade benchmark figures
+├── start.bat              # 1-click Windows launcher (Local, Docker Compose, Test Suite)
 ├── CITATION.cff           # Machine-readable citation metadata (GitHub Cite & Zenodo DOI)
 ├── Dockerfile.backend     # Multi-stage non-root Python 3.12 runtime
 └── docker-compose.yml     # Hardened multi-network compose with optional monitoring/streaming profiles
@@ -167,7 +178,7 @@ python scripts/run_scientific_benchmark.py && python scripts/plot_scientific_ben
 @software{phan2026sentinelrisk,
   author  = {Phan, V{\~o} Minh {\DJ}{\^o}ng},
   title   = {SentinelRisk AI: Real-Time Leakage-Free Fraud \& Transaction Risk Detection Platform},
-  version = {2.0.0},
+  version = {2.1.0},
   year    = {2026},
   doi     = {10.5281/zenodo.2486591},
   url     = {https://github.com/minhdong-04/realtime-fraud-risk-ai}

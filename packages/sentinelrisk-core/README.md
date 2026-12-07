@@ -1,0 +1,49 @@
+# sentinelrisk-core
+
+Lightweight, zero-web-framework Python toolkit extracted from **[SentinelRisk AI](https://github.com/minhdong-04/realtime-fraud-risk-ai)** (DOI [`10.5281/zenodo.2486591`](https://doi.org/10.5281/zenodo.2486591)) for building **leakage-free** financial fraud and risk models.
+
+## What's Included
+
+- **`CausalOnlineFeatureBuilder`** — Streaming 16-feature sliding-window (`5m / 1h / 24h / 30d`) causal extractor with $O(1)$ amortized updates (zero look-ahead leakage).
+- **`LeakageGuard`** — Automated guard catching chronological split overlap, banned post-outcome columns (e.g., PaySim `newbalanceOrig`), and near-target proxy leakage.
+- **`PlattCalibrator` & `compute_ece`** — Logit-space Platt probability calibration, Brier score, and Expected Calibration Error (ECE).
+- **`CostSensitiveThresholdOptimizer`** — Asymmetric business-cost threshold optimization ($C_{\text{FN}}, C_{\text{FP}}$).
+
+## Quickstart
+
+```python
+import numpy as np
+from sentinelrisk_core import (
+    CausalOnlineFeatureBuilder,
+    CostSensitiveThresholdOptimizer,
+    LeakageGuard,
+    PlattCalibrator,
+    compute_ece,
+)
+
+# 1. Extract strictly causal online features
+builder = CausalOnlineFeatureBuilder()
+f1 = builder.process(account_id="ACC-1", timestamp=1000.0, amount=150_000.0, merchant_id="M1", device_id="D1")
+f2 = builder.process(account_id="ACC-1", timestamp=1120.0, amount=12_000_000.0, merchant_id="M2", device_id="D2")
+
+# 2. Enforce leakage-free temporal splits & pre-transaction columns
+LeakageGuard.assert_chronological_splits(train_ts=[1, 2, 3], val_ts=[4, 5], test_ts=[6, 7])
+LeakageGuard.assert_no_post_outcome_columns(["amount", "oldbalanceOrg", "txn_count_5m"])
+
+# 3. Calibrate probabilities & optimize asymmetric business cost
+cal = PlattCalibrator().fit(y_val, raw_val_proba)
+cal_proba = cal.predict_proba(raw_test_proba)
+ece = compute_ece(y_test, cal_proba)
+
+opt = CostSensitiveThresholdOptimizer(cost_fn=100.0, cost_fp=1.0).fit(y_val, cal.predict_proba(raw_val_proba))
+print(opt.optimal_threshold_, opt.cost_reduction_pct(y_test, cal_proba))
+```
+
+## Build & Publish (PyPI)
+
+```bash
+cd packages/sentinelrisk-core
+python -m build
+twine check dist/*
+twine upload dist/*
+```
