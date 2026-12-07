@@ -8,6 +8,7 @@ backend/**/__pycache__/
 backend/**/*.py[cod]
 backend/scripts/
 backend/requirements-test.txt
+backend/ml/artifacts/generated/
 **/.env
 **/.env.*
 **/*.db

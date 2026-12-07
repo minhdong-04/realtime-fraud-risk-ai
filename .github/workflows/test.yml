@@ -107,3 +107,37 @@ jobs:
       - name: Build Next.js 16 Application (Turbopack)
         working-directory: ./frontend
         run: npm run build
+
+  docker-build:
+    name: Docker Multi-Stage Build & Container Smoke Test
+    runs-on: ubuntu-latest
+    env:
+      POSTGRES_PASSWORD: ci_postgres_password_secure
+      REDIS_PASSWORD: ci_redis_password_secure
+      JWT_SECRET: ci-production-jwt-secret-key-32-bytes-minimum
+      INTERNAL_API_KEY: ci-internal-api-key-secure
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+
+      - name: Validate Compose Config & Build Images
+        run: |
+          docker compose config -q
+          docker compose build backend frontend
+
+      - name: Smoke Test Hardened Non-Root Read-Only Containers
+        run: |
+          BACKEND_IMG=$(docker compose config --images | grep -E 'backend' | head -n1)
+          FRONTEND_IMG=$(docker compose config --images | grep -E 'frontend' | head -n1)
+          docker run --rm --read-only --tmpfs /tmp:size=64m --tmpfs /app/generated_artifacts:uid=10001,gid=10001,size=16m \
+            -e APP_ENV=production \
+            -e DATABASE_URL=sqlite:////tmp/smoke.db \
+            -e JWT_SECRET="$JWT_SECRET" \
+            -e INTERNAL_API_KEY="$INTERNAL_API_KEY" \
+            -e DEMO_PASSWORD=CiSmokePassword123! \
+            "$BACKEND_IMG" \
+            sh -c "alembic -c backend/alembic.ini upgrade head && python -m backend.apps.api.bootstrap && python -c 'from backend.apps.api.main import app; assert app.version == \"2.1.1\"; print(\"Backend container OK:\", app.version)'"
+          docker run --rm --read-only --tmpfs /tmp:size=32m \
+            "$FRONTEND_IMG" \
+            node -e "const fs=require('fs'); if (!fs.existsSync('/app/server.js')) process.exit(1); console.log('Frontend container OK');"
