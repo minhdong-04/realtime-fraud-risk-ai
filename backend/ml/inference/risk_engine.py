@@ -48,9 +48,10 @@ class RiskEngine:
         supervised_model: FraudModelStrategy | None = None,
         anomaly_model: FraudModelStrategy | None = None,
         policy: RiskThresholdPolicy | None = None,
-        alpha: float = 0.7,
-        beta: float = 0.3,
+        alpha: float = 1.0,
+        beta: float = 0.0,
         version: str | None = None,
+        anomaly_high_threshold: float = 0.85,
     ) -> None:
         self._custom_supervised = supervised_model is not None
         self._fixed_version = version
@@ -63,7 +64,7 @@ class RiskEngine:
                 model=load_xgboost_model(ver), version=ver, platt_a=pa, platt_b=pb
             )
         self._anomaly = anomaly_model or IsolationForestStrategy(model=load_isolation_forest_model())
-        self._policy = policy or RiskThresholdPolicy()
+        self._policy = policy or RiskThresholdPolicy(anomaly_high_threshold=anomaly_high_threshold)
         self._alpha = alpha
         self._beta = beta
 
@@ -107,5 +108,6 @@ class RiskEngine:
             score=numeric_score,
             amount=amount,
             is_new_device=is_new_device,
+            anomaly_score=anomaly_score,
         )
         return fraud_proba, anomaly_score, RiskScore(value=numeric_score, level=level)

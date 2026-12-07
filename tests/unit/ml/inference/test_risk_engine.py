@@ -69,3 +69,35 @@ class TestRiskEngine:
         """UT-RE-11: Trọng số alpha + beta = 1.0"""
         score = compute_hybrid_score(fraud_proba=0.5, anomaly_score=0.5, alpha=0.7, beta=0.3)
         assert score == 50
+
+    def test_ut_re_12_calibrated_primary_no_linear_blend_distortion(self):
+        """UT-RE-12: RiskEngine mặc định giữ nguyên xác suất hiệu chỉnh (alpha=1.0, beta=0.0) không bị lệch bởi IsoForest."""
+        from backend.ml.models.isolation_forest_model import IsolationForestStrategy
+        from backend.ml.models.xgboost_model import XGBoostStrategy
+
+        sup = XGBoostStrategy(model=None)
+        setattr(sup, "predict_proba", lambda x: 0.10)
+        iso = IsolationForestStrategy(model=None)
+        setattr(iso, "get_anomaly_score", lambda x: 0.60)
+        engine = RiskEngine(supervised_model=sup, anomaly_model=iso)
+
+        prob, anom, risk = engine.evaluate({"amount": 200_000.0}, amount=200_000.0, is_new_device=False)
+        assert prob == 0.10 and anom == 0.60
+        assert risk.value == 10
+        assert risk.level == RiskLevel.LOW
+
+    def test_ut_re_13_auxiliary_novelty_channel_escalates_zero_day(self):
+        """UT-RE-13: Kênh phụ Isolation Forest nâng mức rủi ro HIGH khi anomaly_score >= 0.85 mà không làm sai lệch xác suất."""
+        from backend.ml.models.isolation_forest_model import IsolationForestStrategy
+        from backend.ml.models.xgboost_model import XGBoostStrategy
+
+        sup = XGBoostStrategy(model=None)
+        setattr(sup, "predict_proba", lambda x: 0.10)
+        iso = IsolationForestStrategy(model=None)
+        setattr(iso, "get_anomaly_score", lambda x: 0.90)
+        engine = RiskEngine(supervised_model=sup, anomaly_model=iso)
+
+        prob, anom, risk = engine.evaluate({"amount": 200_000.0}, amount=200_000.0, is_new_device=False)
+        assert prob == 0.10 and anom == 0.90
+        assert risk.value == 10
+        assert risk.level == RiskLevel.HIGH

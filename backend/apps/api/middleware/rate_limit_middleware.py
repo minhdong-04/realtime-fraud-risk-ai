@@ -6,6 +6,7 @@
 """
 
 import hashlib
+import os
 from fastapi import Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware
 
@@ -14,7 +15,8 @@ from backend.core.settings import settings
 from backend.infrastructure.cache.rate_limiter import RateLimiter
 from backend.infrastructure.cache.redis_adapter import get_shared_redis_adapter
 
-rate_limiter = RateLimiter(cache_adapter=get_shared_redis_adapter(), max_requests=1000, window_seconds=60)
+_api_limit = max(1, int(os.getenv("RATE_LIMIT_MAX_REQUESTS", "1000")))
+rate_limiter = RateLimiter(cache_adapter=get_shared_redis_adapter(), max_requests=_api_limit, window_seconds=60)
 login_rate_limiter = RateLimiter(cache_adapter=get_shared_redis_adapter(), max_requests=60, window_seconds=60)
 
 

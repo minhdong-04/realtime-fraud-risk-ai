@@ -15,8 +15,9 @@ above.
 
 Notice on Third-Party Datasets & Bundled Pre-Trained Artifacts:
 Commercial licensing applies solely to the SentinelRisk AI software source
-code. Pre-trained model artifacts in backend/ml/artifacts/ were trained on
-public competition/research datasets (notably IEEE-CIS Fraud Detection on
-Kaggle, subject to non-commercial competition terms) and are provided strictly
-for academic research, benchmarking, and demonstration. Commercial deployments
-must retrain models on their own properly licensed data.
+code. Pre-trained model artifacts in backend/ml/artifacts/ were trained solely
+on IEEE-CIS Fraud Detection (not PaySim) and are provided strictly for academic
+research, benchmarking, and demonstration. Upstream dataset terms (including
+Kaggle competition terms and PaySim's CC BY-SA 4.0 ShareAlike clause) should be
+verified directly at source with legal counsel prior to any commercial use;
+commercial deployments must retrain models on their own properly licensed data.

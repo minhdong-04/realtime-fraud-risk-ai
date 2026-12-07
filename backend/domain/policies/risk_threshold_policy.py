@@ -22,31 +22,27 @@ class RiskThresholdPolicy:
         high_threshold: int = 70,
         medium_threshold: int = 30,
         amount_override_limit: float = 10_000_000.0,
+        anomaly_high_threshold: float = 0.85,
     ) -> None:
         self._high = high_threshold
         self._medium = medium_threshold
         self._amount_limit = amount_override_limit
+        self._anomaly_high = anomaly_high_threshold
 
     def determine_level(
         self,
         score: int,
         amount: float,
         is_new_device: bool,
+        anomaly_score: float = 0.0,
     ) -> RiskLevel:
-        """
-        {
-            func   : determine_level
-            desc   : Xác định RiskLevel từ điểm số với quy tắc nghiệp vụ override BR-03
-            input  : score (int) — điểm rủi ro 0-100 từ risk engine
-                     amount (float) — số tiền giao dịch
-                     is_new_device (bool) — cờ báo thiết bị mới chưa từng dùng
-            output : (RiskLevel) — LOW | MEDIUM | HIGH
-            loop   : 0 loops
-            note   : BR-03: amount > limit VÀ is_new_device -> force HIGH rủi ro dù score thấp
-        }
-        """
+        """Xác định RiskLevel từ điểm hiệu chỉnh, BR-03 override và kênh phụ dị thường (zero-day)."""
         # { rule BR-03: override nghiệp vụ cho giao dịch giá trị cao trên thiết bị mới }
         if amount > self._amount_limit and is_new_device:
+            return RiskLevel.HIGH
+
+        # { kênh phụ Isolation Forest: chỉ nâng HIGH khi vượt ngưỡng dị thường zero-day }
+        if anomaly_score >= self._anomaly_high:
             return RiskLevel.HIGH
 
         if score >= self._high:

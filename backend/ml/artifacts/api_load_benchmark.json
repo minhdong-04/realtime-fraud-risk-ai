@@ -1,0 +1,43 @@
+{
+  "generated_at": "2026-12-07T17:37:22Z",
+  "stack": "Docker Compose (FastAPI 1 worker + PostgreSQL 15 + Redis 7, non-root read-only)",
+  "hardware": {
+    "cpu": "12th Gen Intel(R) Core(TM) i7-12700H",
+    "logical_cores": 20,
+    "ram_gb": 15.7,
+    "os": "Windows 11",
+    "python": "3.12.10"
+  },
+  "config": {
+    "base_url": "http://127.0.0.1:8000",
+    "requests_per_endpoint": 2000,
+    "concurrency": 20,
+    "uvicorn_workers": 1
+  },
+  "endpoints": {
+    "POST /internal/v1/score": {
+      "requests": 2000,
+      "success": 2000,
+      "errors": 0,
+      "error_rate_pct": 0.0,
+      "p50_ms": 584.52,
+      "p95_ms": 829.92,
+      "p99_ms": 983.53,
+      "max_ms": 1256.57,
+      "elapsed_s": 60.09,
+      "throughput_tps": 33.3
+    },
+    "POST /api/v1/transactions": {
+      "requests": 2000,
+      "success": 2000,
+      "errors": 0,
+      "error_rate_pct": 0.0,
+      "p50_ms": 958.45,
+      "p95_ms": 2158.19,
+      "p99_ms": 2675.99,
+      "max_ms": 3540.28,
+      "elapsed_s": 113.88,
+      "throughput_tps": 17.6
+    }
+  }
+}

@@ -10,10 +10,10 @@
 
 **TL;DR:**
 - **What it is:** An open-source (`AGPL-3.0-only`) real-time financial fraud risk platform (`FastAPI + PostgreSQL + Redis + Kafka + Next.js 16.5`) and PyPI Python library (`pip install sentinelrisk-core`).
-- **What it proves:** Strictly chronological, leakage-free benchmarking across **3.65M transactions (2 anonymized real-world datasets: ULB, IEEE-CIS + 1 synthetic simulator: PaySim)**, pairing calibrated `XGBoost + Platt` (`0.44 ms` p95 CPU model inference; `54.05 ms` p95 end-to-end FastAPI scoring) with SHAP XAI, dynamic risk rules, and closed-loop analyst retraining.
+- **What it proves:** Strictly chronological, leakage-free benchmarking across **3.65M transactions (2 anonymized real-world datasets: ULB, IEEE-CIS + 1 synthetic simulator: PaySim)**, pairing calibrated `XGBoost + Platt` (`0.44 ms` p95 CPU model inference) with an auxiliary Isolation Forest zero-day novelty channel (`anomaly >= 0.85`), SHAP XAI, dynamic risk rules, and concurrent `N = 2,000` PostgreSQL 15 + Redis 7 Docker load benchmarks (`0.0%` errors).
 - **Honest scope:** Designed as an auditable reference platform and research benchmark—see [Limitations](#limitations--known-risks), [Model Card](MODEL_CARD.md), and [Data Licenses](#license-data-terms--commercial-use) before any commercial deployment.
 
-> **Tóm tắt (Tiếng Việt):** **SentinelRisk AI (`v2.1.2`)** là nền tảng phát hiện gian lận tài chính thời gian thực mã nguồn mở (`AGPL-3.0-only`, lưu trữ học thuật qua [Zenodo Concept DOI `10.5281/zenodo.24865910`](https://doi.org/10.5281/zenodo.24865910)) kết hợp 16 đặc trưng nhân quả chống rò rỉ dữ liệu, mô hình lai `XGBoost + Platt Calibration + Isolation Forest`, giải thích `SHAP TreeExplainer`, Quy tắc rủi ro động không cần sửa code, vòng lặp học lại từ phản hồi thẩm định, kiểm thử `Shadow Deployment (BR-08)`, gói Python [`sentinelrisk-core`](https://pypi.org/project/sentinelrisk-core/) trên PyPI và giao diện Next.js 16.5. Bộ benchmark khoa học tái lập trên **3,65 triệu giao dịch (2 bộ dữ liệu thực ẩn danh ULB, IEEE-CIS + 1 bộ mô phỏng PaySim)** đo định lượng tác động của rò rỉ dữ liệu, hiệu chỉnh xác suất và tách bạch độ trễ suy luận mô hình (`0.44 ms` p95) với độ trễ API đầu-cuối (`54.05 ms` p95).
+> **Tóm tắt (Tiếng Việt):** **SentinelRisk AI (`v2.1.2`)** là nền tảng phát hiện gian lận tài chính thời gian thực mã nguồn mở (`AGPL-3.0-only`, lưu trữ học thuật qua [Zenodo Concept DOI `10.5281/zenodo.24865910`](https://doi.org/10.5281/zenodo.24865910)) kết hợp 16 đặc trưng nhân quả chống rò rỉ dữ liệu, kênh xác suất chính `XGBoost + Platt Calibration` đi kèm kênh phát hiện dị thường zero-day độc lập `Isolation Forest` (`anomaly >= 0.85`), giải thích `SHAP TreeExplainer`, Quy tắc rủi ro động, vòng lặp học lại từ phản hồi thẩm định, kiểm thử `Shadow Deployment (BR-08)`, gói Python [`sentinelrisk-core`](https://pypi.org/project/sentinelrisk-core/) trên PyPI và giao diện Next.js 16.5. Bộ benchmark tái lập trên **3,65 triệu giao dịch (2 bộ thực ẩn danh ULB, IEEE-CIS + 1 bộ mô phỏng PaySim)** kèm kết quả load test thực tế **`N = 2,000` giao dịch đồng thời trên Docker PostgreSQL 15 + Redis 7 (`0.0%` lỗi)**.
 
 ---
 
@@ -34,7 +34,7 @@
 ```mermaid
 flowchart LR
     Ingest["Transaction API / Kafka Stream / PaySim"] --> FS["Causal 16-Feature Store\n(Redis Sliding Windows + Bounded LRU Fallback)"]
-    FS --> Risk["Hybrid Risk Engine\nXGBoost + Platt Calibration\n+ Isolation Forest + BR-01..BR-12"]
+    FS --> Risk["Risk Engine (Aligned with Finding 3)\nPrimary: XGBoost + Platt (alpha=1.0, calibrated)\nAux Novelty: Isolation Forest (>=0.85) + BR-01..12"]
     Risk --> SHAP["SHAP TreeExplainer\n(Top-10 Feature Attributions)"]
     Risk -. "BR-08 Shadow Eval" .-> Shadow["Challenger Candidate\n(v1.1.0-candidate)"]
     Risk --> DB[("PostgreSQL / Alembic\n10-Table Schema + Audit Trail")]
@@ -58,26 +58,31 @@ All model metrics below are reproduced by [`scripts/run_scientific_benchmark.py`
 
 | Model (16 Causal Online Features) | PR-AUC (95% Bootstrap CI) | ROC-AUC (95% CI) | Brier | ECE ↓ | Expected Cost (Val-Opt vs `0.50` Default) | Model Inference p50 / p95 (CPU) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **XGBoost + Platt (Champion)** | **`0.1341`** `[0.1273, 0.1418]` | **`0.7754`** `[0.7676, 0.7829]` | `0.03149` | **`0.00214`** | `$103,489` (`-74.46%`) | **`0.32 / 0.44 ms`** |
+| **XGBoost + Platt (Champion)** | **`0.1341`** `[0.1273, 0.1418]` | **`0.7754`** `[0.7676, 0.7829]` | `0.03149` | `0.00214` | `$103,489` (`-74.46%`) | `0.32 / 0.44 ms` |
 | XGBoost (Raw) | `0.1341` `[0.1273, 0.1418]` | `0.7754` `[0.7676, 0.7829]` | `0.03148` | `0.00238` | `$103,493` (`-74.52%`) | `0.34 / 0.55 ms` |
-| Random Forest | `0.1293` `[0.1231, 0.1362]` | `0.7735` `[0.7664, 0.7804]` | `0.03157` | `0.00200` | `$104,896` (`-74.18%`) | `18.81 / 31.49 ms` |
+| Random Forest | `0.1293` `[0.1231, 0.1362]` | `0.7735` `[0.7664, 0.7804]` | `0.03157` | **`0.00200`** | `$104,896` (`-74.18%`) | `18.81 / 31.49 ms` |
 | Hybrid (`0.7` XGB+Platt + `0.3` IsoForest) | `0.1276` `[0.1212, 0.1350]` | `0.7494` `[0.7407, 0.7570]` | `0.04677` | `0.12277` | `$112,528` (`-72.21%`) | `7.62 / 9.06 ms` |
 | HistGradientBoosting | `0.1257` `[0.1192, 0.1328]` | `0.7705` `[0.7636, 0.7770]` | `0.03166` | `0.00343` | `$102,018` (`-74.85%`) | `2.66 / 7.28 ms` |
 | LightGBM | `0.1256` `[0.1196, 0.1330]` | `0.7727` `[0.7654, 0.7794]` | `0.03165` | `0.00317` | `$102,781` (`-74.69%`) | `0.75 / 0.91 ms` |
 | Logistic Regression | `0.0735` `[0.0707, 0.0765]` | `0.7033` `[0.6960, 0.7119]` | `0.03698` | `0.00866` | `$115,996` (`-71.50%`) | `0.28 / 0.44 ms` |
 
-- **Cost baseline & threshold discipline:** The `-74.46%` reduction compares validation-tuned threshold `0.01` (`$103,489`) against the default `0.50` probability threshold (`$405,130` on held-out test, close to the no-blocking baseline of `4,064 × $100 = $406,400` because few uncalibrated/calibrated scores exceed `0.50` at `3.44%` base rate).
-- **Why `XGBoost + Platt` is Champion:** Although `HistGradientBoosting` (`$102,018`) and `LightGBM` (`$102,781`) achieve marginally lower raw expected cost (`-1.4%` / `-0.7%`), `XGBoost + Platt` is selected for **highest PR-AUC (`0.1341`), lowest ECE (`0.00214`), and fastest p95 CPU inference (`0.44 ms` vs `7.28 ms` HistGB / `0.91 ms` LightGBM)**.
+- **Cost baseline & threshold discipline:** The `-74.46%` reduction compares validation-tuned threshold `0.01` (`$103,489`) against the default `0.50` probability threshold (`$405,130` on held-out test, close to the no-blocking baseline of `4,064 × $100 = $406,400` because few scores exceed `0.50` at `3.44%` base rate).
+- **Why `XGBoost + Platt` is Champion:** Achieves the **highest PR-AUC (`0.1341`, tied with raw XGBoost)**, the **lowest ECE among gradient-boosted models (`0.00214`)**, and **sub-0.5 ms CPU p95 inference (`0.44 ms`, matching Logistic Regression while nearly doubling its PR-AUC from `0.0735`)**. By comparison, Random Forest reaches marginally lower overall ECE (`0.00200`) at **~72× higher p95 latency (`31.49 ms`)**, while `HistGradientBoosting` (`$102,018`) and `LightGBM` (`$102,781`) trade marginally lower raw expected cost (`-1.4%` / `-0.7%`) for lower PR-AUC, higher ECE, and `2×–16.5×` slower inference.
 
-### 2. Latency Breakdown: Pure Model Inference vs. End-to-End FastAPI API
+### 2. Latency & Throughput: Pure Model Inference vs. Real Docker Compose Load Test (`PostgreSQL 15 + Redis 7`)
 
-| Measurement Scope (`Intel Core i7-12700H`, 14C/20T, `15.7 GB` RAM, 1 worker) | p50 | p95 | p99 | Throughput |
-| :--- | :---: | :---: | :---: | :---: |
-| **Pure Model Inference (CPU)** — `XGBoost + Platt` 1-row `ndarray` (`N=200`, after warmup) | `0.32 ms` | `0.44 ms` | — | — |
-| **End-to-End `POST /internal/v1/score`** — API key + XGBoost+Platt + IsoForest + Shadow + SQLite (`N=100`) | `37.01 ms` | `42.03 ms` | `47.29 ms` | `26.1 TPS` |
-| **End-to-End `POST /api/v1/transactions`** — JWT + 16 causal features + XGBoost+Platt + IsoForest + SHAP + Rules + SQLite (`N=100`) | `47.99 ms` | `54.05 ms` | `70.29 ms` | `20.1 TPS` |
+Reproducible load benchmark via [`scripts/run_api_load_benchmark.py`](scripts/run_api_load_benchmark.py), stored verbatim in [`backend/ml/artifacts/api_load_benchmark.json`](backend/ml/artifacts/api_load_benchmark.json) (hardware: `Intel Core i7-12700H`, 20 logical cores, `15.7 GB` RAM, Windows 11 / Docker Desktop).
 
-Multi-user load-testing profiles are provided in [`tests/load/k6-peak.js`](tests/load/k6-peak.js) and [`tests/load/locustfile.py`](tests/load/locustfile.py) (alongside `< 100 ms` p95 assertions in [`tests/load/test_performance_assertions.py`](tests/load/test_performance_assertions.py)).
+| Measurement Scope & Stack | Sample (`N`) | Concurrency | p50 | p95 | p99 | Throughput / Errors |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Pure Model Inference (CPU)** — `XGBoost + Platt` 1-row `ndarray` | `200` | `1` | `0.32 ms` | `0.44 ms` | — | — |
+| **Sequential API (1 worker, SQLite + in-memory FS)** — `POST /internal/v1/score` | `100` | `1` | `37.01 ms` | `42.03 ms` | `47.29 ms` | `26.1 TPS` (`0%` err) |
+| **Sequential API (1 worker, SQLite + in-memory FS)** — `POST /api/v1/transactions` | `100` | `1` | `47.99 ms` | `54.05 ms` | `70.29 ms` | `20.1 TPS` (`0%` err) |
+| **Docker Compose (`Postgres 15 + Redis 7`, 1 worker, 512 MB cap)** — `POST /internal/v1/score` | `2,000` | `20` | `584.52 ms` | `829.92 ms` | `983.53 ms` | **`33.3 TPS`** (`0.0%` err) |
+| **Docker Compose (`Postgres 15 + Redis 7`, 1 worker, 512 MB cap)** — `POST /api/v1/transactions` | `2,000` | `20` | `958.45 ms` | `2,158.19 ms` | `2,675.99 ms` | **`17.6 TPS`** (`0.0%` err) |
+
+- **Honest concurrency bottleneck:** All `4,000` concurrent Docker Compose requests (`2,000` per endpoint) completed with **`0.0%` error rate** inside a single `512 MB` non-root `--read-only` container (`1` Uvicorn worker). Under `20` concurrent clients, queuing behind a single Python GIL process (`IsolationForest` + per-transaction `SHAP TreeExplainer` + synchronous PostgreSQL commit) drives tail latency (`20 / 33.3 TPS ≈ 0.60 s`, `20 / 17.6 TPS ≈ 1.14 s`). Horizontal production scaling runs multiple Uvicorn workers (`--workers N`) and computes SHAP asynchronously or only for `MEDIUM`/`HIGH` cases.
+- Additional peak-load scripts: [`tests/load/k6-peak.js`](tests/load/k6-peak.js), [`tests/load/locustfile.py`](tests/load/locustfile.py), and [`tests/load/test_performance_assertions.py`](tests/load/test_performance_assertions.py).
 
 ### 3. Leakage Ablation & Cross-Dataset Generalization (`3.65M` txns: 2 Anonymized Real-World + 1 Synthetic)
 
@@ -101,7 +106,7 @@ Multi-user load-testing profiles are provided in [`tests/load/k6-peak.js`](tests
 #### Key Scientific Findings
 1. **Quantified Data Leakage Trap:** Random stratified splitting on IEEE-CIS artificially inflates PR-AUC by `+22.8%` (`0.1341 → 0.1647`), while keeping post-transaction balance columns (`newbalanceOrig`/`newbalanceDest`) on synthetic PaySim yields an illusory `1.0000` PR-AUC / `1.0000` ROC-AUC vs `0.9580` under causal pre-transaction features.
 2. **Causal Feature & Calibration Gain:** Expanding from 8 to 16 causal online features boosts IEEE-CIS PR-AUC by `+26.3%` (`0.1062 → 0.1341`). Platt scaling lowers ECE (`0.00238 → 0.00214`), and validation-tuned cost thresholding (`C_FN=100, C_FP=1`) reduces expected test cost by `74.5%` vs. the default `0.50` cutoff.
-3. **Honest Hybrid Trade-off:** Linearly blending an uncalibrated Isolation Forest anomaly score (`β = 0.30`) degrades ECE (`0.00214 → 0.12277`) and PR-AUC (`0.1341 → 0.1276`), confirming anomaly detectors belong in an auxiliary novelty channel rather than a high-weight linear blend.
+3. **Honest Hybrid Trade-off (Applied Directly in Production `RiskEngine`):** Linearly blending an uncalibrated Isolation Forest anomaly score (`β = 0.30`) degrades ECE (`0.00214 → 0.12277`) and PR-AUC (`0.1341 → 0.1276`). Accordingly, [`backend/ml/inference/risk_engine.py`](backend/ml/inference/risk_engine.py) defaults to pure calibrated scoring (`alpha = 1.0, beta = 0.0`) and runs Isolation Forest strictly as an **auxiliary zero-day novelty channel** (escalating `RiskLevel.HIGH` only when `anomaly_score >= 0.85`, verified in `UT-RE-12/13`).
 4. **Online-vs-Offline Feature Trade-off:** Serving 16 causal online features reaches `0.44 ms` p95 CPU inference (`3.9×` random baseline PR-AUC) without offline 71-column batch joins (`PR-AUC 0.4398`, `1.50 ms` model p95).
 
 ---
@@ -151,7 +156,7 @@ pip install sentinelrisk-core
 
 ### Reproducing Benchmarks & Automated Quality Gates
 ```bash
-# Run full test suite (150 PyTest checks incl. zero-skew parity ML-FP-06, streaming E2E & <300 lines/file gate)
+# Run full test suite (152 PyTest checks incl. zero-skew parity ML-FP-06, novelty gate UT-RE-12/13, streaming E2E & <300 lines/file gate)
 python -m pytest tests/ packages/sentinelrisk-core/tests -q
 
 # Re-run full 3.65M-row scientific benchmark & charts (after placing Kaggle datasets in data/raw/)
@@ -189,7 +194,7 @@ python scripts/run_scientific_benchmark.py && python scripts/plot_scientific_ben
 │   └── sentinelrisk-core/ # Published on PyPI (`pip install sentinelrisk-core`), OIDC + PEP 740 attested
 ├── notebooks/             # 01–07 experiment notebooks (ULB, IEEE-CIS, PaySim)
 ├── scripts/               # Reproducible pipeline, scientific benchmark & plotting scripts
-├── tests/                 # 150 PyTest checks + tests/load/ (k6 & Locust load-test profiles)
+├── tests/                 # 152 PyTest checks + tests/load/ (k6 & Locust load-test profiles)
 ├── assets/                # Verified UI screenshots & benchmark figures
 ├── .env.example           # Environment template (fail-closed secrets in staging/production)
 ├── CHANGELOG.md           # Version history (v2.0.0 -> v2.1.0 AGPL-3.0 -> v2.1.1 -> v2.1.2)
@@ -211,11 +216,11 @@ Copyright (c) 2026 Phan Võ Minh Đồng.
 
 - **Open-Source Software License:** Starting from **`v2.1.0`**, SentinelRisk AI and `sentinelrisk-core` are licensed under **GNU Affero General Public License v3.0 (`AGPL-3.0-only`)** — see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE). Any modification, redistribution, or network/SaaS deployment must preserve copyright notices and disclose complete corresponding source code under `AGPL-3.0-only`.
 - **Commercial / Proprietary Software License:** Commercial licensing applies **solely to the software source code** (see [`CONTRIBUTING.md`](CONTRIBUTING.md) for CLA terms). Contact the author via [GitHub](https://github.com/minhdong-04) or [ORCID](https://orcid.org/0009-0002-0608-8608) for inquiries; organizations should review commercial license terms with legal counsel.
-- **Data Licenses & Bundled Pre-Trained Artifacts:** Raw third-party Kaggle datasets are excluded from this repository and governed by their upstream terms:
-  - **IEEE-CIS Fraud Detection (Kaggle):** Kaggle competition rules (restricted to non-commercial / academic research).
+- **Data Licenses & Bundled Pre-Trained Artifacts:** Raw third-party datasets are excluded from this repository and governed by their original upstream terms (always verify directly on Kaggle / original source pages with legal counsel before commercial use):
+  - **IEEE-CIS Fraud Detection (Kaggle):** Kaggle competition rules (commonly limited to non-commercial / academic research—verify exact competition terms directly on Kaggle).
   - **ULB CreditCard Fraud:** Open Database License — Database Contents License (`DbCL v1.0`).
-  - **PaySim Mobile Money Simulator:** Creative Commons Attribution-ShareAlike 4.0 (`CC BY-SA 4.0`).
-  - **Important carve-out:** Pre-trained `.joblib` model weights in [`backend/ml/artifacts/`](backend/ml/artifacts/) were trained on IEEE-CIS and are provided **strictly for research, benchmarking, and demonstration**. Any commercial deployment must retrain models on its own properly licensed data.
+  - **PaySim Mobile Money Simulator:** Creative Commons Attribution-ShareAlike 4.0 (`CC BY-SA 4.0`—verify with legal counsel whether ShareAlike obligations apply to any derived benchmark/model artifacts).
+  - **Important carve-out:** Pre-trained `.joblib` weights in [`backend/ml/artifacts/`](backend/ml/artifacts/) were trained **solely on IEEE-CIS** (not PaySim) and are provided **strictly for research, benchmarking, and demonstration**. Any commercial deployment must retrain models on its own properly licensed data.
 
 ---
 
