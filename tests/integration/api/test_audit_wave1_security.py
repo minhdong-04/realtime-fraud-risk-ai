@@ -210,8 +210,8 @@ def test_w1_12_rule_engine_determinism_and_nan_model_guard():
         def score_samples(self, _x):
             return np.array([float("nan")])
 
-    assert XGBoostStrategy(model=_NanModel()).predict_proba(np.zeros((1, 16))) < 0.5
-    assert IsolationForestStrategy(model=_NanModel()).get_anomaly_score(np.zeros((1, 16))) < 0.5
+    assert XGBoostStrategy(model=_NanModel()).predict_proba(np.zeros((1, 20))) < 0.5
+    assert IsolationForestStrategy(model=_NanModel()).get_anomaly_score(np.zeros((1, 20))) < 0.5
 
     db = SessionLocal()
     try:

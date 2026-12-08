@@ -227,6 +227,7 @@ def get_transaction_detail(
         .first()
     )
 
+    shap_values = ScoringService.compute_shap_on_demand(db, txn_orm, pred_orm) if pred_orm else None
     return TransactionResponseSchema(
         id=txn_orm.id,
         transaction_id=txn_orm.transaction_id,
@@ -242,7 +243,7 @@ def get_transaction_detail(
         risk_score=pred_orm.risk_score if pred_orm else None,
         risk_level=pred_orm.risk_level if pred_orm else None,
         fraud_probability=pred_orm.fraud_probability if pred_orm else None,
-        shap_values=pred_orm.shap_values if pred_orm else None,
+        shap_values=shap_values,
     )
 
 @router.get("/accounts/{id}/transactions")

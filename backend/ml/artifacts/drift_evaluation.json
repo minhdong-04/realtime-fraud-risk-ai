@@ -1,0 +1,87 @@
+{
+  "generated_at": "2026-12-08T10:00:51Z",
+  "elapsed_sec": 33.1,
+  "dataset": "IEEE-CIS (590,540 rows, 20 causal tabular + entity-graph features, 6 chronological ~30d slices)",
+  "total_rows": 590540,
+  "summary": {
+    "mean_static_pr_auc_m4_m6": 0.1616,
+    "mean_adaptive_pr_auc_m4_m6": 0.1668,
+    "relative_pr_auc_gain_pct": 3.22,
+    "mean_static_ece_m4_m6": 0.00443,
+    "mean_adaptive_ece_m4_m6": 0.00285,
+    "total_page_hinkley_alarms": 1
+  },
+  "static_champion_months": [
+    {
+      "month": 4,
+      "rows": 98423,
+      "fraud_rate": 0.03745,
+      "pr_auc": 0.1702,
+      "roc_auc": 0.7899,
+      "brier": 0.03363,
+      "ece": 0.0035522657928069284,
+      "score_psi_vs_m3": 0.007161,
+      "psi_status": "HEALTHY",
+      "page_hinkley_alarms": 1
+    },
+    {
+      "month": 5,
+      "rows": 98423,
+      "fraud_rate": 0.03745,
+      "pr_auc": 0.1611,
+      "roc_auc": 0.7812,
+      "brier": 0.03388,
+      "ece": 0.004197522442568257,
+      "score_psi_vs_m3": 0.001646,
+      "psi_status": "HEALTHY",
+      "page_hinkley_alarms": 0
+    },
+    {
+      "month": 6,
+      "rows": 98424,
+      "fraud_rate": 0.03451,
+      "pr_auc": 0.1536,
+      "roc_auc": 0.7768,
+      "brier": 0.03145,
+      "ece": 0.0055315115480651005,
+      "score_psi_vs_m3": 0.000793,
+      "psi_status": "HEALTHY",
+      "page_hinkley_alarms": 0
+    }
+  ],
+  "adaptive_refit_months": [
+    {
+      "month": 4,
+      "rows": 98423,
+      "fraud_rate": 0.03745,
+      "pr_auc": 0.1702,
+      "roc_auc": 0.7899,
+      "brier": 0.03363,
+      "ece": 0.0035522657928069284,
+      "pr_auc_delta_vs_static": 0.0,
+      "ece_delta_vs_static": 0.0
+    },
+    {
+      "month": 5,
+      "rows": 98423,
+      "fraud_rate": 0.03745,
+      "pr_auc": 0.1671,
+      "roc_auc": 0.7847,
+      "brier": 0.03363,
+      "ece": 0.002358547642491653,
+      "pr_auc_delta_vs_static": 0.006,
+      "ece_delta_vs_static": -0.00184
+    },
+    {
+      "month": 6,
+      "rows": 98424,
+      "fraud_rate": 0.03451,
+      "pr_auc": 0.163,
+      "roc_auc": 0.7834,
+      "brier": 0.03105,
+      "ece": 0.0026530459969569824,
+      "pr_auc_delta_vs_static": 0.0094,
+      "ece_delta_vs_static": -0.00288
+    }
+  ]
+}

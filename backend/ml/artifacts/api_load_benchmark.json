@@ -77,5 +77,46 @@
         "throughput_tps": 143.1
       }
     }
+  },
+  "v3_entity_graph_conditional_shap_4w": {
+    "generated_at": "2026-12-08T10:06:00Z",
+    "stack": "Docker Compose v3.0 (FastAPI 4 workers, 20-feat Entity-Graph + Conditional SHAP + nthread=1, PostgreSQL 15 + Redis 7, 1.5 GB cap, non-root read-only)",
+    "config": {
+      "base_url": "http://127.0.0.1:8000",
+      "requests_per_endpoint": 2000,
+      "concurrency": 20,
+      "uvicorn_workers": 4,
+      "features_count": 20,
+      "conditional_shap": true,
+      "nthread": 1,
+      "backend_mem_limit": "1536m",
+      "backend_pids_limit": 256
+    },
+    "endpoints": {
+      "POST /internal/v1/score": {
+        "requests": 2000,
+        "success": 2000,
+        "errors": 0,
+        "error_rate_pct": 0.0,
+        "p50_ms": 130.32,
+        "p95_ms": 224.92,
+        "p99_ms": 339.5,
+        "max_ms": 677.08,
+        "elapsed_s": 14.41,
+        "throughput_tps": 138.8
+      },
+      "POST /api/v1/transactions": {
+        "requests": 2000,
+        "success": 2000,
+        "errors": 0,
+        "error_rate_pct": 0.0,
+        "p50_ms": 160.09,
+        "p95_ms": 258.41,
+        "p99_ms": 388.82,
+        "max_ms": 517.29,
+        "elapsed_s": 16.89,
+        "throughput_tps": 118.4
+      }
+    }
   }
 }

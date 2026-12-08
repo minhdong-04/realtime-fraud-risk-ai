@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sentinelrisk-core"
-version = "0.1.1"
-description = "Leakage-free causal online fraud features, temporal leakage guard, Platt probability calibration, and cost-sensitive thresholding."
+version = "0.2.0"
+description = "Leakage-free causal tabular + entity-graph fraud features, temporal leakage guard, Platt calibration, drift detection, and CLI audit."
 readme = "README.md"
 license = "AGPL-3.0-only"
 license-files = ["LICENSE", "NOTICE"]
@@ -26,6 +26,9 @@ dependencies = [
     "numpy>=1.24,<3",
     "scikit-learn>=1.4,<2",
 ]
+
+[project.scripts]
+sentinelrisk = "sentinelrisk_core.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/minhdong-04/realtime-fraud-risk-ai"

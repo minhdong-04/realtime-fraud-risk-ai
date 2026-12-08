@@ -30,7 +30,7 @@ from backend.ml.inference.model_loader import load_xgboost_model, register_train
 
 
 def _extract_feature_row(txn: TransactionORM | None, pred: ModelPredictionORM | None) -> np.ndarray:
-    """Khôi phục vector 16 đặc trưng từ log SHAP đã lưu hoặc tính lại từ giao dịch gốc."""
+    """Khôi phục vector 20 đặc trưng từ log SHAP đã lưu hoặc tính lại từ giao dịch gốc."""
     values = dict(DEFAULT_FEATURE_VALUES)
     if pred and isinstance(pred.shap_values, list):
         for item in pred.shap_values:
@@ -51,13 +51,14 @@ def _extract_feature_row(txn: TransactionORM | None, pred: ModelPredictionORM | 
             device_id=txn.device_id,
             merchant_id=txn.merchant_id,
             history=[],
+            account_id=txn.account_id,
         )
         return build_feature_vector(feats)[0]
     return build_feature_vector(values)[0]
 
 
 def _build_anchor_batch(champion: Any, n_samples: int = 360) -> tuple[np.ndarray, np.ndarray]:
-    """Tạo tập neo 16 đặc trưng ổn định theo phân bố Champion để tránh quên thảm họa khi ít nhãn mới."""
+    """Tạo tập neo 20 đặc trưng ổn định theo phân bố Champion để tránh quên thảm họa khi ít nhãn mới."""
     rng = np.random.default_rng(42)
     X_anchor = np.zeros((n_samples, len(FEATURE_NAMES)), dtype=np.float32)
     X_anchor[:, 0] = rng.poisson(0.6, n_samples)
@@ -77,6 +78,10 @@ def _build_anchor_batch(champion: Any, n_samples: int = 360) -> tuple[np.ndarray
     X_anchor[:, 13] = rng.binomial(1, 0.25, n_samples)
     X_anchor[:, 14] = rng.binomial(1, 0.35, n_samples)
     X_anchor[:, 15] = rng.binomial(1, 0.7, n_samples)
+    X_anchor[:, 16] = rng.poisson(0.3, n_samples) * X_anchor[:, 15]
+    X_anchor[:, 17] = (X_anchor[:, 16] + rng.poisson(0.6, n_samples)) * X_anchor[:, 15]
+    X_anchor[:, 18] = rng.poisson(1.8, n_samples)
+    X_anchor[:, 19] = np.log1p(amts * np.maximum(0.0, X_anchor[:, 18]))
 
     if champion is not None and hasattr(champion, "predict_proba"):
         probs = champion.predict_proba(X_anchor)[:, 1]

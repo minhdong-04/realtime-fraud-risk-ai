@@ -52,7 +52,21 @@ def _load_joblib_safe(path: str) -> Any:
         return None
     try:
         import joblib
-        return joblib.load(path)
+        model = joblib.load(path)
+        # Single-row online inference is much faster without per-call thread-pool contention across workers
+        if hasattr(model, "set_params"):
+            try:
+                model.set_params(n_jobs=1)
+            except Exception:
+                pass
+        elif hasattr(model, "n_jobs"):
+            model.n_jobs = 1
+        if hasattr(model, "get_booster"):
+            try:
+                model.get_booster().set_param("nthread", 1)
+            except Exception:
+                pass
+        return model
     except Exception as exc:
         logger.error("Loi khi load artifact %s: %s", path, exc)
         return None

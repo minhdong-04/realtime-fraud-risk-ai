@@ -41,12 +41,12 @@ def _login(email: str) -> str:
 
 
 def test_two_distinct_16_feature_models_and_platt_calibration():
-    """Hai phiên bản v1.0.0 và v1.1.0-candidate là 2 binary XGBoost 16-feature tách biệt có Platt calibration."""
+    """Hai phiên bản v1.0.0 và v1.1.0-candidate là 2 binary XGBoost 20-feature tách biệt có Platt calibration."""
     m1 = load_xgboost_model("v1.0.0")
     m2 = load_xgboost_model("v1.1.0-candidate")
     assert m1 is not None and m2 is not None and m1 is not m2
-    assert getattr(m1, "n_features_in_", None) == len(FEATURE_NAMES) == 16
-    assert getattr(m2, "n_features_in_", None) == len(FEATURE_NAMES) == 16
+    assert getattr(m1, "n_features_in_", None) == len(FEATURE_NAMES) == 20
+    assert getattr(m2, "n_features_in_", None) == len(FEATURE_NAMES) == 20
 
     a1, b1 = load_platt_params("v1.0.0")
     a2, b2 = load_platt_params("v1.1.0-candidate")
@@ -56,7 +56,7 @@ def test_two_distinct_16_feature_models_and_platt_calibration():
     raw = np.array([0.1, 0.2, 0.3, 0.7, 0.8, 0.9])
     a, b = fit_platt_scaler(y, raw)
     strat = XGBoostStrategy(model=m1, version="v1.0.0", platt_a=a, platt_b=b)
-    p = strat.predict_proba(np.zeros((1, 16)))
+    p = strat.predict_proba(np.zeros((1, 20)))
     assert 0.0 <= p <= 1.0
 
 
@@ -118,10 +118,10 @@ def test_real_shadow_inference_and_comparison_endpoint():
 
 
 def test_health_reports_16_features_and_alembic_creates_all_9_tables(tmp_path: Path):
-    """Health báo 16 features; Alembic upgrade head tạo đủ 9 bảng và downgrade base dọn sạch."""
+    """Health báo 20 features; Alembic upgrade head tạo đủ 9 bảng và downgrade base dọn sạch."""
     health = client.get("/health")
     assert health.status_code == 200
-    assert health.json()["features_count"] == 16
+    assert health.json()["features_count"] == 20
     assert "active_model_version" in health.json()
 
     db_file = tmp_path / "alembic_test.db"
@@ -206,7 +206,8 @@ def test_bounded_cache_invalid_cursor_paysim_bounds_shadow_exclusion_and_ts_rege
     pg_eng.dispose()
 
     bench = json.loads((Path(__file__).resolve().parents[3] / "backend/ml/artifacts/benchmark_results.json").read_text(encoding="utf-8"))
-    assert len(bench["baselines_ieee_16_causal"]) >= 6
+    baselines = bench["baselines_ieee_20_causal"]
+    assert len(baselines) >= 6
     assert bench["ablations"]["ieee_random_split_leaky"]["pr_auc"] > bench["ablations"]["ieee_8_core_features"]["pr_auc"]
     assert bench["ablations"]["paysim_post_balance_leaky"]["pr_auc"] >= bench["ablations"]["paysim_pre_txn_causal"]["pr_auc"]
-    assert all(row["pr_auc"] > 0 and row["ece"] >= 0 for row in bench["baselines_ieee_16_causal"])
+    assert all(row["pr_auc"] > 0 and row["ece"] >= 0 for row in baselines)

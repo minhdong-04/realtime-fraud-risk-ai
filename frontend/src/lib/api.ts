@@ -8,6 +8,7 @@
 import {
   AnalystDecision,
   BusinessRule,
+  CaseEntityGraph,
   DashboardMetrics,
   DriftMetrics,
   FeedbackSummary,
@@ -207,6 +208,12 @@ export async function fetchFeedbackSummary(): Promise<FeedbackSummary> {
 /** Kích hoạt vòng huấn luyện lại XGBoost Candidate từ nhãn phản hồi của thẩm định viên. */
 export async function retrainModelFromFeedback(): Promise<RetrainResult> {
   const res = await apiFetch(`${API_BASE_URL}/models/retrain`, { method: "POST" });
+  return await res.json();
+}
+
+/** Lấy đồ thị mạng lưới thực thể (tài khoản, thiết bị, merchant, peer accounts) của một Fraud Case. */
+export async function fetchFraudCaseEntityGraph(caseId: string): Promise<CaseEntityGraph> {
+  const res = await apiFetch(`${API_BASE_URL}/fraud-cases/${caseId}/entity-graph`);
   return await res.json();
 }
 

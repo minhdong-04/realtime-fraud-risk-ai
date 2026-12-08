@@ -45,12 +45,12 @@ def _login(email: str) -> str:
 
 
 def test_real_8_feature_artifacts_and_metadata():
-    """ML artifacts thực tế có đúng 16 đặc trưng online và metadata khớp."""
+    """ML artifacts thực tế có đúng 20 đặc trưng online (16 bảng + 4 đồ thị) và metadata khớp."""
     xgb, iso = load_xgboost_model(), load_isolation_forest_model()
-    assert xgb is not None and getattr(xgb, "n_features_in_", None) == 16
-    assert iso is not None and getattr(iso, "n_features_in_", None) == 16
+    assert xgb is not None and getattr(xgb, "n_features_in_", None) == 20
+    assert iso is not None and getattr(iso, "n_features_in_", None) == 20
     meta = json.loads(Path("backend/ml/artifacts/metadata.json").read_text(encoding="utf-8"))
-    assert meta["features_count"] == 16 and len(meta["feature_names"]) == 16
+    assert meta["features_count"] == 20 and len(meta["feature_names"]) == 20
 
 
 def test_internal_score_returns_structured_dict_and_uses_history():
@@ -69,7 +69,7 @@ def test_internal_score_returns_structured_dict_and_uses_history():
         db.add(prev_txn)
         db.commit()
         res = client.post(
-            "/internal/v1/score",
+            "/internal/v1/score?explain=true",
             json={
                 "transaction_id": new_txn_id, "account_id": acc_id,
                 "merchant_id": "MERCH-01", "amount": 250_000.0, "device_id": "dev-known",

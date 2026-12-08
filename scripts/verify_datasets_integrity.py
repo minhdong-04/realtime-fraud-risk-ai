@@ -76,9 +76,9 @@ def main():
     print("="*85)
 
     artifacts = [
-        ("XGBoost 16-Feature Champion", ROOT / "backend/ml/artifacts/xgboost_hybrid_v1.0.0.joblib"),
-        ("XGBoost 16-Feature Candidate", ROOT / "backend/ml/artifacts/xgboost_hybrid_v1.1.0-candidate.joblib"),
-        ("Isolation Forest 16-Feature", ROOT / "backend/ml/artifacts/isolation_forest_v1.0.0.joblib"),
+        ("XGBoost 20-Feature Champion", ROOT / "backend/ml/artifacts/xgboost_hybrid_v1.0.0.joblib"),
+        ("XGBoost 20-Feature Candidate", ROOT / "backend/ml/artifacts/xgboost_hybrid_v1.1.0-candidate.joblib"),
+        ("Isolation Forest 20-Feature", ROOT / "backend/ml/artifacts/isolation_forest_v1.0.0.joblib"),
         ("Model Metadata JSON", ROOT / "backend/ml/artifacts/metadata.json"),
     ]
 

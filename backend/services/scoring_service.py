@@ -1,7 +1,7 @@
 """
 {
     module : scoring_service.py
-    desc   : Application Service điều phối trích xuất 16 đặc trưng online, chấm điểm Champion, Shadow Inference (BR-08) và cảnh báo WebSocket.
+    desc   : Application Service điều phối trích xuất 20 đặc trưng online (16 bảng + 4 đồ thị thực thể), chấm điểm Champion, Shadow Inference (BR-08) và cảnh báo WebSocket.
 }
 """
 
@@ -41,12 +41,48 @@ def _get_shadow_engine(version: str) -> RiskEngine:
 
 
 class ScoringService:
-    """Application service thực thi pipeline 16 đặc trưng, Hybrid Risk Engine và Shadow Inference (BR-08)."""
+    """Application service thực thi pipeline 20 đặc trưng nhân quả, Hybrid Risk Engine và Shadow Inference (BR-08)."""
 
     def __init__(self, db: Session, engine: RiskEngine | None = None, cache: RedisAdapter | None = None) -> None:
         self._db = db
         self._engine = engine or RiskEngine()
         self._cache = cache or get_shared_redis_adapter()
+
+    def _load_entity_histories(
+        self,
+        txn_pk: str,
+        device_id: Any,
+        merchant_id: Any,
+    ) -> tuple[list[Any], list[Any]]:
+        """Tải cột tối giản theo thiết bị (24h) và merchant (1h) để tính 4 đặc trưng đồ thị thực thể."""
+        dev_str = str(device_id).strip() if device_id else ""
+        merch_str = str(merchant_id).strip() if merchant_id else ""
+        cols = (
+            TransactionORM.account_id,
+            TransactionORM.device_id,
+            TransactionORM.merchant_id,
+            TransactionORM.amount,
+            TransactionORM.created_at,
+        )
+        dev_hist: list[Any] = []
+        merch_hist: list[Any] = []
+        if dev_str and dev_str.lower() not in ("none", "nan"):
+            dev_hist = (
+                self._db.query(*cols)
+                .filter(TransactionORM.device_id == dev_str, TransactionORM.id != txn_pk)
+                .order_by(TransactionORM.created_at.desc())
+                .limit(120)
+                .all()
+            )
+        if merch_str and merch_str.lower() not in ("none", "nan"):
+            merch_hist = (
+                self._db.query(*cols)
+                .filter(TransactionORM.merchant_id == merch_str, TransactionORM.id != txn_pk)
+                .order_by(TransactionORM.created_at.desc())
+                .limit(120)
+                .all()
+            )
+        return dev_hist, merch_hist
 
     def _run_shadow_inference(
         self,
@@ -94,8 +130,9 @@ class ScoringService:
         self,
         transaction: Transaction | dict,
         history: list[Transaction] | None = None,
+        force_shap: bool = False,
     ) -> tuple[RiskScore, list[dict[str, Any]], ModelPredictionORM]:
-        """Thực thi pipeline trích xuất 16 đặc trưng, chấm điểm Champion + Shadow và tạo Fraud Case khi HIGH (BR-04)."""
+        """Thực thi pipeline trích xuất 20 đặc trưng nhân quả, chấm điểm Champion + Shadow và tạo Fraud Case khi HIGH (BR-04)."""
         try:
             hist_list = history or []
             if isinstance(transaction, dict):
@@ -115,13 +152,17 @@ class ScoringService:
                 merchant_id = transaction.merchant_id
                 created_at = transaction.created_at
 
-            # 1. Trích xuất 16 đặc trưng nhân quả theo Single Source of Truth
+            # 1. Trích xuất 20 đặc trưng nhân quả (16 bảng + 4 đồ thị thực thể) theo Single Source of Truth
+            dev_hist, merch_hist = self._load_entity_histories(txn_pk, device_id, merchant_id)
             features_dict = extract_online_features(
                 amount=amount,
                 created_at=created_at,
                 device_id=device_id,
                 merchant_id=merchant_id,
                 history=hist_list,
+                account_id=account_id,
+                device_history=dev_hist,
+                merchant_history=merch_hist,
             )
             self._cache.set_features(account_id, features_dict)
             feature_vector = build_feature_vector(features_dict)
@@ -140,8 +181,9 @@ class ScoringService:
             )
             active_sup = self._engine._active_supervised()
 
-            # 3. Tạo giải thích SHAP TreeExplainer
-            shap_list = generate_shap_explanation(features_dict, fraud_proba)
+            # 3. Conditional SHAP: tính ngay trên MEDIUM/HIGH hoặc khi yêu cầu; bỏ qua trên LOW để tăng throughput
+            should_explain = force_shap or risk_score.level != RiskLevel.LOW
+            shap_list = generate_shap_explanation(features_dict, fraud_proba) if should_explain else []
 
             # 4. Lưu dự đoán Champion
             pred_orm = ModelPredictionORM(
@@ -153,7 +195,7 @@ class ScoringService:
                 risk_score=risk_score.value,
                 risk_level=risk_score.level.value,
                 threshold_used=0.5,
-                shap_values=shap_list,
+                shap_values=shap_list if should_explain else None,
                 is_shadow=False,
             )
             self._db.add(pred_orm)
@@ -188,6 +230,35 @@ class ScoringService:
         except Exception as e:
             self._db.rollback()
             raise ScoringError(f"Quy trình chấm điểm thất bại cho giao dịch: {e}")
+
+    @staticmethod
+    def compute_shap_on_demand(
+        db: Session,
+        txn_orm: TransactionORM | None,
+        pred_orm: ModelPredictionORM | None,
+    ) -> list[dict[str, Any]]:
+        """Trả về SHAP đã lưu hoặc tính theo yêu cầu (on-demand) cho giao dịch LOW đã bỏ qua SHAP trên hot-path."""
+        if pred_orm and pred_orm.shap_values:
+            return list(pred_orm.shap_values)
+        if txn_orm is None:
+            return []
+        acc_hist = (
+            db.query(TransactionORM)
+            .filter(TransactionORM.account_id == txn_orm.account_id, TransactionORM.id != txn_orm.id)
+            .order_by(TransactionORM.created_at.desc())
+            .limit(50)
+            .all()
+        )
+        feats = extract_online_features(
+            amount=float(txn_orm.amount),
+            created_at=txn_orm.created_at,
+            device_id=txn_orm.device_id,
+            merchant_id=txn_orm.merchant_id,
+            history=acc_hist,  # type: ignore[arg-type]
+            account_id=txn_orm.account_id,
+        )
+        proba = float(pred_orm.fraud_probability) if pred_orm else 0.1
+        return generate_shap_explanation(feats, proba)
 
     @staticmethod
     def _broadcast_new_case(txn_pk: str, txn_id: str, risk_score: RiskScore, amount: float) -> None:

@@ -79,7 +79,7 @@ jobs:
           DATABASE_URL: postgresql+psycopg://postgres:postgrespassword@localhost:5432/fraud_detection_db
           REDIS_HOST: localhost
           REDIS_PORT: 6379
-        run: python -m pytest tests/integration/api/test_v21_rules_and_retrain.py tests/integration/api/test_audit_wave1_security.py -v
+        run: python -m pytest tests/integration/api/test_v21_rules_and_retrain.py tests/integration/api/test_audit_wave1_security.py tests/integration/api/test_v3_entity_graph_and_shap.py -v
 
   frontend-build:
     name: Frontend Next.js 16 Typecheck & Build
@@ -137,7 +137,7 @@ jobs:
             -e INTERNAL_API_KEY="$INTERNAL_API_KEY" \
             -e DEMO_PASSWORD=CiSmokePassword123! \
             "$BACKEND_IMG" \
-            sh -c "alembic -c backend/alembic.ini upgrade head && python -m backend.apps.api.bootstrap && python -c 'from backend.apps.api.main import app; assert app.version == \"2.1.3\"; print(\"Backend container OK:\", app.version)'"
+            sh -c "alembic -c backend/alembic.ini upgrade head && python -m backend.apps.api.bootstrap && python -c 'from backend.apps.api.main import app; assert app.version == \"3.0.0\"; print(\"Backend container OK:\", app.version)'"
           docker run --rm --read-only --tmpfs /tmp:size=32m \
             "$FRONTEND_IMG" \
             node -e "const fs=require('fs'); if (!fs.existsSync('/app/server.js')) process.exit(1); console.log('Frontend container OK');"

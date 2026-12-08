@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse
 from backend.apps.api.middleware.latency_tracker import LatencyTrackerMiddleware
 from backend.apps.api.middleware.rate_limit_middleware import RateLimitMiddleware
 from backend.apps.api.routers import (
-    analytics, auth, fraud_cases, internal_scoring, metrics, models, rules, transactions, websocket,
+    analytics, auth, entity_graph, fraud_cases, internal_scoring, metrics, models, rules, transactions, websocket,
 )
 from backend.core.settings import settings
 from backend.domain.exceptions import DomainError, ScoringError
@@ -93,6 +93,7 @@ async def scoring_exception_handler(request: Request, exc: ScoringError):
 app.include_router(auth.router)
 app.include_router(transactions.router)
 app.include_router(fraud_cases.router)
+app.include_router(entity_graph.router)
 app.include_router(models.router)
 app.include_router(rules.router)
 app.include_router(analytics.router)

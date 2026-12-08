@@ -1,7 +1,7 @@
 """
 {
     module : train_xgboost_real.py
-    desc   : Huấn luyện 2 phiên bản XGBoost (v1.0.0 Champion & v1.1.0-candidate) + Platt Calibration + Isolation Forest trên đúng 16 đặc trưng online nhân quả từ IEEE-CIS (590,540 dòng).
+    desc   : Huấn luyện 2 phiên bản XGBoost (v1.0.0 Champion & v1.1.0-candidate) + Platt Calibration + Isolation Forest trên 20 đặc trưng online nhân quả (16 bảng + 4 đồ thị thực thể) từ IEEE-CIS (590,540 dòng).
 }
 """
 
@@ -38,7 +38,7 @@ WIN_5M, WIN_1H, WIN_24H, WIN_30D = 300.0, 3600.0, 86400.0, 2_592_000.0
 
 
 def build_causal_online_features() -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, int]:
-    """Trích xuất đúng 16 đặc trưng phục vụ online một cách nhân quả (zero leakage) từ IEEE-CIS."""
+    """Trích xuất đúng 20 đặc trưng online nhân quả (16 bảng + 4 đồ thị thực thể, zero leakage) từ IEEE-CIS."""
     parts: list[pd.DataFrame] = []
     for split_id, name in ((0, "train"), (1, "val"), (2, "test")):
         path = IEEE_DIR / f"{name}_merged.parquet"
@@ -72,8 +72,14 @@ def build_causal_online_features() -> tuple[np.ndarray, np.ndarray, np.ndarray, 
     merch_1h_cnt: dict[int, dict[str, int]] = defaultdict(dict)
     seen_devs: dict[int, set[str]] = defaultdict(set)
     seen_merchs: dict[int, set[str]] = defaultdict(set)
+    q24_dev: dict[str, deque[tuple[float, int]]] = defaultdict(deque)
+    dev_acc_24h: dict[str, dict[int, int]] = defaultdict(dict)
+    q1_dev: dict[str, deque[float]] = defaultdict(deque)
+    q1_merch: dict[str, deque[tuple[float, int, float]]] = defaultdict(deque)
+    merch_acc_1h: dict[str, dict[int, int]] = defaultdict(dict)
+    merch_sum_1h: dict[str, float] = defaultdict(float)
 
-    # { loop-1: tính tuần tự 16 đặc trưng chỉ từ lịch sử trước thời điểm giao dịch hiện tại }
+    # { loop-1: tính tuần tự 20 đặc trưng chỉ từ lịch sử trước thời điểm giao dịch hiện tại }
     for i in range(n):
         c, dt, amt = int(cards[i]), float(dts[i]), max(0.0, float(amts[i]))
         merch, dev = f"{int(addrs[i])}:{prods[i]}", devs[i]
@@ -95,27 +101,46 @@ def build_causal_online_features() -> tuple[np.ndarray, np.ndarray, np.ndarray, 
             _, old_amt = q30.popleft()
             sum_30d[c] -= old_amt
 
+        dev_shared_24h, dev_cnt_1h = 0.0, 0.0
+        if dev:
+            qd24, dac = q24_dev[dev], dev_acc_24h[dev]
+            while qd24 and dt - qd24[0][0] > WIN_24H:
+                _, old_c = qd24.popleft()
+                rem = dac.get(old_c, 1) - 1
+                if rem <= 0:
+                    dac.pop(old_c, None)
+                else:
+                    dac[old_c] = rem
+            dev_shared_24h = float(len(dac) - (1 if c in dac else 0))
+            qd1 = q1_dev[dev]
+            while qd1 and dt - qd1[0] > WIN_1H:
+                qd1.popleft()
+            dev_cnt_1h = float(len(qd1))
+
+        qm1, mac = q1_merch[merch], merch_acc_1h[merch]
+        while qm1 and dt - qm1[0][0] > WIN_1H:
+            _, old_c, old_amt = qm1.popleft()
+            merch_sum_1h[merch] = max(0.0, merch_sum_1h[merch] - old_amt)
+            rem = mac.get(old_c, 1) - 1
+            if rem <= 0:
+                mac.pop(old_c, None)
+            else:
+                mac[old_c] = rem
+
         avg_30d = (sum_30d[c] / len(q30)) if q30 else default_avg
         safe_avg = avg_30d if avg_30d > 0.0 else 1.0
         dt_since = (dt - last_dt[c]) if c in last_dt else -1.0
         cents = amt - math.floor(amt)
 
-        X[i, 0] = float(len(q5))
-        X[i, 1] = float(len(q1))
-        X[i, 2] = float(len(q24))
-        X[i, 3] = max(0.0, sum_1h[c])
-        X[i, 4] = float(len(mc))
-        X[i, 5] = dt_since
-        X[i, 6] = avg_30d
-        X[i, 7] = amt / safe_avg
-        X[i, 8] = math.log1p(amt)
-        X[i, 9] = round(cents, 4)
-        X[i, 10] = 1.0 if abs(cents) < 1e-6 else 0.0
-        X[i, 11] = float(int(dt // 3600) % 24)
-        X[i, 12] = float(int(dt // 86400) % 7)
+        X[i, 0], X[i, 1], X[i, 2], X[i, 3] = float(len(q5)), float(len(q1)), float(len(q24)), max(0.0, sum_1h[c])
+        X[i, 4], X[i, 5], X[i, 6], X[i, 7] = float(len(mc)), dt_since, avg_30d, amt / safe_avg
+        X[i, 8], X[i, 9], X[i, 10] = math.log1p(amt), round(cents, 4), 1.0 if abs(cents) < 1e-6 else 0.0
+        X[i, 11], X[i, 12] = float(int(dt // 3600) % 24), float(int(dt // 86400) % 7)
         X[i, 13] = 1.0 if (not dev or dev not in seen_devs[c]) else 0.0
         X[i, 14] = 1.0 if (merch not in seen_merchs[c]) else 0.0
         X[i, 15] = 1.0 if dev else 0.0
+        X[i, 16], X[i, 17] = dev_shared_24h, dev_cnt_1h
+        X[i, 18], X[i, 19] = float(len(mac)), math.log1p(max(0.0, merch_sum_1h[merch]))
 
         q5.append(dt)
         q1.append((dt, amt, merch))
@@ -125,9 +150,15 @@ def build_causal_online_features() -> tuple[np.ndarray, np.ndarray, np.ndarray, 
         sum_1h[c] += amt
         sum_30d[c] += amt
         mc[merch] = mc.get(merch, 0) + 1
+        seen_merchs[c].add(merch)
+        qm1.append((dt, c, amt))
+        mac[c] = mac.get(c, 0) + 1
+        merch_sum_1h[merch] += amt
         if dev:
             seen_devs[c].add(dev)
-        seen_merchs[c].add(merch)
+            q24_dev[dev].append((dt, c))
+            dev_acc_24h[dev][c] = dev_acc_24h[dev].get(c, 0) + 1
+            q1_dev[dev].append(dt)
 
     tr, va, te = splits == 0, splits == 1, splits == 2
     return X[tr], labels[tr], X[va], labels[va], X[te], labels[te], n
@@ -177,10 +208,10 @@ def _fit_and_evaluate(
 
 
 def train_and_save() -> dict[str, Any]:
-    """Huấn luyện Champion v1.0.0, Challenger v1.1.0-candidate & Isolation Forest 16 đặc trưng và lưu artifacts."""
+    """Huấn luyện Champion v1.0.0, Challenger v1.1.0-candidate & Isolation Forest 20 đặc trưng và lưu artifacts."""
     t0 = time.time()
     X_tr, y_tr, X_va, y_va, X_te, y_te, total_rows = build_causal_online_features()
-    print(f"IEEE-CIS 16-feature causal build: train={len(y_tr):,} (fraud={int(y_tr.sum()):,}), val={len(y_va):,}, test={len(y_te):,}")
+    print(f"IEEE-CIS 20-feature causal build: train={len(y_tr):,} (fraud={int(y_tr.sum()):,}), val={len(y_va):,}, test={len(y_te):,}")
 
     xgb_v1, m_v1 = _fit_and_evaluate(
         "v1.0.0",
@@ -209,7 +240,7 @@ def train_and_save() -> dict[str, Any]:
     metadata: dict[str, Any] = {
         "model_name": "xgboost_hybrid",
         "version": "v1.0.0",
-        "dataset": "IEEE-CIS Fraud Detection (16 causal online features + Platt calibration)",
+        "dataset": "IEEE-CIS Fraud Detection (20 causal online tabular + entity-graph features + Platt calibration)",
         "feature_names": list(FEATURE_NAMES),
         "features_count": len(FEATURE_NAMES),
         "total_records_processed": total_rows,

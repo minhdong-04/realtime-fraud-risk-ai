@@ -177,3 +177,40 @@ export interface RetrainResult {
   readonly brier_score: number;
   readonly expected_cost: number;
 }
+
+/** Một nút trong đồ thị thực thể (Tài khoản, Thiết bị, Merchant hoặc Tài khoản liên kết). */
+export interface EntityGraphNode {
+  readonly id: string;
+  readonly type: "ACCOUNT" | "DEVICE" | "MERCHANT" | "PEER_ACCOUNT";
+  readonly label: string;
+  readonly full_id: string;
+  readonly is_focal: boolean;
+  readonly risk_flag: boolean;
+  readonly txn_count?: number;
+  readonly total_amount?: number;
+}
+
+/** Một cạnh liên kết giữa hai thực thể trong đồ thị gian lận. */
+export interface EntityGraphEdge {
+  readonly source: string;
+  readonly target: string;
+  readonly relation: "USED_DEVICE" | "TRANSACTED_AT" | "SHARED_DEVICE" | "SHARED_MERCHANT";
+  readonly count: number;
+}
+
+/** Đồ thị mạng lưới thực thể cho một vụ việc gian lận (Causal Entity-Graph v3.0). */
+export interface CaseEntityGraph {
+  readonly case_id: string;
+  readonly focal_account_id: string | null;
+  readonly device_id: string | null;
+  readonly merchant_id: string | null;
+  readonly nodes: EntityGraphNode[];
+  readonly edges: EntityGraphEdge[];
+  readonly summary: {
+    readonly shared_device_accounts_24h: number;
+    readonly device_txn_count_1h: number;
+    readonly merchant_unique_accounts_1h: number;
+    readonly connected_peer_accounts: number;
+    readonly ring_risk_flag: boolean;
+  };
+}

@@ -16,6 +16,7 @@ from backend.infrastructure.db.models.orm_models import FraudCaseORM, Transactio
 from backend.domain.entities.fraud_case import AnalystDecision
 from backend.domain.exceptions import DomainError
 from backend.services.fraud_case_service import FraudCaseService
+from backend.services.scoring_service import ScoringService
 from backend.services.sla_monitoring_service import SLAMonitoringService
 from backend.apps.api.schemas.fraud_case_schema import (
     ReviewSubmissionSchema,
@@ -177,7 +178,7 @@ def get_fraud_case_detail(
     ).order_by(ModelPredictionORM.created_at.desc()).first()
 
     txn_human_id = txn_orm.transaction_id if txn_orm else f"TXN-{str(case_orm.transaction_id)[:8].upper()}"
-    shap_list = pred_orm.shap_values if pred_orm and pred_orm.shap_values else []
+    shap_list = ScoringService.compute_shap_on_demand(db, txn_orm, pred_orm) if (pred_orm or txn_orm) else []
 
     history = []
     if txn_orm:

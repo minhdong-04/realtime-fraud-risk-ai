@@ -1,7 +1,7 @@
 """
 {
     module : feature_definitions.py
-    desc   : Định nghĩa danh sách 16 đặc trưng online nhân quả — Single Source of Truth cho offline training và online serving.
+    desc   : Định nghĩa danh sách 20 đặc trưng online nhân quả (16 bảng + 4 đồ thị thực thể) — Single Source of Truth.
 }
 """
 
@@ -22,6 +22,10 @@ FEATURE_NAMES = [
     "new_device_flag",
     "new_merchant_flag",
     "has_device_info",
+    "device_shared_accounts_24h",
+    "device_txn_count_1h",
+    "merchant_unique_accounts_1h",
+    "merchant_amount_sum_1h_log",
 ]
 
 DEFAULT_FEATURE_VALUES = {
@@ -41,6 +45,10 @@ DEFAULT_FEATURE_VALUES = {
     "new_device_flag": 0.0,
     "new_merchant_flag": 0.0,
     "has_device_info": 0.0,
+    "device_shared_accounts_24h": 0.0,
+    "device_txn_count_1h": 0.0,
+    "merchant_unique_accounts_1h": 0.0,
+    "merchant_amount_sum_1h_log": 0.0,
 }
 
 FEATURE_LABELS = {
@@ -60,4 +68,8 @@ FEATURE_LABELS = {
     "new_device_flag": "Thiết bị lần đầu giao dịch với tài khoản này",
     "new_merchant_flag": "Merchant lần đầu giao dịch với tài khoản này",
     "has_device_info": "Giao dịch có thông tin định danh thiết bị",
+    "device_shared_accounts_24h": "Số tài khoản khác dùng chung thiết bị trong 24h",
+    "device_txn_count_1h": "Tổng số giao dịch từ cùng thiết bị trong 1h",
+    "merchant_unique_accounts_1h": "Số tài khoản độc lập đổ về cùng merchant trong 1h",
+    "merchant_amount_sum_1h_log": "Tổng dòng tiền đổ vào cùng merchant trong 1h (log)",
 }

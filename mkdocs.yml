@@ -1,0 +1,21 @@
+site_name: SentinelRisk AI Documentation
+site_description: Leakage-Free Real-Time Fraud & Transaction Risk Detection Platform (v3.0.0)
+site_author: Phan Võ Minh Đồng
+repo_url: https://github.com/minhdong-04/realtime-fraud-risk-ai
+repo_name: minhdong-04/realtime-fraud-risk-ai
+docs_dir: docs_site
+site_dir: site
+
+theme:
+  name: material
+  palette:
+    - scheme: slate
+      primary: cyan
+      accent: teal
+
+nav:
+  - Overview: index.md
+  - Quickstart & Cloud Deploy: quickstart.md
+  - Causal Entity-Graph (20 Features): entity_graph.md
+  - sentinelrisk-core SDK & CLI: cli.md
+  - Benchmarks, Drift & Load Tests: benchmarks.md

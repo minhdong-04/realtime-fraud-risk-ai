@@ -32,7 +32,10 @@ scratch/
 !CHANGELOG.md
 !MODEL_CARD.md
 !packages/sentinelrisk-core/README.md
+!paper/paper.md
+!docs_site/*.md
 docs/
+site/
 dist/
 build/
 *.egg-info/

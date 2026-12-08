@@ -1,19 +1,25 @@
 """
 {
     module : feature_vector.py
-    desc   : Trích xuất 16 đặc trưng online nhất quán và đóng gói mảng numpy cho ML inference.
+    desc   : Trích xuất 20 đặc trưng online nhất quán (16 bảng + 4 đồ thị thực thể) và đóng gói mảng numpy cho ML inference.
 }
 """
 
 from datetime import datetime, timezone
 import math
-from typing import Mapping
+from typing import Any, Mapping
 from uuid import UUID
 import numpy as np
 
 from backend.domain.entities.transaction import Transaction
 from backend.ml.features.behavioural_features import compute_amount_ratio, compute_avg_amount_30d
 from backend.ml.features.feature_definitions import FEATURE_NAMES
+from backend.ml.features.graph_features import (
+    compute_device_shared_accounts_24h,
+    compute_device_txn_count_1h,
+    compute_merchant_amount_sum_1h_log,
+    compute_merchant_unique_accounts_1h,
+)
 from backend.ml.features.novelty_features import compute_new_device_flag, compute_new_merchant_flag
 from backend.ml.features.velocity_features import (
     compute_amount_sum_1h,
@@ -31,8 +37,11 @@ def extract_online_features(
     device_id: UUID | str | None,
     merchant_id: UUID | str | None,
     history: list[Transaction],
+    account_id: UUID | str | None = None,
+    device_history: list[Any] | None = None,
+    merchant_history: list[Any] | None = None,
 ) -> dict[str, float]:
-    """Trích xuất đầy đủ 16 đặc trưng nhân quả theo đúng schema FEATURE_NAMES."""
+    """Trích xuất đầy đủ 20 đặc trưng nhân quả (16 bảng + 4 đồ thị thực thể) theo đúng schema FEATURE_NAMES."""
     ts = created_at or datetime.now(timezone.utc)
     ts = ts.replace(tzinfo=timezone.utc) if ts.tzinfo is None else ts.astimezone(timezone.utc)
 
@@ -40,6 +49,8 @@ def extract_online_features(
     safe_amt = max(0.0, raw_amt) if math.isfinite(raw_amt) else 0.0
     avg_30d = compute_avg_amount_30d(history, current_time=ts)
     cents = safe_amt - math.floor(safe_amt)
+    dev_hist = device_history if device_history is not None else history
+    merch_hist = merchant_history if merchant_history is not None else history
 
     return {
         "txn_count_5m": float(compute_txn_count_5m(history, ts)),
@@ -58,6 +69,10 @@ def extract_online_features(
         "new_device_flag": float(compute_new_device_flag(device_id, history, current_time=ts)),
         "new_merchant_flag": float(compute_new_merchant_flag(merchant_id, history, current_time=ts)),
         "has_device_info": 1.0 if device_id else 0.0,
+        "device_shared_accounts_24h": compute_device_shared_accounts_24h(account_id, device_id, dev_hist, ts),
+        "device_txn_count_1h": compute_device_txn_count_1h(device_id, dev_hist, ts),
+        "merchant_unique_accounts_1h": compute_merchant_unique_accounts_1h(merchant_id, merch_hist, ts),
+        "merchant_amount_sum_1h_log": compute_merchant_amount_sum_1h_log(merchant_id, merch_hist, ts),
     }
 
 

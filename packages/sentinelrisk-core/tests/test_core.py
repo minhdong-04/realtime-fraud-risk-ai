@@ -5,6 +5,8 @@ import pytest
 
 from sentinelrisk_core import (
     CAUSAL_FEATURE_NAMES,
+    CAUSAL_TABULAR_FEATURE_NAMES,
+    ENTITY_GRAPH_FEATURE_NAMES,
     CausalOnlineFeatureBuilder,
     CostSensitiveThresholdOptimizer,
     LeakageGuard,
@@ -135,3 +137,43 @@ def test_sentinelrisk_core_edge_cases_and_safety() -> None:
 
     with pytest.raises(ValueError):
         PlattCalibrator().fit(np.zeros(10, dtype=np.int32), np.linspace(0.1, 0.9, 10))
+
+
+def test_entity_graph_cross_account_and_include_graph_toggle() -> None:
+    """Verify 4 causal entity-graph features track cross-account rings, expire cleanly, and toggle off to 16."""
+    assert len(CAUSAL_TABULAR_FEATURE_NAMES) == 16
+    assert len(ENTITY_GRAPH_FEATURE_NAMES) == 4
+    assert len(CAUSAL_FEATURE_NAMES) == 20
+
+    builder = CausalOnlineFeatureBuilder(default_avg_amount=100.0)
+    t0 = 1_700_000_000.0
+    f1 = builder.process(account_id="A1", timestamp=t0, amount=100.0, merchant_id="M1", device_id="D_RING")
+    assert f1["device_shared_accounts_24h"] == 0.0
+    assert f1["device_txn_count_1h"] == 0.0
+    assert f1["merchant_unique_accounts_1h"] == 0.0
+
+    # Different account on same device within 1h sees A1 as a shared account and merchant burst
+    f2 = builder.process(account_id="A2", timestamp=t0 + 600.0, amount=300.0, merchant_id="M1", device_id="D_RING")
+    assert f2["device_shared_accounts_24h"] == 1.0
+    assert f2["device_txn_count_1h"] == 1.0
+    assert f2["merchant_unique_accounts_1h"] == 1.0
+    assert f2["merchant_amount_sum_1h_log"] == pytest.approx(np.log1p(100.0))
+
+    # Third account sees 2 other accounts on D_RING and 2 unique accounts on M1
+    f3 = builder.process(account_id="A3", timestamp=t0 + 1200.0, amount=200.0, merchant_id="M1", device_id="D_RING")
+    assert f3["device_shared_accounts_24h"] == 2.0
+    assert f3["device_txn_count_1h"] == 2.0
+    assert f3["merchant_unique_accounts_1h"] == 2.0
+    assert f3["merchant_amount_sum_1h_log"] == pytest.approx(np.log1p(400.0))
+
+    # After 25h all 1h and 24h entity windows expire
+    f4 = builder.process(account_id="A4", timestamp=t0 + 90_000.0, amount=50.0, merchant_id="M1", device_id="D_RING")
+    assert f4["device_shared_accounts_24h"] == 0.0
+    assert f4["device_txn_count_1h"] == 0.0
+    assert f4["merchant_unique_accounts_1h"] == 0.0
+
+    # Backwards-compatible 16-feature tabular mode
+    tab = CausalOnlineFeatureBuilder(include_graph=False)
+    mat16 = tab.transform_batch([{"account_id": "A1", "timestamp": t0, "amount": 50.0, "merchant_id": "M1", "device_id": "D1"}])
+    assert mat16.shape == (1, 16)
+    assert tab.feature_names == CAUSAL_TABULAR_FEATURE_NAMES

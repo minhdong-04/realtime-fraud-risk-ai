@@ -131,7 +131,7 @@ def _make_lgbm(n_estimators: int = 200) -> Any | None:
 def run_ieee_baselines(
     X_tr: np.ndarray, y_tr: np.ndarray, X_va: np.ndarray, y_va: np.ndarray, X_te: np.ndarray, y_te: np.ndarray,
 ) -> list[dict[str, Any]]:
-    """Train and benchmark 7 models on identical 16 causal online features (IEEE-CIS temporal split)."""
+    """Train and benchmark 7 models on identical 20 causal online tabular + entity-graph features."""
     rows: list[dict[str, Any]] = []
     specs: list[tuple[str, Any, bool]] = [
         ("Logistic Regression", make_pipeline(StandardScaler(), LogisticRegression(max_iter=300, random_state=42)), False),
@@ -181,6 +181,16 @@ def run_ablations_and_datasets(
     ablations["ieee_8_core_features"] = evaluate_scores(
         "IEEE 8 Core Features", y_va, m8.predict_proba(X_va[:, :8])[:, 1], y_te, m8.predict_proba(X_te[:, :8])[:, 1],
         measure_latency_ms(m8.predict_proba, X_te[:, :8]), with_ci=False,
+    )
+
+    m16 = XGBClassifier(early_stopping_rounds=25, **XGB_V1_PARAMS)
+    m16.fit(X_tr[:, :16], y_tr, eval_set=[(X_va[:, :16], y_va)], verbose=False)
+    p16_a, p16_b = fit_platt_scaler(y_va, m16.predict_proba(X_va[:, :16])[:, 1])
+    v16 = platt_scale_probabilities(m16.predict_proba(X_va[:, :16])[:, 1], p16_a, p16_b)
+    t16 = platt_scale_probabilities(m16.predict_proba(X_te[:, :16])[:, 1], p16_a, p16_b)
+    ablations["ieee_16_tabular_features"] = evaluate_scores(
+        "IEEE 16 Tabular (v2.1)", y_va, v16, y_te, t16,
+        measure_latency_ms(m16.predict_proba, X_te[:, :16]), with_ci=True,
     )
 
     X_all, y_all = np.vstack([X_tr, X_va, X_te]), np.concatenate([y_tr, y_va, y_te])
@@ -250,7 +260,7 @@ def main() -> dict[str, Any]:
         "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "elapsed_sec": round(time.time() - t0, 1),
         "ieee_cis_split": {"total": total, "train": len(y_tr), "val": len(y_va), "test": len(y_te), "test_fraud_rate": round(float(y_te.mean()), 5)},
-        "baselines_ieee_16_causal": baselines,
+        "baselines_ieee_20_causal": baselines,
         "ablations": ablations,
         "cross_dataset": cross,
     }

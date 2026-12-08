@@ -8,6 +8,7 @@ import { fetchFraudCaseById, submitAnalystReview } from "@/lib/api";
 import { FraudCase, AnalystDecision } from "@/types/fraud.types";
 import { RiskBadge } from "@/components/RiskBadge";
 import { ShapChart } from "@/components/ShapChart";
+import { EntityNetworkPanel } from "@/components/EntityNetworkPanel";
 import { AccountHistoryCard } from "@/components/AccountHistoryCard";
 import { TermTooltip } from "@/components/TermTooltip";
 import { formatCaseStatus, TERM_TOOLTIPS } from "@/lib/terminology";
@@ -17,34 +18,10 @@ import {
   ArrowLeft, ShieldCheck, AlertTriangle, CheckCircle2, HelpCircle, Send, User, Lock, Eye, RefreshCw,
 } from "lucide-react";
 
-const DECISION_OPTIONS: Array<{
-  value: AnalystDecision;
-  label: string;
-  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
-  activeStyle: string;
-  iconColor: string;
-}> = [
-  {
-    value: "CONFIRMED_FRAUD",
-    label: "Xác nhận gian lận",
-    icon: AlertTriangle,
-    activeStyle: "bg-[#BE123C]/20 border-[#F28B9C] text-[#F1F5F9]",
-    iconColor: "text-[#F28B9C]",
-  },
-  {
-    value: "LEGITIMATE",
-    label: "Giao dịch hợp lệ",
-    icon: CheckCircle2,
-    activeStyle: "bg-[#047857]/20 border-[#4ADE9E] text-[#F1F5F9]",
-    iconColor: "text-[#4ADE9E]",
-  },
-  {
-    value: "NEED_MORE_INFO",
-    label: "Cần thêm thông tin (chuyển cấp)",
-    icon: HelpCircle,
-    activeStyle: "bg-[#F3C669]/15 border-[#F3C669] text-[#F1F5F9]",
-    iconColor: "text-[#F3C669]",
-  },
+const DECISION_OPTIONS: Array<{ value: AnalystDecision; label: string; icon: React.ComponentType<{ className?: string; strokeWidth?: number }>; activeStyle: string; iconColor: string }> = [
+  { value: "CONFIRMED_FRAUD", label: "Xác nhận gian lận", icon: AlertTriangle, activeStyle: "bg-[#BE123C]/20 border-[#F28B9C] text-[#F1F5F9]", iconColor: "text-[#F28B9C]" },
+  { value: "LEGITIMATE", label: "Giao dịch hợp lệ", icon: CheckCircle2, activeStyle: "bg-[#047857]/20 border-[#4ADE9E] text-[#F1F5F9]", iconColor: "text-[#4ADE9E]" },
+  { value: "NEED_MORE_INFO", label: "Cần thêm thông tin (chuyển cấp)", icon: HelpCircle, activeStyle: "bg-[#F3C669]/15 border-[#F3C669] text-[#F1F5F9]", iconColor: "text-[#F3C669]" },
 ];
 
 /**
@@ -211,6 +188,7 @@ export default function CaseDetailPage() {
           </div>
 
           <ShapChart features={fraudCase.shapValues || fraudCase.shap_values || []} />
+          <EntityNetworkPanel caseId={caseId} />
           <AccountHistoryCard history={fraudCase.history || []} />
         </div>
 

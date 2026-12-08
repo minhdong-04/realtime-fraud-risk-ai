@@ -2,6 +2,15 @@
 
 All notable changes to **SentinelRisk AI** are documented in this file.
 
+## [3.0.0] — 2026-12-08
+
+### Major Platform & Toolkit Upgrade (`sentinelrisk-core 0.2.0`)
+- **20-Feature Causal Entity-Graph Pipeline (+14.6% relative PR-AUC):** Expanded the zero-skew feature schema from `16` account-level tabular windows to **`20` causal features** by adding 4 cross-account Entity-Graph features (`device_shared_accounts_24h`, `device_txn_count_1h`, `merchant_unique_accounts_1h`, `merchant_amount_sum_1h_log`) backed by composite PostgreSQL indexes (Alembic `0003_entity_graph_indexes`) and multi-account zero-skew parity verification (`ML-FP-06`). On strict chronological IEEE-CIS (`590,540` rows), Champion `XGBoost + Platt` improved from `PR-AUC 0.1341 [0.1272, 0.1418]` to **`0.1537 [0.1455, 0.1614]`** (non-overlapping 95% bootstrap CI, `ROC-AUC 0.7784`, `p95 0.89 ms`).
+- **Entity Network / Fraud-Ring Investigation API & UI:** Added `GET /api/v1/fraud-cases/{case_id}/entity-graph` and the interactive SVG `EntityNetworkPanel` inside `/analyst/[caseId]`, highlighting shared devices, merchant bursts, connected peer accounts, and automatic `ring_risk_flag` fraud-ring warnings.
+- **Conditional SHAP + `nthread=1` Load Scaling:** Skipped TreeSHAP on benign `LOW`-risk hot-path scoring while automatically computing SHAP on `MEDIUM`/`HIGH` alerts, `?explain=true` internal calls, and on-demand `GET /transactions/{id}` / `GET /fraud-cases/{id}` inspections; pinned online inference to `nthread=1` with lightweight SQL column projections. Real Docker Compose 4-worker load benchmark (`N = 2,000`/endpoint, `c = 20`, PostgreSQL 15 + Redis 7, `0.0%` errors) lowered `POST /internal/v1/score` p95 from `264.79 ms → 224.92 ms` (`-15.1%`) at `138.8 TPS` even while executing live cross-account Entity-Graph queries.
+- **`sentinelrisk-core 0.2.0` CLI & Streaming Concept-Drift:** Added `sentinelrisk audit` CI/CD CLI (temporal overlap, post-outcome columns, proxy leakage, ECE, PSI; exit code `2` on violations), `compute_psi`, `evaluate_temporal_drift`, and `PageHinkleyDriftMonitor`, plus backwards-compatible `include_graph=False` 16-feature mode. Empirical 6-month chronological IEEE-CIS drift study (`drift_evaluation.json`) proved silent concept drift (`-9.8%` static PR-AUC decay despite score PSI `< 0.008`) and **+3.22% mean PR-AUC / -35.7% mean ECE** recovery (`-52.1%` ECE in Month 6) via adaptive rolling refit + Platt recalibration.
+- **Product Walkthrough GIF, Cloud Blueprint, MkDocs & JOSS Paper:** Added live 6-screen walkthrough GIF (`assets/demo-tour.gif`), Entity-Graph UI screenshot (`assets/ui-entity-graph.png`), zero-hardcoded-secret Render blueprint (`render.yaml`), MkDocs site (`mkdocs.yml` + `docs_site/`), and JOSS manuscript (`paper/paper.md` + `paper/paper.bib`), verified across `157` PyTest checks.
+
 ## [2.1.3] — 2026-12-08
 
 ### RiskEngine Alignment, Empirical 4-Worker Scaling & Precision Polish

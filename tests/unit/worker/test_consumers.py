@@ -5,9 +5,9 @@ from backend.apps.worker.scoring_consumer import ScoringConsumer
 
 
 def test_feature_and_scoring_consumers_pipeline() -> None:
-    """FeatureConsumer tính đủ 16 đặc trưng và ScoringConsumer phân biệt giao dịch rủi ro cao vs thấp."""
+    """FeatureConsumer tính đủ 20 đặc trưng và ScoringConsumer phân biệt giao dịch rủi ro cao vs thấp."""
     features = FeatureConsumer().process_event({"amount": 250_000.0})
-    assert len(features) == 16
+    assert len(features) == 20
 
     scorer = ScoringConsumer()
     low_res = scorer.process_event({**features, "amount": 100_000.0, "new_device_flag": 0.0, "amount_ratio": 0.8})

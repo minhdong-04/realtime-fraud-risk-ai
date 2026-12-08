@@ -7,7 +7,7 @@
 
 import hmac
 
-from fastapi import APIRouter, Header, HTTPException, Depends
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from sqlalchemy.orm import Session
 from backend.apps.api.routers.transactions import risk_engine_instance
 from backend.apps.api.schemas.transaction_schema import TransactionCreateSchema
@@ -23,6 +23,7 @@ router = APIRouter(prefix="/internal/v1", tags=["Internal Scoring"])
 @router.post("/score")
 def internal_score_transaction(
     payload: TransactionCreateSchema,
+    explain: bool = Query(default=False, description="Bắt buộc tính SHAP ngay cả với giao dịch rủi ro LOW"),
     x_internal_api_key: str = Header(..., alias="X-Internal-API-Key"),
     db: Session = Depends(get_db),
 ):
@@ -63,7 +64,7 @@ def internal_score_transaction(
 
     txn_payload = {**payload.model_dump(), "id": txn_orm.id, "created_at": txn_orm.created_at}
     service = ScoringService(db=db, engine=risk_engine_instance)
-    risk_score, shap_values, pred = service.score_transaction(txn_payload, history=history)
+    risk_score, shap_values, pred = service.score_transaction(txn_payload, history=history, force_shap=explain)
     return {
         "transaction_id": payload.transaction_id,
         "risk_score": risk_score.value,
@@ -71,5 +72,6 @@ def internal_score_transaction(
         "fraud_probability": pred.fraud_probability,
         "anomaly_score": pred.anomaly_score,
         "model_version": pred.model_version,
+        "shap_mode": "computed" if shap_values else "skipped_low_risk",
         "shap_values": shap_values,
     }
