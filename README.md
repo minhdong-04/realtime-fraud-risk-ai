@@ -10,10 +10,10 @@
 
 **TL;DR:**
 - **What it is:** An open-source (`AGPL-3.0-only`) real-time financial fraud risk platform (`FastAPI + PostgreSQL + Redis + Kafka + Next.js 16.5`) and PyPI Python library (`pip install sentinelrisk-core`).
-- **What it proves:** Strictly chronological, leakage-free benchmarking across **3.65M transactions (2 anonymized real-world datasets: ULB, IEEE-CIS + 1 synthetic simulator: PaySim)**, pairing calibrated `XGBoost + Platt` (`0.44 ms` p95 CPU model inference) with an auxiliary Isolation Forest zero-day novelty channel (`anomaly >= 0.85`), SHAP XAI, dynamic risk rules, and concurrent `N = 2,000` PostgreSQL 15 + Redis 7 Docker load benchmarks (`0.0%` errors).
+- **What it proves:** Strictly chronological, leakage-free benchmarking across **3.65M transactions (2 anonymized real-world datasets: ULB, IEEE-CIS + 1 synthetic simulator: PaySim)**, pairing calibrated `XGBoost + Platt` (`0.44 ms` p95 CPU model inference) with an auxiliary Isolation Forest zero-day novelty channel (`anomaly >= 0.85`), SHAP XAI, dynamic risk rules, and a single-run `N = 2,000` PostgreSQL 15 + Redis 7 Docker load benchmark (`p95 829.92 ms / 33.3 TPS` on `/score`, `p95 2,158.19 ms / 17.6 TPS` on `/transactions` at 20 concurrent clients, 1 worker, `0.0%` errors).
 - **Honest scope:** Designed as an auditable reference platform and research benchmark—see [Limitations](#limitations--known-risks), [Model Card](MODEL_CARD.md), and [Data Licenses](#license-data-terms--commercial-use) before any commercial deployment.
 
-> **Tóm tắt (Tiếng Việt):** **SentinelRisk AI (`v2.1.2`)** là nền tảng phát hiện gian lận tài chính thời gian thực mã nguồn mở (`AGPL-3.0-only`, lưu trữ học thuật qua [Zenodo Concept DOI `10.5281/zenodo.24865910`](https://doi.org/10.5281/zenodo.24865910)) kết hợp 16 đặc trưng nhân quả chống rò rỉ dữ liệu, kênh xác suất chính `XGBoost + Platt Calibration` đi kèm kênh phát hiện dị thường zero-day độc lập `Isolation Forest` (`anomaly >= 0.85`), giải thích `SHAP TreeExplainer`, Quy tắc rủi ro động, vòng lặp học lại từ phản hồi thẩm định, kiểm thử `Shadow Deployment (BR-08)`, gói Python [`sentinelrisk-core`](https://pypi.org/project/sentinelrisk-core/) trên PyPI và giao diện Next.js 16.5. Bộ benchmark tái lập trên **3,65 triệu giao dịch (2 bộ thực ẩn danh ULB, IEEE-CIS + 1 bộ mô phỏng PaySim)** kèm kết quả load test thực tế **`N = 2,000` giao dịch đồng thời trên Docker PostgreSQL 15 + Redis 7 (`0.0%` lỗi)**.
+> **Tóm tắt (Tiếng Việt):** **SentinelRisk AI (`v2.1.2`)** là nền tảng phát hiện gian lận tài chính thời gian thực mã nguồn mở (`AGPL-3.0-only`, lưu trữ học thuật qua [Zenodo Concept DOI `10.5281/zenodo.24865910`](https://doi.org/10.5281/zenodo.24865910)) kết hợp 16 đặc trưng nhân quả chống rò rỉ dữ liệu, kênh xác suất chính `XGBoost + Platt Calibration` đi kèm kênh phát hiện dị thường zero-day độc lập `Isolation Forest` (`anomaly >= 0.85`), giải thích `SHAP TreeExplainer`, Quy tắc rủi ro động, vòng lặp học lại từ phản hồi thẩm định, kiểm thử `Shadow Deployment (BR-08)`, gói Python [`sentinelrisk-core`](https://pypi.org/project/sentinelrisk-core/) trên PyPI và giao diện Next.js 16.5. Bộ benchmark tái lập trên **3,65 triệu giao dịch (2 bộ thực ẩn danh ULB, IEEE-CIS + 1 bộ mô phỏng PaySim)** kèm kết quả load test thực tế một lần chạy **`N = 2,000` giao dịch đồng thời trên Docker PostgreSQL 15 + Redis 7 (`p95 830 ms / 33.3 TPS` cho `/score`, `p95 2,158 ms / 17.6 TPS` cho `/transactions` ở 20 client đồng thời, 1 worker, `0.0%` lỗi)**.
 
 ---
 
@@ -34,7 +34,7 @@
 ```mermaid
 flowchart LR
     Ingest["Transaction API / Kafka Stream / PaySim"] --> FS["Causal 16-Feature Store\n(Redis Sliding Windows + Bounded LRU Fallback)"]
-    FS --> Risk["Risk Engine (Aligned with Finding 3)\nPrimary: XGBoost + Platt (alpha=1.0, calibrated)\nAux Novelty: Isolation Forest (>=0.85) + BR-01..12"]
+    FS --> Risk["Risk Engine\nPrimary: XGBoost + Platt (alpha=1.0, calibrated)\nAux Novelty: Isolation Forest (>=0.85) + BR-01..12"]
     Risk --> SHAP["SHAP TreeExplainer\n(Top-10 Feature Attributions)"]
     Risk -. "BR-08 Shadow Eval" .-> Shadow["Challenger Candidate\n(v1.1.0-candidate)"]
     Risk --> DB[("PostgreSQL / Alembic\n10-Table Schema + Audit Trail")]
@@ -44,7 +44,7 @@ flowchart LR
 ```
 
 ### Architecture Trade-offs & Scale-Out Path (Why Redis + Kafka, Not Spark)
-- **Online Scoring Path:** SentinelRisk AI intentionally uses FastAPI + Redis + `aiokafka` instead of Spark Structured Streaming. Spark's micro-batch architecture typically adds `100–500 ms` latency and multi-GB JVM overhead, which would erase our `< 1 ms` CPU model inference and `< 100 ms` end-to-end API budget.
+- **Online Scoring Path:** SentinelRisk AI intentionally uses FastAPI + Redis + `aiokafka` instead of Spark Structured Streaming. Spark's micro-batch architecture typically adds `100–500 ms` latency and multi-GB JVM overhead, which would erase our `< 1 ms` CPU model inference and `< 100 ms` sequential single-stream API latency (`42–54 ms` p95; concurrent tail latency on 1 worker is reported transparently below).
 - **Offline Benchmark & Training (`3.65M` rows):** At single-node scale (`< 10 GB` Parquet), vectorized Python/NumPy/XGBoost completes the full 7-model benchmark in `174.8 s` without JVM startup or shuffle overhead.
 - **When to Scale Out (estimated threshold: roughly `> 50M` rows/day or `> 10k` TPS):** Add **PySpark** strictly for distributed offline feature backfill (`Window.partitionBy(entity).orderBy(ts)`) and **Apache Flink** for stateful online event-time streaming—sharing the 16-feature contract verified against training–serving skew in [`tests/ml/test_feature_parity.py`](tests/ml/test_feature_parity.py) (`ML-FP-06`).
 
@@ -71,7 +71,7 @@ All model metrics below are reproduced by [`scripts/run_scientific_benchmark.py`
 
 ### 2. Latency & Throughput: Pure Model Inference vs. Real Docker Compose Load Test (`PostgreSQL 15 + Redis 7`)
 
-Reproducible load benchmark via [`scripts/run_api_load_benchmark.py`](scripts/run_api_load_benchmark.py), stored verbatim in [`backend/ml/artifacts/api_load_benchmark.json`](backend/ml/artifacts/api_load_benchmark.json) (hardware: `Intel Core i7-12700H`, 20 logical cores, `15.7 GB` RAM, Windows 11 / Docker Desktop).
+Reproducible load benchmark via [`scripts/run_api_load_benchmark.py`](scripts/run_api_load_benchmark.py), stored verbatim in [`backend/ml/artifacts/api_load_benchmark.json`](backend/ml/artifacts/api_load_benchmark.json) (single run on `2026-12-07 UTC`; hardware: `Intel Core i7-12700H`, 20 logical cores, `15.7 GB` RAM, Windows 11 / Docker Desktop).
 
 | Measurement Scope & Stack | Sample (`N`) | Concurrency | p50 | p95 | p99 | Throughput / Errors |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -81,8 +81,8 @@ Reproducible load benchmark via [`scripts/run_api_load_benchmark.py`](scripts/ru
 | **Docker Compose (`Postgres 15 + Redis 7`, 1 worker, 512 MB cap)** — `POST /internal/v1/score` | `2,000` | `20` | `584.52 ms` | `829.92 ms` | `983.53 ms` | **`33.3 TPS`** (`0.0%` err) |
 | **Docker Compose (`Postgres 15 + Redis 7`, 1 worker, 512 MB cap)** — `POST /api/v1/transactions` | `2,000` | `20` | `958.45 ms` | `2,158.19 ms` | `2,675.99 ms` | **`17.6 TPS`** (`0.0%` err) |
 
-- **Honest concurrency bottleneck:** All `4,000` concurrent Docker Compose requests (`2,000` per endpoint) completed with **`0.0%` error rate** inside a single `512 MB` non-root `--read-only` container (`1` Uvicorn worker). Under `20` concurrent clients, queuing behind a single Python GIL process (`IsolationForest` + per-transaction `SHAP TreeExplainer` + synchronous PostgreSQL commit) drives tail latency (`20 / 33.3 TPS ≈ 0.60 s`, `20 / 17.6 TPS ≈ 1.14 s`). Horizontal production scaling runs multiple Uvicorn workers (`--workers N`) and computes SHAP asynchronously or only for `MEDIUM`/`HIGH` cases.
-- Additional peak-load scripts: [`tests/load/k6-peak.js`](tests/load/k6-peak.js), [`tests/load/locustfile.py`](tests/load/locustfile.py), and [`tests/load/test_performance_assertions.py`](tests/load/test_performance_assertions.py).
+- **Honest concurrency bottleneck (single run, `2026-12-07 UTC`):** All `4,000` concurrent Docker Compose requests (`2,000` per endpoint) completed with **`0.0%` error rate** inside a single `512 MB` non-root `--read-only` container (`1` Uvicorn worker). Under `20` concurrent clients, queuing behind a single Python GIL process (`IsolationForest` + per-transaction `SHAP TreeExplainer` + synchronous PostgreSQL commit) drives tail latency (`20 / 33.3 TPS ≈ 0.60 s`, `20 / 17.6 TPS ≈ 1.14 s`). Horizontal production scaling runs multiple Uvicorn workers (`--workers N`) and computes SHAP asynchronously or only for `MEDIUM`/`HIGH` cases *(not yet benchmarked)*.
+- Additional load scripts & assertions: [`tests/load/k6-peak.js`](tests/load/k6-peak.js), [`tests/load/locustfile.py`](tests/load/locustfile.py), and [`tests/load/test_performance_assertions.py`](tests/load/test_performance_assertions.py) (which asserts `< 100 ms` p95 on `N = 50` sequential in-process `RiskEngine.evaluate()` calls, not concurrent HTTP load).
 
 ### 3. Leakage Ablation & Cross-Dataset Generalization (`3.65M` txns: 2 Anonymized Real-World + 1 Synthetic)
 
