@@ -44,7 +44,9 @@ def test_entity_graph_endpoint_detects_shared_device_fraud_ring() -> None:
         id=str(uuid4()), transaction_id=focal_txn.id, risk_level="HIGH", risk_score=89, status="OPEN",
     )
     try:
-        db.add_all([peer_txn, focal_txn, case])
+        db.add_all([peer_txn, focal_txn])
+        db.flush()
+        db.add(case)
         db.commit()
 
         assert client.get(f"/api/v1/fraud-cases/{case.id}/entity-graph").status_code == 401
@@ -62,6 +64,7 @@ def test_entity_graph_endpoint_detects_shared_device_fraud_ring() -> None:
         node_types = {n["type"] for n in body["nodes"]}
         assert {"ACCOUNT", "DEVICE", "MERCHANT", "PEER_ACCOUNT"}.issubset(node_types)
     finally:
+        db.rollback()
         db.query(FraudCaseORM).filter_by(id=case.id).delete()
         db.query(TransactionORM).filter(TransactionORM.id.in_([peer_txn.id, focal_txn.id])).delete(synchronize_session=False)
         db.commit()
