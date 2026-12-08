@@ -14,9 +14,9 @@ authors:
   - family-names: "Phan"
     given-names: "Võ Minh Đồng"
     orcid: "https://orcid.org/0009-0002-0608-8608"
-version: "2.1.2"
+version: "2.1.3"
 doi: "10.5281/zenodo.24865910"
-date-released: "2026-12-07"
+date-released: "2026-12-08"
 repository-code: "https://github.com/minhdong-04/realtime-fraud-risk-ai"
 license: AGPL-3.0-only
 keywords:

@@ -39,5 +39,43 @@
       "elapsed_s": 113.88,
       "throughput_tps": 17.6
     }
+  },
+  "multi_worker_comparison": {
+    "generated_at": "2026-12-08T08:01:35Z",
+    "stack": "Docker Compose (FastAPI 4 workers + PostgreSQL 15 + Redis 7, 1.5 GB cap, non-root read-only)",
+    "config": {
+      "base_url": "http://127.0.0.1:8000",
+      "requests_per_endpoint": 2000,
+      "concurrency": 20,
+      "uvicorn_workers": 4,
+      "backend_mem_limit": "1536m",
+      "backend_pids_limit": 256
+    },
+    "endpoints": {
+      "POST /internal/v1/score": {
+        "requests": 2000,
+        "success": 2000,
+        "errors": 0,
+        "error_rate_pct": 0.0,
+        "p50_ms": 113.41,
+        "p95_ms": 264.79,
+        "p99_ms": 319.91,
+        "max_ms": 407.78,
+        "elapsed_s": 13.75,
+        "throughput_tps": 145.5
+      },
+      "POST /api/v1/transactions": {
+        "requests": 2000,
+        "success": 2000,
+        "errors": 0,
+        "error_rate_pct": 0.0,
+        "p50_ms": 134.27,
+        "p95_ms": 207.54,
+        "p99_ms": 249.13,
+        "max_ms": 310.13,
+        "elapsed_s": 13.97,
+        "throughput_tps": 143.1
+      }
+    }
   }
 }

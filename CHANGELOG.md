@@ -2,6 +2,13 @@
 
 All notable changes to **SentinelRisk AI** are documented in this file.
 
+## [2.1.3] — 2026-12-08
+
+### RiskEngine Alignment, Empirical 4-Worker Scaling & Precision Polish
+- **RiskEngine aligned with Finding 3:** Changed `RiskEngine` default weights to `alpha = 1.0, beta = 0.0` (preserving calibrated `XGBoost + Platt` probabilities at `ECE = 0.00214`) and isolated **Isolation Forest** as an independent zero-day novelty gate (`anomaly_score >= 0.85` escalates `RiskLevel.HIGH` in `RiskThresholdPolicy`), verified by new unit tests `UT-RE-12` and `UT-RE-13` (`152` PyTest checks total).
+- **Real Docker Compose Load Benchmarks (`PostgreSQL 15 + Redis 7`, `N = 2,000`/endpoint, `c = 20`, `0.0%` errors):** Added configurable `UVICORN_WORKERS`, `BACKEND_MEM_LIMIT`, `BACKEND_PIDS_LIMIT`, and `RATE_LIMIT_MAX_REQUESTS`, fixed `tests/load/k6-peak.js` & `tests/load/locustfile.py`, and committed reproducible benchmark [`scripts/run_api_load_benchmark.py`](scripts/run_api_load_benchmark.py) + [`backend/ml/artifacts/api_load_benchmark.json`](backend/ml/artifacts/api_load_benchmark.json) proving **1-worker vs 4-worker** horizontal scaling (`33.3 → 145.5 TPS`, `p95 829.92 → 264.79 ms` on `/internal/v1/score`; `17.6 → 143.1 TPS`, `p95 2,158.19 → 207.54 ms` on `/api/v1/transactions`).
+- **Scientific & Legal Precision:** Corrected Champion rationale (bolded `0.00200` ECE on Random Forest, noted ~72× slower latency and Logistic Regression `0.44 ms` tie), unified Mermaid architecture diagram, clarified sequential `< 100 ms` vs concurrent load scopes in `README.md`, strengthened upstream Kaggle / PaySim `CC BY-SA 4.0` ShareAlike legal verification notices in `NOTICE` and `MODEL_CARD.md`, and removed Dependabot bot-branch noise to keep a single `main` branch.
+
 ## [2.1.2] — 2026-12-07
 
 ### Scientific Accuracy, Legal Clarity & Governance

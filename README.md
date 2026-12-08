@@ -10,10 +10,10 @@
 
 **TL;DR:**
 - **What it is:** An open-source (`AGPL-3.0-only`) real-time financial fraud risk platform (`FastAPI + PostgreSQL + Redis + Kafka + Next.js 16.5`) and PyPI Python library (`pip install sentinelrisk-core`).
-- **What it proves:** Strictly chronological, leakage-free benchmarking across **3.65M transactions (2 anonymized real-world datasets: ULB, IEEE-CIS + 1 synthetic simulator: PaySim)**, pairing calibrated `XGBoost + Platt` (`0.44 ms` p95 CPU model inference) with an auxiliary Isolation Forest zero-day novelty channel (`anomaly >= 0.85`), SHAP XAI, dynamic risk rules, and a single-run `N = 2,000` PostgreSQL 15 + Redis 7 Docker load benchmark (`p95 829.92 ms / 33.3 TPS` on `/score`, `p95 2,158.19 ms / 17.6 TPS` on `/transactions` at 20 concurrent clients, 1 worker, `0.0%` errors).
+- **What it proves:** Strictly chronological, leakage-free benchmarking across **3.65M transactions (2 anonymized real-world datasets: ULB, IEEE-CIS + 1 synthetic simulator: PaySim)**, pairing calibrated `XGBoost + Platt` (`0.44 ms` p95 CPU model inference) with an auxiliary Isolation Forest zero-day novelty channel (`anomaly >= 0.85`), SHAP XAI, dynamic risk rules, and `N = 2,000` PostgreSQL 15 + Redis 7 Docker load benchmarks (`0.0%` errors; scaling from 1 worker `p95 829.92 / 2,158.19 ms` at `33.3 / 17.6 TPS` to **4 workers `p95 264.79 / 207.54 ms` at `145.5 / 143.1 TPS`**).
 - **Honest scope:** Designed as an auditable reference platform and research benchmark—see [Limitations](#limitations--known-risks), [Model Card](MODEL_CARD.md), and [Data Licenses](#license-data-terms--commercial-use) before any commercial deployment.
 
-> **Tóm tắt (Tiếng Việt):** **SentinelRisk AI (`v2.1.2`)** là nền tảng phát hiện gian lận tài chính thời gian thực mã nguồn mở (`AGPL-3.0-only`, lưu trữ học thuật qua [Zenodo Concept DOI `10.5281/zenodo.24865910`](https://doi.org/10.5281/zenodo.24865910)) kết hợp 16 đặc trưng nhân quả chống rò rỉ dữ liệu, kênh xác suất chính `XGBoost + Platt Calibration` đi kèm kênh phát hiện dị thường zero-day độc lập `Isolation Forest` (`anomaly >= 0.85`), giải thích `SHAP TreeExplainer`, Quy tắc rủi ro động, vòng lặp học lại từ phản hồi thẩm định, kiểm thử `Shadow Deployment (BR-08)`, gói Python [`sentinelrisk-core`](https://pypi.org/project/sentinelrisk-core/) trên PyPI và giao diện Next.js 16.5. Bộ benchmark tái lập trên **3,65 triệu giao dịch (2 bộ thực ẩn danh ULB, IEEE-CIS + 1 bộ mô phỏng PaySim)** kèm kết quả load test thực tế một lần chạy **`N = 2,000` giao dịch đồng thời trên Docker PostgreSQL 15 + Redis 7 (`p95 830 ms / 33.3 TPS` cho `/score`, `p95 2,158 ms / 17.6 TPS` cho `/transactions` ở 20 client đồng thời, 1 worker, `0.0%` lỗi)**.
+> **Tóm tắt (Tiếng Việt):** **SentinelRisk AI (`v2.1.3`)** là nền tảng phát hiện gian lận tài chính thời gian thực mã nguồn mở (`AGPL-3.0-only`, lưu trữ học thuật qua [Zenodo Concept DOI `10.5281/zenodo.24865910`](https://doi.org/10.5281/zenodo.24865910)) kết hợp 16 đặc trưng nhân quả chống rò rỉ dữ liệu, kênh xác suất chính `XGBoost + Platt Calibration` đi kèm kênh phát hiện dị thường zero-day độc lập `Isolation Forest` (`anomaly >= 0.85`), giải thích `SHAP TreeExplainer`, Quy tắc rủi ro động, vòng lặp học lại từ phản hồi thẩm định, kiểm thử `Shadow Deployment (BR-08)`, gói Python [`sentinelrisk-core`](https://pypi.org/project/sentinelrisk-core/) trên PyPI và giao diện Next.js 16.5. Bộ benchmark tái lập trên **3,65 triệu giao dịch (2 bộ thực ẩn danh ULB, IEEE-CIS + 1 bộ mô phỏng PaySim)** kèm kết quả load test thực tế **`N = 2,000` giao dịch đồng thời trên Docker PostgreSQL 15 + Redis 7 (`0.0%` lỗi; tăng từ 1 worker `33.3 / 17.6 TPS` lên 4 workers `145.5 / 143.1 TPS`, p95 giảm còn `265 / 208 ms` ở 20 client đồng thời)**.
 
 ---
 
@@ -71,17 +71,19 @@ All model metrics below are reproduced by [`scripts/run_scientific_benchmark.py`
 
 ### 2. Latency & Throughput: Pure Model Inference vs. Real Docker Compose Load Test (`PostgreSQL 15 + Redis 7`)
 
-Reproducible load benchmark via [`scripts/run_api_load_benchmark.py`](scripts/run_api_load_benchmark.py), stored verbatim in [`backend/ml/artifacts/api_load_benchmark.json`](backend/ml/artifacts/api_load_benchmark.json) (single run on `2026-12-07 UTC`; hardware: `Intel Core i7-12700H`, 20 logical cores, `15.7 GB` RAM, Windows 11 / Docker Desktop).
+Reproducible load benchmarks via [`scripts/run_api_load_benchmark.py`](scripts/run_api_load_benchmark.py), stored verbatim in [`backend/ml/artifacts/api_load_benchmark.json`](backend/ml/artifacts/api_load_benchmark.json) (1-worker run `2026-12-07 UTC`; 4-worker run `2026-12-08 UTC`; hardware: `Intel Core i7-12700H`, 20 logical cores, `15.7 GB` RAM, Windows 11 / Docker Desktop).
 
 | Measurement Scope & Stack | Sample (`N`) | Concurrency | p50 | p95 | p99 | Throughput / Errors |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Pure Model Inference (CPU)** — `XGBoost + Platt` 1-row `ndarray` | `200` | `1` | `0.32 ms` | `0.44 ms` | — | — |
 | **Sequential API (1 worker, SQLite + in-memory FS)** — `POST /internal/v1/score` | `100` | `1` | `37.01 ms` | `42.03 ms` | `47.29 ms` | `26.1 TPS` (`0%` err) |
 | **Sequential API (1 worker, SQLite + in-memory FS)** — `POST /api/v1/transactions` | `100` | `1` | `47.99 ms` | `54.05 ms` | `70.29 ms` | `20.1 TPS` (`0%` err) |
-| **Docker Compose (`Postgres 15 + Redis 7`, 1 worker, 512 MB cap)** — `POST /internal/v1/score` | `2,000` | `20` | `584.52 ms` | `829.92 ms` | `983.53 ms` | **`33.3 TPS`** (`0.0%` err) |
-| **Docker Compose (`Postgres 15 + Redis 7`, 1 worker, 512 MB cap)** — `POST /api/v1/transactions` | `2,000` | `20` | `958.45 ms` | `2,158.19 ms` | `2,675.99 ms` | **`17.6 TPS`** (`0.0%` err) |
+| **Docker Compose (`Postgres 15 + Redis 7`, 1 worker, 512 MB cap)** — `POST /internal/v1/score` | `2,000` | `20` | `584.52 ms` | `829.92 ms` | `983.53 ms` | `33.3 TPS` (`0.0%` err) |
+| **Docker Compose (`Postgres 15 + Redis 7`, 1 worker, 512 MB cap)** — `POST /api/v1/transactions` | `2,000` | `20` | `958.45 ms` | `2,158.19 ms` | `2,675.99 ms` | `17.6 TPS` (`0.0%` err) |
+| **Docker Compose (`Postgres 15 + Redis 7`, 4 workers, 1.5 GB cap)** — `POST /internal/v1/score` | `2,000` | `20` | **`113.41 ms`** | **`264.79 ms`** | **`319.91 ms`** | **`145.5 TPS`** (`0.0%` err) |
+| **Docker Compose (`Postgres 15 + Redis 7`, 4 workers, 1.5 GB cap)** — `POST /api/v1/transactions` | `2,000` | `20` | **`134.27 ms`** | **`207.54 ms`** | **`249.13 ms`** | **`143.1 TPS`** (`0.0%` err) |
 
-- **Honest concurrency bottleneck (single run, `2026-12-07 UTC`):** All `4,000` concurrent Docker Compose requests (`2,000` per endpoint) completed with **`0.0%` error rate** inside a single `512 MB` non-root `--read-only` container (`1` Uvicorn worker). Under `20` concurrent clients, queuing behind a single Python GIL process (`IsolationForest` + per-transaction `SHAP TreeExplainer` + synchronous PostgreSQL commit) drives tail latency (`20 / 33.3 TPS ≈ 0.60 s`, `20 / 17.6 TPS ≈ 1.14 s`). Horizontal production scaling runs multiple Uvicorn workers (`--workers N`) and computes SHAP asynchronously or only for `MEDIUM`/`HIGH` cases *(not yet benchmarked)*.
+- **Empirical multi-worker scaling (single run per config):** Raising `UVICORN_WORKERS=4` (`BACKEND_MEM_LIMIT=1536m`, `BACKEND_PIDS_LIMIT=256`, configurable in `docker-compose.yml`) bypassed single-process Python GIL queuing and delivered **4.4× throughput / −68.1% p95** on `/internal/v1/score` (`33.3 → 145.5 TPS`, `829.92 → 264.79 ms`) and **8.1× throughput / −90.4% p95** on `/api/v1/transactions` (`17.6 → 143.1 TPS`, `2,158.19 → 207.54 ms`) across `4,000/4,000` concurrent requests with **`0.0%` errors**. Offloading SHAP asynchronously or only to `MEDIUM`/`HIGH` cases offers further tail-latency headroom *(not yet benchmarked)*.
 - Additional load scripts & assertions: [`tests/load/k6-peak.js`](tests/load/k6-peak.js), [`tests/load/locustfile.py`](tests/load/locustfile.py), and [`tests/load/test_performance_assertions.py`](tests/load/test_performance_assertions.py) (which asserts `< 100 ms` p95 on `N = 50` sequential in-process `RiskEngine.evaluate()` calls, not concurrent HTTP load).
 
 ### 3. Leakage Ablation & Cross-Dataset Generalization (`3.65M` txns: 2 Anonymized Real-World + 1 Synthetic)
@@ -197,7 +199,7 @@ python scripts/run_scientific_benchmark.py && python scripts/plot_scientific_ben
 ├── tests/                 # 152 PyTest checks + tests/load/ (k6 & Locust load-test profiles)
 ├── assets/                # Verified UI screenshots & benchmark figures
 ├── .env.example           # Environment template (fail-closed secrets in staging/production)
-├── CHANGELOG.md           # Version history (v2.0.0 -> v2.1.0 AGPL-3.0 -> v2.1.1 -> v2.1.2)
+├── CHANGELOG.md           # Version history (v2.0.0 -> v2.1.0 AGPL-3.0 -> v2.1.1 -> v2.1.2 -> v2.1.3)
 ├── CITATION.cff           # Machine-readable citation metadata (GitHub Cite & Zenodo DOI)
 ├── CONTRIBUTING.md        # Contribution workflow & Dual-License CLA/DCO terms
 ├── Dockerfile.backend     # Multi-stage non-root Python 3.12 runtime
