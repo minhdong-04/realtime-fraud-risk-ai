@@ -27,34 +27,34 @@ import {
 export default function HomePage() {
   const roleGateways = [
     {
-      title: "Chuyên Viên Thẩm Định",
+      title: "Chuyên viên rà soát",
       role: "ANALYST",
       href: "/analyst",
       icon: ShieldAlert,
       accentText: "text-[#60B6DF]",
       btnClass: "bg-[#0E7490] hover:bg-[#155E75] text-white",
-      badge: "Tác Nghiệp Tuyến 1",
-      desc: "Hàng đợi phân loại rủi ro Keyset Cursor O(1), phân tích hồ sơ giao dịch và đọc giải thích đặc trưng SHAP TreeExplainer.",
+      badge: "Tác nghiệp tuyến 1",
+      desc: "Hàng đợi phân loại rủi ro Keyset Cursor O(1), đồ thị liên kết thực thể (Entity-Graph) và giải thích SHAP TreeExplainer.",
     },
     {
-      title: "Giám Đốc Quản Trị Rủi Ro",
+      title: "Quản lý rủi ro",
       role: "MANAGER",
       href: "/manager",
       icon: BarChart3,
       accentText: "text-[#4ADE9E]",
       btnClass: "bg-[#047857] hover:bg-[#065F46] text-white",
-      badge: "Giám Sát Chiến Lược",
-      desc: "Theo dõi KPI thời gian thực, kiểm soát Fraud Rate <= 2.0%, FP Rate <= 8.0% và xuất báo cáo kiểm toán CSV 1-click.",
+      badge: "Giám sát chiến lược",
+      desc: "Theo dõi KPI thời gian thực, kiểm soát tỷ lệ gian lận ≤ 2,0%, cảnh báo sai FPR ≤ 8,0% và xuất báo cáo CSV.",
     },
     {
-      title: "Kỹ Sư Học Máy MLOps",
+      title: "Kỹ sư MLOps",
       role: "ML_ENGINEER",
       href: "/ml-engineer",
       icon: Cpu,
       accentText: "text-[#A5B4FC]",
       btnClass: "bg-[#4338CA] hover:bg-[#3730A3] text-white",
-      badge: "Hạ Tầng Kỹ Thuật AI",
-      desc: "Quản lý Model Registry, đối sánh Champion vs Candidate, kích hoạt Shadow Mode và thăng cấp Zero-Downtime.",
+      badge: "Hạ tầng kỹ thuật AI",
+      desc: "Quản lý phiên bản mô hình, đối sánh Champion vs Shadow, dịch chuyển dữ liệu PSI và kích hoạt có kiểm toán.",
     },
   ];
 
@@ -62,34 +62,34 @@ export default function HomePage() {
     {
       stage: "Tầng 1",
       title: "Data Streaming Ingestion",
-      desc: "Apache Kafka tiếp nhận luồng giao dịch PaySim (2.77M dòng) với lưu lượng hàng nghìn TPS.",
+      desc: "FastAPI + Apache Kafka tiếp nhận luồng giao dịch, đảm bảo idempotency và outbox tin cậy.",
       icon: Zap,
     },
     {
       stage: "Tầng 2",
-      title: "Real-Time Feature Store",
-      desc: "Trích xuất 8 nhóm đặc trưng (Velocity 5m/1h, Novelty thiết bị, tỷ lệ chi tiêu) dưới 10ms.",
+      title: "Causal 20-Feature Store",
+      desc: "16 đặc trưng cửa sổ thời gian + 4 đặc trưng đồ thị thực thể nhân quả (không rò rỉ dữ liệu).",
       icon: Database,
     },
     {
       stage: "Tầng 3",
-      title: "Hybrid ML Risk Engine",
-      desc: "XGBoost (Supervised) + Isolation Forest (Anomaly) + Platt Scaling đạt Brier Score <= 0.05.",
+      title: "Calibrated Risk Engine",
+      desc: "XGBoost + Platt (kênh chính) kèm kênh dị thường zero-day Isolation Forest và quy tắc động.",
       icon: Cpu,
     },
     {
       stage: "Tầng 4",
       title: "HITL & MLOps Governance",
-      desc: "Hàng đợi thẩm định Human-in-the-Loop, giải thích SHAP XAI và quy trình thăng cấp mô hình 2 bước.",
+      desc: "Hàng đợi rà soát Human-in-the-Loop, Conditional SHAP, Entity-Graph và vòng lặp học lại.",
       icon: Layers,
     },
   ];
 
   const systemHighlights = [
-    { value: "3.6M+", label: "Bản Ghi Dữ Liệu Huấn Luyện", color: "text-[#60B6DF]" },
-    { value: "< 100ms", label: "Độ Trễ Chấm Điểm P95", color: "text-[#4ADE9E]" },
-    { value: "0.9825", label: "PR-AUC Dữ Liệu Mất Cân Bằng", color: "text-[#A5B4FC]" },
-    { value: "100%", label: "Zero-Downtime MLOps Gate", color: "text-[#F3C669]" },
+    { value: "3,65M", label: "Giao dịch kiểm chuẩn (3 tập dữ liệu)", color: "text-[#60B6DF]" },
+    { value: "0,89 ms", label: "Suy luận mô hình CPU (P95)", color: "text-[#4ADE9E]" },
+    { value: "0,1537", label: "PR-AUC IEEE-CIS (+14,6% Entity-Graph)", color: "text-[#A5B4FC]" },
+    { value: "138,8 TPS", label: "Tải thật Docker 4 workers (0,0% lỗi)", color: "text-[#F3C669]" },
   ];
 
   return (
@@ -98,11 +98,11 @@ export default function HomePage() {
       <section className="surface-card rounded-xl p-6 sm:p-10 space-y-6">
         <div className="max-w-3xl space-y-4">
           <h1 className="text-3xl sm:text-4xl font-bold text-[#F1F5F9] tracking-tight leading-tight">
-            Nền Tảng Phát Hiện Gian Lận Thời Gian Thực &amp; MLOps v2.0
+            Nền tảng phát hiện gian lận thời gian thực &amp; MLOps v3.0
           </h1>
 
           <p className="text-sm sm:text-base text-[#CBD5E1] max-w-2xl leading-relaxed">
-            Kiến trúc Hybrid Machine Learning kết hợp AI giải thích được (SHAP XAI), xử lý dòng Kafka với độ trễ P95 &lt; 100ms và phân quyền 3 tầng vai trò chuẩn ngân hàng.
+            Kiến trúc 20 đặc trưng nhân quả (Causal Entity-Graph) kết hợp Conditional SHAP, đồ thị vòng gian lận, giám sát dịch chuyển dữ liệu PSI/Page-Hinkley và phân quyền 3 vai trò chuẩn ngân hàng.
           </p>
 
           <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -110,7 +110,7 @@ export default function HomePage() {
               href="/analyst"
               className="px-5 py-2.5 rounded-lg bg-[#0E7490] hover:bg-[#155E75] text-white font-semibold text-sm transition-colors inline-flex items-center gap-2"
             >
-              Vào Hàng Đợi Thẩm Định <ArrowRight className="w-4 h-4" strokeWidth={1.75} />
+              Vào hàng đợi rà soát <ArrowRight className="w-4 h-4" strokeWidth={1.75} />
             </Link>
             <Link
               href="/login"

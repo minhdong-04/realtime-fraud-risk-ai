@@ -47,40 +47,56 @@ interface Props {
   riskDistribution: DashboardMetrics["risk_distribution"];
 }
 
+const MIN_DAILY_SAMPLE = 10;
+
 /**
- * Hai biểu đồ phân tích của bảng điều hành: xu hướng 14 ngày (%) và phân bố mức rủi ro kèm tỷ lệ %.
+ * Hai biểu đồ phân tích của bảng điều hành: xu hướng 14 ngày (%) có lọc mẫu nhỏ và phân bố mức rủi ro theo giao dịch.
  */
 export function ManagerAnalyticsCharts({ trend, riskDistribution }: Props) {
   const totalDist = riskDistribution.reduce((sum, item) => sum + item.count, 0);
+  const volumeByDate = new Map(trend.map((d) => [d.date, d.volume]));
+  const chartTrend = trend.map((d) => ({
+    ...d,
+    fraud_rate: d.volume >= MIN_DAILY_SAMPLE ? d.fraud_rate : null,
+    fp_rate: d.volume >= MIN_DAILY_SAMPLE ? d.fp_rate : null,
+  }));
+  const hasAnyValidDay = chartTrend.some((d) => d.fraud_rate !== null);
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
       <div className="lg:col-span-2 surface-card rounded-xl p-6 space-y-4 min-w-0">
-        <h2 className="text-sm font-bold text-[#F1F5F9] flex items-center gap-2 border-b border-[#243247] pb-3">
-          <Calendar className="w-4 h-4 text-[#60B6DF] shrink-0" strokeWidth={1.75} />
-          Xu hướng 14 ngày: tỷ lệ gian lận và cảnh báo sai (%)
-        </h2>
-        {trend.length === 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#243247] pb-3">
+          <h2 className="text-sm font-bold text-[#F1F5F9] flex items-center gap-2">
+            <Calendar className="w-4 h-4 text-[#60B6DF] shrink-0" strokeWidth={1.75} />
+            Xu hướng 14 ngày: tỷ lệ gian lận và cảnh báo sai FPR (%)
+          </h2>
+          <span className="text-[11px] text-[#94A3B8] tabular-nums">Ẩn ngày có n &lt; {MIN_DAILY_SAMPLE} giao dịch</span>
+        </div>
+        {!hasAnyValidDay ? (
           <div className="h-64 flex items-center justify-center rounded-lg bg-[#182233] border border-[#243247] text-xs text-[#94A3B8]">
-            Chưa có dữ liệu xu hướng 14 ngày để hiển thị.
+            Chưa đủ mẫu giao dịch theo ngày (cần n ≥ {MIN_DAILY_SAMPLE}/ngày) để vẽ xu hướng 14 ngày.
           </div>
         ) : (
           <div className="h-64 w-full min-w-0 overflow-hidden pt-2">
             <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-              <LineChart data={trend}>
+              <LineChart data={chartTrend}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#243247" />
                 <XAxis dataKey="date" stroke="#94A3B8" fontSize={11} tickLine={false} axisLine={{ stroke: "#243247" }} tickFormatter={formatShortDate} />
-                <YAxis stroke="#94A3B8" fontSize={11} tickLine={false} axisLine={{ stroke: "#243247" }} tickFormatter={(v) => `${v}%`} />
+                <YAxis stroke="#94A3B8" fontSize={11} tickLine={false} axisLine={{ stroke: "#243247" }} tickFormatter={(v) => `${formatViNumber(Number(v), 1)}%`} />
                 <Tooltip
                   contentStyle={TOOLTIP_STYLE}
                   itemStyle={{ color: "#F1F5F9", fontWeight: 600, fontSize: "12px" }}
                   labelStyle={{ color: "#60B6DF", fontWeight: 600, fontSize: "12px" }}
-                  labelFormatter={(label: unknown) => `Ngày ${formatFullDate(String(label ?? ""))}`}
+                  labelFormatter={(label: unknown) => {
+                    const key = String(label ?? "");
+                    const n = volumeByDate.get(key) ?? 0;
+                    return `Ngày ${formatFullDate(key)} (n = ${n.toLocaleString("vi-VN")} giao dịch)`;
+                  }}
                   formatter={(val: unknown, name: unknown) => [`${formatViNumber(Number(val ?? 0), 2)}%`, String(name)]}
                 />
                 <Legend wrapperStyle={{ fontSize: "12px", paddingTop: "8px" }} />
-                <Line type="monotone" dataKey="fraud_rate" stroke="#F28B9C" strokeWidth={2.5} dot={{ r: 3.5, fill: "#F28B9C" }} name="Tỷ lệ gian lận (%)" />
-                <Line type="monotone" dataKey="fp_rate" stroke="#60B6DF" strokeWidth={2.5} dot={{ r: 3.5, fill: "#60B6DF" }} name="Tỷ lệ cảnh báo sai (%)" />
+                <Line type="monotone" dataKey="fraud_rate" connectNulls={false} stroke="#F28B9C" strokeWidth={2.5} dot={{ r: 3.5, fill: "#F28B9C" }} name="Tỷ lệ gian lận (%)" />
+                <Line type="monotone" dataKey="fp_rate" connectNulls={false} stroke="#60B6DF" strokeWidth={2.5} dot={{ r: 3.5, fill: "#60B6DF" }} name="Tỷ lệ cảnh báo sai FPR (%)" />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -88,7 +104,10 @@ export function ManagerAnalyticsCharts({ trend, riskDistribution }: Props) {
       </div>
 
       <div className="surface-card rounded-xl p-6 space-y-4 min-w-0">
-        <h2 className="text-sm font-bold text-[#F1F5F9] border-b border-[#243247] pb-3">Phân bố mức rủi ro (%)</h2>
+        <div className="border-b border-[#243247] pb-3">
+          <h2 className="text-sm font-bold text-[#F1F5F9]">Phân bố mức rủi ro giao dịch (%)</h2>
+          <p className="text-[11px] text-[#94A3B8] mt-0.5 tabular-nums">Tổng {totalDist.toLocaleString("vi-VN")} giao dịch đã chấm điểm</p>
+        </div>
         {riskDistribution.length === 0 ? (
           <div className="h-48 flex items-center justify-center rounded-lg bg-[#182233] border border-[#243247] text-xs text-[#94A3B8]">
             Chưa có dữ liệu phân bố rủi ro.
@@ -122,7 +141,7 @@ export function ManagerAnalyticsCharts({ trend, riskDistribution }: Props) {
                     formatter={(val: unknown, name: unknown) => {
                       const n = Number(val ?? 0);
                       const pct = totalDist > 0 ? formatViNumber((n / totalDist) * 100, 1) : "0";
-                      return [`${n.toLocaleString("vi-VN")} vụ việc (${pct}%)`, formatRiskLevel(String(name))];
+                      return [`${n.toLocaleString("vi-VN")} giao dịch (${pct}%)`, formatRiskLevel(String(name))];
                     }}
                   />
                 </PieChart>
@@ -139,7 +158,7 @@ export function ManagerAnalyticsCharts({ trend, riskDistribution }: Props) {
                       {formatRiskLevel(item.level)}
                     </span>
                     <span className="font-sans font-bold text-[#F1F5F9] tabular-nums">
-                      {item.count.toLocaleString("vi-VN")} vụ việc{" "}
+                      {item.count.toLocaleString("vi-VN")} giao dịch{" "}
                       <span className="text-[#94A3B8] font-semibold">({formatViNumber(pct, 1)}%)</span>
                     </span>
                   </div>

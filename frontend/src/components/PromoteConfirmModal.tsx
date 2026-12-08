@@ -1,50 +1,49 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { AlertTriangle, RefreshCw, ShieldCheck, X } from "lucide-react";
 
 interface PromoteConfirmModalProps {
   version: string | null;
+  mode: "promote" | "rollback";
   promoting: boolean;
-  onConfirm: (version: string) => void;
+  onConfirm: (version: string, mode: "promote" | "rollback", reason: string) => void;
   onClose: () => void;
 }
 
 /**
- * {
- *   func   : PromoteConfirmModal
- *   desc   : Hop thoai xac nhan thang cap phien ban mo hinh len Production Champion voi co che khoa khi dang xu ly
- *   input  : version (string | null), promoting (boolean), onConfirm (function), onClose (function)
- *   output : JSX.Element | null
- *   loop   : 0 loops
- * }
+ * Hộp thoại xác nhận kích hoạt phiên bản mô hình lên vận hành chính (PRODUCTION) kèm lý do ghi nhật ký kiểm toán.
  */
 export function PromoteConfirmModal({
   version,
+  mode,
   promoting,
   onConfirm,
   onClose,
 }: PromoteConfirmModalProps) {
+  const [reason, setReason] = useState("");
+
   useEffect(() => {
-    if (!version) return;
+    if (!version) {
+      setReason("");
+      return;
+    }
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !promoting) {
-        onClose();
-      }
+      if (event.key === "Escape" && !promoting) onClose();
     };
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [version, promoting, onClose]);
 
   if (!version) return null;
+  const trimmed = reason.trim();
+  const canConfirm = trimmed.length >= 5 && !promoting;
 
   return (
     <div
       className="fixed inset-0 bg-[#0B111B]/80 flex items-center justify-center p-4 z-50"
       onClick={(e) => {
-        if (e.target === e.currentTarget && !promoting) {
-          onClose();
-        }
+        if (e.target === e.currentTarget && !promoting) onClose();
       }}
     >
       <div
@@ -59,7 +58,7 @@ export function PromoteConfirmModal({
               <AlertTriangle className="w-5 h-5 text-[#F28B9C]" strokeWidth={1.75} />
             </div>
             <h2 id="promote-modal-title" className="text-base sm:text-lg font-bold text-[#F1F5F9]">
-              Xác nhận nâng cấp mô hình
+              Xác nhận kích hoạt mô hình
             </h2>
           </div>
           <button
@@ -74,10 +73,28 @@ export function PromoteConfirmModal({
         </div>
 
         <p className="text-xs sm:text-sm text-[#CBD5E1] leading-relaxed">
-          Nâng cấp <span className="font-mono font-bold text-[#60B6DF] tabular-nums">{version}</span> lên trạng thái{" "}
-          <span className="text-[#4ADE9E] font-semibold">đang vận hành</span>? Phiên bản hiện tại sẽ tự động chuyển về{" "}
-          <span className="font-semibold text-[#F1F5F9]">đã lưu trữ</span> và có thể khôi phục tức thì.
+          Kích hoạt <span className="font-mono font-bold text-[#60B6DF] tabular-nums">{version}</span> làm mô hình{" "}
+          <span className="text-[#4ADE9E] font-semibold">đang vận hành chính (Champion)</span>? Phiên bản hiện tại sẽ tự động chuyển sang{" "}
+          <span className="font-semibold text-[#F1F5F9]">đã lưu trữ</span> và thao tác này được ghi nhận vào nhật ký kiểm toán.
         </p>
+
+        <div className="space-y-1.5">
+          <label htmlFor="model-switch-reason" className="block text-xs font-semibold text-[#CBD5E1]">
+            Lý do chuyển đổi mô hình <span className="text-[#F28B9C]">*</span>
+          </label>
+          <textarea
+            id="model-switch-reason"
+            rows={3}
+            disabled={promoting}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="Ví dụ: PR-AUC và độ ổn định Shadow vượt bản hiện tại sau 200 giao dịch kiểm chứng..."
+            className="w-full p-3 rounded-lg bg-[#182233] border border-[#5B7192] text-[#F1F5F9] placeholder-[#94A3B8] text-xs focus:border-[#60B6DF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60B6DF] disabled:opacity-50"
+          />
+          <span className="block text-right text-[11px] text-[#94A3B8] tabular-nums">
+            Cần ít nhất 5 ký tự ({trimmed.length}/5)
+          </span>
+        </div>
 
         <div className="flex items-center justify-end gap-3 pt-1">
           <button
@@ -90,20 +107,14 @@ export function PromoteConfirmModal({
           </button>
           <button
             type="button"
-            disabled={promoting}
-            onClick={() => onConfirm(version)}
-            className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-[#BE123C] hover:bg-[#9F1239] transition-colors inline-flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+            disabled={!canConfirm}
+            onClick={() => onConfirm(version, mode, trimmed)}
+            className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-[#BE123C] hover:bg-[#9F1239] transition-colors inline-flex items-center gap-2 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
           >
             {promoting ? (
-              <>
-                <RefreshCw className="w-4 h-4 animate-spin" strokeWidth={1.75} />
-                Đang nâng cấp...
-              </>
+              <><RefreshCw className="w-4 h-4 animate-spin" strokeWidth={1.75} /> Đang kích hoạt...</>
             ) : (
-              <>
-                <ShieldCheck className="w-4 h-4" strokeWidth={1.75} />
-                Đồng ý nâng cấp
-              </>
+              <><ShieldCheck className="w-4 h-4" strokeWidth={1.75} /> Xác nhận kích hoạt</>
             )}
           </button>
         </div>

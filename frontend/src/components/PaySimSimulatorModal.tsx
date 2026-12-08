@@ -4,7 +4,7 @@ import "@/lib/suppress-hydration";
 import React, { useState, useEffect } from "react";
 import { simulatePaySimTransactions } from "@/lib/api";
 import { useNotification } from "@/components/NotificationProvider";
-import { formatRiskLevel } from "@/lib/terminology";
+import { formatRiskLevel, formatVnd } from "@/lib/terminology";
 import { RiskLevel } from "@/types/fraud.types";
 import {
   Zap, X, Play, RefreshCw, CheckCircle2, AlertTriangle, ShieldCheck
@@ -228,7 +228,7 @@ export function PaySimSimulatorModal({ isOpen, onClose, onSuccess }: PaySimSimul
                         </span>
                       </div>
                       <span className="text-[#60B6DF] font-semibold tabular-nums shrink-0">
-                        {(item.amount || 0).toLocaleString("vi-VN")} VND
+                        {formatVnd(item.amount || 0)}
                       </span>
                     </div>
 

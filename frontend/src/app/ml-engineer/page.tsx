@@ -44,7 +44,7 @@ export default function MLEngineerPage() {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [telemetryError, setTelemetryError] = useState<string | null>(null);
-  const [confirmPromote, setConfirmPromote] = useState<string | null>(null);
+  const [pendingSwitch, setPendingSwitch] = useState<{ version: string; mode: "promote" | "rollback" } | null>(null);
   const [promoting, setPromoting] = useState(false);
   const [retraining, setRetraining] = useState(false);
   const [busyVersion, setBusyVersion] = useState<string | null>(null);
@@ -88,32 +88,22 @@ export default function MLEngineerPage() {
     loadAll();
   }, [loadAll]);
 
-  const handlePromote = async (version: string) => {
-    if (!isMLEngineer) return showNotification("error", "Không đủ quyền thực hiện", "Chỉ kỹ sư MLOps mới có quyền nâng cấp mô hình.");
+  const handleActivateModel = async (version: string, mode: "promote" | "rollback", reason: string) => {
+    if (!isMLEngineer) return showNotification("error", "Không đủ quyền thực hiện", "Chỉ kỹ sư MLOps mới có quyền kích hoạt mô hình.");
     setPromoting(true);
     try {
-      await promoteModelVersion(version);
-      showNotification("success", "Nâng cấp thành công", `Phiên bản ${version} đã chuyển sang trạng thái đang vận hành.`);
-      setConfirmPromote(null);
+      if (mode === "rollback") {
+        await rollbackModelVersion(version, reason);
+      } else {
+        await promoteModelVersion(version, reason);
+      }
+      showNotification("success", "Kích hoạt thành công", `Phiên bản ${version} đã chuyển sang vận hành chính và ghi nhật ký kiểm toán.`);
+      setPendingSwitch(null);
       await loadAll();
     } catch (err: unknown) {
-      showNotification("error", "Nâng cấp thất bại", err instanceof Error ? err.message : `Không thể nâng cấp mô hình ${version}.`);
+      showNotification("error", "Kích hoạt thất bại", err instanceof Error ? err.message : `Không thể kích hoạt mô hình ${version}.`);
     } finally {
       setPromoting(false);
-    }
-  };
-
-  const handleRollback = async (version: string) => {
-    if (!isMLEngineer) return showNotification("error", "Không đủ quyền thực hiện", "Chỉ kỹ sư MLOps mới có quyền khôi phục mô hình.");
-    setBusyVersion(version);
-    try {
-      await rollbackModelVersion(version);
-      showNotification("success", "Khôi phục thành công", `Đã khôi phục phiên bản ${version} làm mô hình vận hành chính.`);
-      await loadAll();
-    } catch (err: unknown) {
-      showNotification("error", "Khôi phục thất bại", err instanceof Error ? err.message : `Không thể khôi phục mô hình ${version}.`);
-    } finally {
-      setBusyVersion(null);
     }
   };
 
@@ -167,14 +157,14 @@ export default function MLEngineerPage() {
           <div>
             <h1 className="text-xl sm:text-2xl font-bold text-[#F1F5F9]">Quản lý mô hình</h1>
             <p className="text-xs sm:text-sm text-[#94A3B8] mt-0.5">
-              Theo dõi độ lệch dữ liệu, độ trễ, chạy thử mô hình mới (Shadow) và quyết định nâng cấp hoặc khôi phục
+              Theo dõi dịch chuyển dữ liệu (PSI), độ trễ API, chạy thử Shadow và kích hoạt phiên bản mô hình có kiểm toán
             </p>
           </div>
         </div>
         <div className="flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#182233] border border-[#243247] text-xs font-mono tabular-nums text-[#CBD5E1] w-fit">
           <Radio className="w-4 h-4 text-[#60B6DF]" strokeWidth={1.75} />
           <span>Champion: {shadow?.champion_version || "v1.0.0"}</span>
-          <span className="text-[#5B7192]">|</span>
+          <span aria-hidden="true" className="text-[#94A3B8]">|</span>
           <span>Shadow: {shadow?.shadow_version || "Tắt"}</span>
         </div>
       </div>
@@ -196,11 +186,16 @@ export default function MLEngineerPage() {
         promoting={promoting}
         onReload={loadAll}
         onToggleShadow={handleToggleShadow}
-        onRollback={handleRollback}
-        onRequestPromote={setConfirmPromote}
+        onRequestActivate={(version, mode) => setPendingSwitch({ version, mode })}
       />
       <DynamicRulesPanel rules={rules} canEdit={canEditRules} onRefresh={loadAll} />
-      <PromoteConfirmModal version={confirmPromote} promoting={promoting} onConfirm={handlePromote} onClose={() => setConfirmPromote(null)} />
+      <PromoteConfirmModal
+        version={pendingSwitch?.version ?? null}
+        mode={pendingSwitch?.mode ?? "promote"}
+        promoting={promoting}
+        onConfirm={handleActivateModel}
+        onClose={() => setPendingSwitch(null)}
+      />
     </div>
   );
 }

@@ -6,7 +6,7 @@
 """
 
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -19,6 +19,10 @@ from backend.ml.inference.model_loader import get_model_metadata, set_active_mod
 from backend.services.feedback_retrain_service import FeedbackRetrainService
 
 router = APIRouter(prefix="/api/v1/models", tags=["Models"])
+
+
+class ModelSwitchPayload(BaseModel):
+    reason: str | None = None
 
 
 class ModelResponseSchema(BaseModel):
@@ -174,6 +178,7 @@ def _switch_production_atomic(
     clear_shadow: bool,
     actor_id: str,
     action: str,
+    reason: str | None = None,
 ) -> None:
     """Chuyển PRODUCTION sang version mục tiêu có khóa hàng (FOR UPDATE) và ghi AuditLog BR-10."""
     target = db.query(ModelVersionORM).filter_by(version=version).with_for_update().first()
@@ -199,7 +204,7 @@ def _switch_production_atomic(
             resource_type="model_version",
             resource_id=str(target.id),
             before_state=before_state,
-            after_state={"production_version": version, "status": target.status, "is_shadow": target.is_shadow},
+            after_state={"production_version": version, "status": target.status, "is_shadow": target.is_shadow, **({"reason": reason.strip()} if reason and reason.strip() else {})},
         ))
         db.commit()
     except Exception:
@@ -234,25 +239,27 @@ def retrain_from_feedback(
 @router.post("/{version}/promote")
 def promote_model(
     version: str,
+    payload: ModelSwitchPayload | None = Body(default=None),
     db: Session = Depends(get_db),
     current_user=Depends(roles_required("ML_ENGINEER")),
 ):
     """Thăng cấp phiên bản mô hình ứng viên sang chạy thực tế PRODUCTION (US-05, BR-10)."""
     actor_id = str(getattr(current_user, "id", None) or getattr(current_user, "email", "unknown"))
-    _switch_production_atomic(db, version, clear_shadow=True, actor_id=actor_id, action="PROMOTE_MODEL")
-    return {"message": f"Mô hình phiên bản {version} đã được thăng cấp lên PRODUCTION", "version": version, "status": "PRODUCTION"}
+    _switch_production_atomic(db, version, clear_shadow=True, actor_id=actor_id, action="PROMOTE_MODEL", reason=payload.reason if payload else None)
+    return {"message": f"Mô hình phiên bản {version} đã được kích hoạt chạy chính (PRODUCTION)", "version": version, "status": "PRODUCTION"}
 
 
 @router.post("/{version}/rollback")
 def rollback_model(
     version: str,
+    payload: ModelSwitchPayload | None = Body(default=None),
     db: Session = Depends(get_db),
     current_user=Depends(roles_required("ML_ENGINEER")),
 ):
-    """Khôi phục lại phiên bản mô hình trước đó làm Champion (BR-09, BR-10)."""
+    """Kích hoạt / khôi phục phiên bản mô hình đã lưu trữ làm Champion (BR-09, BR-10)."""
     actor_id = str(getattr(current_user, "id", None) or getattr(current_user, "email", "unknown"))
-    _switch_production_atomic(db, version, clear_shadow=False, actor_id=actor_id, action="ROLLBACK_MODEL")
-    return {"message": f"Đã rollback thành công về phiên bản {version}", "version": version, "status": "PRODUCTION"}
+    _switch_production_atomic(db, version, clear_shadow=False, actor_id=actor_id, action="ROLLBACK_MODEL", reason=payload.reason if payload else None)
+    return {"message": f"Đã kích hoạt lại phiên bản {version}", "version": version, "status": "PRODUCTION"}
 
 
 @router.post("/{version}/shadow")

@@ -116,6 +116,7 @@ export interface DashboardMetrics {
     fraud_rate: number;
     fp_rate: number;
     volume: number;
+    reviewed?: number;
   }>;
 }
 

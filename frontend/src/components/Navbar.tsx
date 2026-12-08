@@ -49,13 +49,13 @@ export const Navbar: React.FC = () => {
   }, []);
 
   const navItems = [
-    { label: "Hàng đợi thẩm định", href: "/analyst", icon: ShieldAlert },
+    { label: "Hàng đợi rà soát", href: "/analyst", icon: ShieldAlert },
     { label: "Bảng điều hành", href: "/manager", icon: BarChart3 },
     { label: "Quản lý mô hình", href: "/ml-engineer", icon: Cpu },
   ];
 
   const roleOptions: Array<{ role: UserRole; label: string; href: string; color: string; dotColor: string }> = [
-    { role: "ANALYST", label: "Chuyên viên thẩm định", href: "/analyst", color: "text-[#60B6DF]", dotColor: "bg-[#60B6DF]" },
+    { role: "ANALYST", label: "Chuyên viên rà soát", href: "/analyst", color: "text-[#60B6DF]", dotColor: "bg-[#60B6DF]" },
     { role: "MANAGER", label: "Quản lý rủi ro", href: "/manager", color: "text-[#4ADE9E]", dotColor: "bg-[#4ADE9E]" },
     { role: "ML_ENGINEER", label: "Kỹ sư MLOps", href: "/ml-engineer", color: "text-[#A5B4FC]", dotColor: "bg-[#A5B4FC]" },
   ];
@@ -135,11 +135,11 @@ export const Navbar: React.FC = () => {
                 type="button"
                 onClick={() => setSimulatorOpen(true)}
                 aria-label="Mở trình mô phỏng PaySim"
-                className="flex items-center gap-1 sm:gap-1.5 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-lg bg-[#0E7490] hover:bg-[#155E75] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+                className="flex items-center gap-1 sm:gap-1.5 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg bg-[#121A27] hover:bg-[#1E2B40] border border-[#334764] hover:border-[#60B6DF] text-[#CBD5E1] hover:text-[#F1F5F9] text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
               >
-                <Zap className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
-                <span className="hidden sm:inline">Chạy mô phỏng PaySim</span>
-                <span className="sm:hidden">Mô phỏng</span>
+                <Zap className="w-3.5 h-3.5 text-[#60B6DF] shrink-0" strokeWidth={1.75} />
+                <span className="hidden sm:inline">Mô phỏng PaySim</span>
+                <span className="sm:hidden">Demo</span>
               </button>
 
               <div className="relative">

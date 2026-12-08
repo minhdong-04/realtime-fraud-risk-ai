@@ -74,12 +74,12 @@ export default function LoginPage() {
   const demoRoles = [
     {
       role: "ANALYST" as UserRole,
-      title: "Chuyên viên thẩm định",
+      title: "Chuyên viên rà soát",
       route: "/analyst",
       icon: UserCheck,
       accentText: "text-[#60B6DF]",
       btnClass: "bg-[#0E7490] hover:bg-[#155E75] text-white",
-      desc: "Kiểm tra hàng đợi, thẩm định vụ việc rủi ro và xem giải thích SHAP.",
+      desc: "Kiểm tra hàng đợi, rà soát vụ việc rủi ro, đồ thị liên kết thực thể và giải thích SHAP.",
     },
     {
       role: "MANAGER" as UserRole,

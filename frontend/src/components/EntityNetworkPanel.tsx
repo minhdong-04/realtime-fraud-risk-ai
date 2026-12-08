@@ -147,7 +147,7 @@ export function EntityNetworkPanel({ caseId }: { readonly caseId: string }) {
               return (
                 <g key={n.id} transform={`translate(${p.x - w / 2}, ${p.y - 18})`}>
                   <rect width={w} height={36} rx={8} fill={style.fill} stroke={style.stroke} strokeWidth={1.6} />
-                  <text x={w / 2} y={14} textAnchor="middle" fill="#94A3B8" fontSize={8.5} fontWeight={600}>
+                  <text x={w / 2} y={14} textAnchor="middle" fill="#F8FAFC" fontSize={8.5} fontWeight={600}>
                     {n.type === "ACCOUNT" ? "TÀI KHOẢN CHÍNH" : n.type === "DEVICE" ? "THIẾT BỊ" : n.type === "MERCHANT" ? "MERCHANT" : "TK LIÊN KẾT"}
                   </text>
                   <text x={w / 2} y={27} textAnchor="middle" fill={style.text} fontSize={9.5} fontFamily="monospace">

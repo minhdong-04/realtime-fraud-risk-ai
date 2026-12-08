@@ -2,7 +2,7 @@
 
 import React from "react";
 import { ShapFeature } from "@/types/fraud.types";
-import { formatFeatureLabel, TERM_TOOLTIPS } from "@/lib/terminology";
+import { formatFeatureLabel, formatViNumber, TERM_TOOLTIPS } from "@/lib/terminology";
 import { TermTooltip } from "@/components/TermTooltip";
 import { Info } from "lucide-react";
 
@@ -41,7 +41,7 @@ export const ShapChart: React.FC<ShapChartProps> = ({ features }) => {
             <TermTooltip text={TERM_TOOLTIPS.shap} label="Giải thích SHAP" align="left" />
           </h3>
           <p className="text-xs text-[#94A3B8] mt-1 flex items-center gap-1.5">
-            <span>Giải thích bởi mô hình TreeExplainer</span>
+            <span>Giải thích bằng SHAP (TreeExplainer)</span>
             <TermTooltip text={TERM_TOOLTIPS.treeExplainer} label="Giải thích TreeExplainer" align="left" />
           </p>
         </div>
@@ -74,11 +74,11 @@ export const ShapChart: React.FC<ShapChartProps> = ({ features }) => {
                     <TermTooltip text={TERM_TOOLTIPS.logScale} label="Giải thích thang log" align="left" />
                   )}
                   <span className="text-[#94A3B8] font-mono tabular-nums text-[11px]">
-                    ({item.featureName} = <strong className="text-[#CBD5E1]">{item.featureValue}</strong>)
+                    ({item.featureName} = <strong className="text-[#CBD5E1]">{formatViNumber(item.featureValue, 2)}</strong>)
                   </span>
                 </span>
                 <span className={`font-mono tabular-nums font-bold text-xs shrink-0 ${isIncrease ? "text-[#F28B9C]" : "text-[#60B6DF]"}`}>
-                  {isIncrease ? "+" : ""}{item.shapValue.toFixed(4)}
+                  {isIncrease ? "+" : ""}{formatViNumber(item.shapValue, 4, 4)}
                 </span>
               </div>
 

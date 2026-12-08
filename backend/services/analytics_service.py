@@ -50,8 +50,9 @@ class AnalyticsService:
         )
 
         fraud_rate = round((confirmed_frauds / total_txns) * 100, 2) if total_txns > 0 else 0.0
-        total_reviews = confirmed_frauds + legit_reviews
-        fp_rate = round((legit_reviews / total_reviews) * 100, 2) if total_reviews > 0 else 0.0
+        # FPR chuẩn = FP / (FP + TN), với tập giao dịch không gian lận = total_txns - confirmed_frauds
+        non_fraud_txns = max(0, total_txns - confirmed_frauds)
+        fp_rate = round((legit_reviews / non_fraud_txns) * 100, 2) if non_fraud_txns > 0 else 0.0
 
         # Chỉ đếm dự đoán Champion (is_shadow == False) để không nhân đôi phân bố rủi ro
         level_rows = (
@@ -104,12 +105,13 @@ class AnalyticsService:
             vol = daily_volume[date_str]
             conf = daily_confirmed[date_str]
             legit = daily_legit[date_str]
-            rev_total = conf + legit
+            day_non_fraud = max(0, vol - conf)
             trend.append({
                 "date": date_str,
                 "fraud_rate": round((conf / vol) * 100, 2) if vol > 0 else 0.0,
-                "fp_rate": round((legit / rev_total) * 100, 2) if rev_total > 0 else 0.0,
+                "fp_rate": round((legit / day_non_fraud) * 100, 2) if day_non_fraud > 0 else 0.0,
                 "volume": vol,
+                "reviewed": conf + legit,
             })
 
         return {

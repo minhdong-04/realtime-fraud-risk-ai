@@ -11,7 +11,7 @@ import { ShapChart } from "@/components/ShapChart";
 import { EntityNetworkPanel } from "@/components/EntityNetworkPanel";
 import { AccountHistoryCard } from "@/components/AccountHistoryCard";
 import { TermTooltip } from "@/components/TermTooltip";
-import { formatCaseStatus, TERM_TOOLTIPS } from "@/lib/terminology";
+import { formatCaseStatus, formatDateTimeShort, formatVnd, TERM_TOOLTIPS } from "@/lib/terminology";
 import { useNotification } from "@/components/NotificationProvider";
 import { useAuth } from "@/components/AuthProvider";
 import {
@@ -21,7 +21,7 @@ import {
 const DECISION_OPTIONS: Array<{ value: AnalystDecision; label: string; icon: React.ComponentType<{ className?: string; strokeWidth?: number }>; activeStyle: string; iconColor: string }> = [
   { value: "CONFIRMED_FRAUD", label: "Xác nhận gian lận", icon: AlertTriangle, activeStyle: "bg-[#BE123C]/20 border-[#F28B9C] text-[#F1F5F9]", iconColor: "text-[#F28B9C]" },
   { value: "LEGITIMATE", label: "Giao dịch hợp lệ", icon: CheckCircle2, activeStyle: "bg-[#047857]/20 border-[#4ADE9E] text-[#F1F5F9]", iconColor: "text-[#4ADE9E]" },
-  { value: "NEED_MORE_INFO", label: "Cần thêm thông tin (chuyển cấp)", icon: HelpCircle, activeStyle: "bg-[#F3C669]/15 border-[#F3C669] text-[#F1F5F9]", iconColor: "text-[#F3C669]" },
+  { value: "NEED_MORE_INFO", label: "Chuyển cấp cao hơn", icon: HelpCircle, activeStyle: "bg-[#F3C669]/15 border-[#F3C669] text-[#F1F5F9]", iconColor: "text-[#F3C669]" },
 ];
 
 /**
@@ -69,11 +69,11 @@ export default function CaseDetailPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isAnalyst) {
-      showNotification("error", "Không đủ quyền thực hiện", "Chỉ chuyên viên thẩm định mới có quyền phê duyệt vụ việc rủi ro.");
+      showNotification("error", "Không đủ quyền thực hiện", "Chỉ chuyên viên rà soát mới có quyền lưu quyết định vụ việc rủi ro.");
       return;
     }
     if (reason.trim().length < 10) {
-      setSubmitError("Vui lòng nhập lý do quyết định tối thiểu 10 ký tự.");
+      setSubmitError("Cần nhập lý do quyết định ít nhất 10 ký tự.");
       return;
     }
 
@@ -81,10 +81,10 @@ export default function CaseDetailPage() {
     setSubmitError("");
     try {
       await submitAnalystReview(caseId, decision, reason.trim());
-      showNotification("success", "Đã lưu quyết định thẩm định", "Kết quả đã được ghi vào nhật ký kiểm toán.");
+      showNotification("success", "Đã lưu quyết định rà soát", "Kết quả đã được ghi vào nhật ký kiểm toán.");
       router.push("/analyst");
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Gửi kết quả thẩm định thất bại.";
+      const msg = err instanceof Error ? err.message : "Lưu quyết định rà soát thất bại.";
       setSubmitError(msg);
       showNotification("error", "Lỗi thao tác", msg);
     } finally {
@@ -126,7 +126,7 @@ export default function CaseDetailPage() {
   const rLevel = fraudCase.riskLevel || fraudCase.risk_level || "HIGH";
   const rScore = fraudCase.riskScore ?? fraudCase.risk_score ?? 85;
   const createdStr = fraudCase.createdAt || fraudCase.created_at;
-  const validTime = createdStr && !isNaN(new Date(createdStr).getTime()) ? new Date(createdStr).toLocaleString("vi-VN") : "Vừa xong";
+  const validTime = formatDateTimeShort(createdStr);
   const amount = Number(txn?.amount ?? 0);
   const currency = txn?.currency || "VND";
   const channel = txn?.channel || "MOBILE";
@@ -137,20 +137,20 @@ export default function CaseDetailPage() {
         <div className="p-4 rounded-xl bg-[#4338CA]/15 border border-[#A5B4FC]/40 flex flex-wrap items-center justify-between gap-3 text-xs text-[#CBD5E1]">
           <span className="flex items-center gap-2 font-semibold text-[#F1F5F9]">
             <Eye className="w-4 h-4 text-[#A5B4FC]" strokeWidth={1.75} />
-            Chế độ chỉ xem — Vai trò hiện tại: {user?.role || "Chưa đăng nhập"}. Chỉ chuyên viên thẩm định mới có quyền phê duyệt.
+            Chế độ chỉ xem — Vai trò hiện tại: {user?.role || "Chưa đăng nhập"}. Chỉ chuyên viên rà soát mới có quyền phê duyệt.
           </span>
           <span className="px-2.5 py-1 rounded-md bg-[#4338CA]/30 text-[#A5B4FC] border border-[#A5B4FC]/40 font-mono font-semibold">Chỉ xem</span>
         </div>
       )}
 
       <div className="flex flex-wrap items-center gap-4 surface-card p-6 rounded-xl">
-        <Link href="/analyst" aria-label="Quay lại hàng đợi thẩm định" className="p-2.5 rounded-lg bg-[#182233] hover:bg-[#1E2B40] border border-[#5B7192] text-[#CBD5E1] hover:text-[#F1F5F9] transition-colors">
+        <Link href="/analyst" aria-label="Quay lại hàng đợi rà soát" className="p-2.5 rounded-lg bg-[#182233] hover:bg-[#1E2B40] border border-[#5B7192] text-[#CBD5E1] hover:text-[#F1F5F9] transition-colors">
           <ArrowLeft className="w-4 h-4" strokeWidth={1.75} />
         </Link>
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-lg sm:text-xl font-bold text-[#F1F5F9] tabular-nums">
-              Vụ việc gian lận <span className="font-mono">{txnId}</span>
+              Vụ việc cần rà soát · <span className="font-mono">{txnId}</span>
             </h1>
             <RiskBadge level={rLevel} score={rScore} />
             <TermTooltip text={TERM_TOOLTIPS.riskScore} label="Giải thích điểm rủi ro" align="left" />
@@ -170,7 +170,7 @@ export default function CaseDetailPage() {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
               <div>
                 <span className="text-[#94A3B8] block mb-1">Số tiền</span>
-                <span className="font-bold text-[#60B6DF] font-sans tabular-nums text-sm" suppressHydrationWarning>{amount.toLocaleString("vi-VN")} {currency}</span>
+                <span className="font-bold text-[#60B6DF] font-sans tabular-nums text-sm" suppressHydrationWarning>{formatVnd(amount, currency)}</span>
               </div>
               <div>
                 <span className="text-[#94A3B8] block mb-1">Tài khoản nguồn</span>
@@ -195,7 +195,7 @@ export default function CaseDetailPage() {
         <div className="surface-card p-6 rounded-xl h-fit space-y-5">
           <div className="flex items-center gap-2 border-b border-[#243247] pb-3">
             <ShieldCheck className="w-5 h-5 text-[#60B6DF]" strokeWidth={1.75} />
-            <h2 className="text-base font-bold text-[#F1F5F9]">Quyết định thẩm định</h2>
+            <h2 className="text-base font-bold text-[#F1F5F9]">Quyết định rà soát</h2>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-5">
@@ -246,7 +246,7 @@ export default function CaseDetailPage() {
                 placeholder="Nêu căn cứ quyết định, ví dụ các yếu tố nổi bật trong biểu đồ SHAP..."
                 className="w-full p-3.5 rounded-lg bg-[#182233] border border-[#5B7192] text-[#F1F5F9] placeholder-[#94A3B8] text-xs focus:border-[#60B6DF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60B6DF] disabled:opacity-50 transition-colors"
               />
-              <span className="text-[11px] text-[#94A3B8] block text-right tabular-nums">Tối thiểu 10 ký tự (hiện có {reason.trim().length})</span>
+              <span className="text-[11px] text-[#94A3B8] block text-right tabular-nums">Cần ít nhất 10 ký tự ({reason.trim().length}/10)</span>
             </div>
 
             {submitError && (
@@ -261,11 +261,11 @@ export default function CaseDetailPage() {
               {fraudCase.status === "CLOSED" ? (
                 <><Lock className="w-4 h-4" strokeWidth={1.75} /> Vụ việc đã đóng — chỉ xem</>
               ) : !isAnalyst ? (
-                <><Lock className="w-4 h-4" strokeWidth={1.75} /> Chỉ chuyên viên thẩm định mới có quyền phê duyệt</>
+                <><Lock className="w-4 h-4" strokeWidth={1.75} /> Chỉ chuyên viên rà soát mới có quyền phê duyệt</>
               ) : submitting ? (
                 "Đang lưu..."
               ) : (
-                <><Send className="w-4 h-4" strokeWidth={1.75} /> Xác nhận và lưu quyết định</>
+                <><Send className="w-4 h-4" strokeWidth={1.75} /> Lưu quyết định</>
               )}
             </button>
           </form>

@@ -23,7 +23,7 @@ const DEMO_PASSWORD = process.env.NEXT_PUBLIC_DEMO_PASSWORD || "";
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const ROLE_EMAILS: Record<UserRole, { email: string; name: string }> = {
-  ANALYST: { email: "analyst@fraud-platform.com", name: "Chuyên Viên Thẩm Định Gian Lận" },
+  ANALYST: { email: "analyst@fraud-platform.com", name: "Chuyên viên rà soát gian lận" },
   MANAGER: { email: "manager@fraud-platform.com", name: "Giám Đốc Quản Trị Rủi Ro" },
   ML_ENGINEER: { email: "mlengineer@fraud-platform.com", name: "Kỹ Sư Học Máy MLOps" },
 };

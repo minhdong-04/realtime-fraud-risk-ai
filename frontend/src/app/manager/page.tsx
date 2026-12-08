@@ -143,7 +143,7 @@ export default function ManagerDashboardPage() {
           <div className="min-w-0">
             <h1 className="text-xl sm:text-2xl font-bold text-[#F1F5F9]">Bảng điều hành rủi ro</h1>
             <p className="text-xs sm:text-sm text-[#94A3B8] mt-0.5 tabular-nums">
-              Thống kê 14 ngày gần nhất: tỷ lệ gian lận, hiệu suất thẩm định ({metrics.total_transactions.toLocaleString("vi-VN")} giao dịch)
+              Thống kê 14 ngày gần nhất: tỷ lệ gian lận, hiệu suất rà soát ({metrics.total_transactions.toLocaleString("vi-VN")} giao dịch)
             </p>
           </div>
         </div>
@@ -165,14 +165,14 @@ export default function ManagerDashboardPage() {
         <div className="surface-card rounded-xl p-6 space-y-2 min-w-0">
           <div className="flex items-center justify-between gap-2 text-[#94A3B8] text-xs font-semibold">
             <span>Tỷ lệ gian lận tổng thể</span>
-            <AlertOctagon className="w-4 h-4 text-[#F28B9C] shrink-0" strokeWidth={1.75} />
+            <AlertOctagon className="w-4 h-4 text-[#60B6DF] shrink-0" strokeWidth={1.75} />
           </div>
-          <div className={`text-3xl font-bold font-sans tabular-nums ${fraudOk ? "text-[#F1F5F9]" : "text-[#F28B9C]"}`}>
+          <div className="text-3xl font-bold font-sans tabular-nums text-[#F1F5F9]">
             {formatViNumber(metrics.fraud_rate, 2)}%
           </div>
-          <div className={`text-xs flex items-center gap-1.5 font-semibold tabular-nums ${fraudOk ? "text-[#4ADE9E]" : "text-[#F28B9C]"}`}>
+          <div className={`text-xs flex items-center gap-1.5 font-semibold tabular-nums ${fraudOk ? "text-[#4ADE9E]" : "text-[#F3C669]"}`}>
             <TrendingUp className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
-            {fraudOk ? "Đạt mục tiêu: ≤ 2,0%" : "Vượt mục tiêu: ≤ 2,0%"}
+            {fraudOk ? "Đạt mục tiêu (≤ 2,0%)" : "Cao hơn mục tiêu (≤ 2,0%)"}
           </div>
         </div>
 
@@ -180,28 +180,28 @@ export default function ManagerDashboardPage() {
           <div className="flex items-center justify-between gap-2 text-[#94A3B8] text-xs font-semibold">
             <span className="flex items-center gap-1.5">
               <span>Tỷ lệ cảnh báo sai (FPR)</span>
-              <TermTooltip text={TERM_TOOLTIPS.fpr} label="Giải thích tỷ lệ cảnh báo sai" align="left" />
+              <TermTooltip text={TERM_TOOLTIPS.fpr} label="Giải thích tỷ lệ cảnh báo sai FPR" align="left" />
             </span>
-            <Activity className={`w-4 h-4 shrink-0 ${fpOk ? "text-[#60B6DF]" : "text-[#F28B9C]"}`} strokeWidth={1.75} />
+            <Activity className={`w-4 h-4 shrink-0 ${fpOk ? "text-[#60B6DF]" : "text-[#F3C669]"}`} strokeWidth={1.75} />
           </div>
-          <div className={`text-3xl font-bold font-sans tabular-nums ${fpOk ? "text-[#4ADE9E]" : "text-[#F28B9C]"}`}>
+          <div className={`text-3xl font-bold font-sans tabular-nums ${fpOk ? "text-[#F1F5F9]" : "text-[#F3C669]"}`}>
             {formatViNumber(metrics.fp_rate, 2)}%
           </div>
-          <div className={`text-xs font-semibold tabular-nums ${fpOk ? "text-[#4ADE9E]" : "text-[#F28B9C]"}`}>
-            {fpOk ? "Đạt mục tiêu: ≤ 8,0%" : "Vượt mục tiêu: ≤ 8,0%"}
+          <div className={`text-xs font-semibold tabular-nums ${fpOk ? "text-[#4ADE9E]" : "text-[#F3C669]"}`}>
+            {fpOk ? "Đạt mục tiêu (≤ 8,0%)" : "Cao hơn mục tiêu (≤ 8,0%)"}
           </div>
         </div>
 
         <div className="surface-card rounded-xl p-6 space-y-2 min-w-0">
           <div className="flex items-center justify-between gap-2 text-[#94A3B8] text-xs font-semibold">
-            <span>Vụ việc đã thẩm định hôm nay</span>
+            <span>Vụ việc đã rà soát hôm nay</span>
             <CheckSquare className="w-4 h-4 text-[#4ADE9E] shrink-0" strokeWidth={1.75} />
           </div>
           <div className="text-3xl font-bold text-[#F1F5F9] font-sans tabular-nums">
             {metrics.cases_reviewed_today.toLocaleString("vi-VN")}
           </div>
           <div className="text-xs text-[#94A3B8] font-medium tabular-nums">
-            Tổng vụ việc: {metrics.total_cases.toLocaleString("vi-VN")} • Mục tiêu xử lý: ≤ 5 phút/vụ việc
+            Tổng vụ việc cần rà soát: {metrics.total_cases.toLocaleString("vi-VN")} • Mục tiêu xử lý: ≤ 5 phút/vụ việc
           </div>
         </div>
       </div>

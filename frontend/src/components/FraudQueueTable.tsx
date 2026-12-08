@@ -4,7 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { FraudCase, RiskLevel } from "@/types/fraud.types";
 import { RiskBadge } from "@/components/RiskBadge";
-import { formatCaseStatus } from "@/lib/terminology";
+import { formatCaseStatus, formatDateTimeShort, formatVnd } from "@/lib/terminology";
 import { ChevronRight, ChevronLeft, AlertTriangle, RefreshCw, Inbox } from "lucide-react";
 
 interface FraudQueueTableProps {
@@ -44,7 +44,7 @@ export function FraudQueueTable({
   onResetFilters,
 }: FraudQueueTableProps) {
   const statusStyles: Record<string, string> = {
-    OPEN: "bg-[#F3C669]/15 text-[#F3C669] border-[#F3C669]/40",
+    OPEN: "bg-[#1E3A5F]/45 text-[#93C5FD] border-[#60A5FA]/40",
     ASSIGNED: "bg-[#4338CA]/20 text-[#A5B4FC] border-[#A5B4FC]/40",
     UNDER_REVIEW: "bg-[#0E7490]/20 text-[#60B6DF] border-[#60B6DF]/40",
     ESCALATED: "bg-[#BE123C]/20 text-[#F28B9C] border-[#F28B9C]/40",
@@ -59,7 +59,7 @@ export function FraudQueueTable({
             <tr>
               <th scope="col" className="px-5 py-3.5">Mã giao dịch</th>
               <th scope="col" className="px-5 py-3.5">Mức rủi ro</th>
-              <th scope="col" className="px-5 py-3.5">Số tiền (VND)</th>
+              <th scope="col" className="px-5 py-3.5">Số tiền</th>
               <th scope="col" className="px-5 py-3.5">Kênh</th>
               <th scope="col" className="px-5 py-3.5">Trạng thái</th>
               <th scope="col" className="px-5 py-3.5">Thời gian</th>
@@ -72,7 +72,7 @@ export function FraudQueueTable({
                 <td colSpan={7} className="px-6 py-12 text-center text-[#94A3B8]">
                   <div role="status" className="inline-flex items-center justify-center gap-2">
                     <RefreshCw className="w-4 h-4 animate-spin text-[#60B6DF]" strokeWidth={1.75} />
-                    <span>Đang tải hàng đợi thẩm định...</span>
+                    <span>Đang tải hàng đợi rà soát...</span>
                   </div>
                 </td>
               </tr>
@@ -123,10 +123,11 @@ export function FraudQueueTable({
                 const rLevel = (c.riskLevel || c.risk_level || "HIGH") as RiskLevel;
                 const rScore = c.riskScore ?? c.risk_score ?? 85;
                 const createdStr = c.createdAt || c.created_at || c.transaction?.createdAt || c.transaction?.created_at;
-                const validTime =
+                const validTime = formatDateTimeShort(createdStr);
+                const fullTime =
                   createdStr && !isNaN(new Date(createdStr).getTime())
-                    ? new Date(createdStr).toLocaleTimeString("vi-VN")
-                    : "Vừa xong";
+                    ? new Date(createdStr).toLocaleString("vi-VN")
+                    : undefined;
                 const amount = Number(c.transaction?.amount ?? 0);
                 const currency = c.transaction?.currency || "VND";
                 const channel = c.transaction?.channel || "MOBILE";
@@ -139,8 +140,8 @@ export function FraudQueueTable({
                     <td className="px-5 py-3.5">
                       <RiskBadge level={rLevel} score={rScore} />
                     </td>
-                    <td className="px-5 py-3.5 font-semibold text-[#F1F5F9] tabular-nums text-sm" suppressHydrationWarning>
-                      {amount.toLocaleString("vi-VN")} <span className="text-xs text-[#94A3B8]">{currency}</span>
+                    <td className="px-5 py-3.5 font-semibold text-[#F1F5F9] tabular-nums text-sm whitespace-nowrap" suppressHydrationWarning>
+                      {formatVnd(amount, currency)}
                     </td>
                     <td className="px-5 py-3.5">
                       <span className="inline-block px-2.5 py-1 rounded-md bg-[#182233] border border-[#243247] text-[11px] font-semibold text-[#CBD5E1]">
@@ -156,7 +157,7 @@ export function FraudQueueTable({
                         {formatCaseStatus(c.status)}
                       </span>
                     </td>
-                    <td className="px-5 py-3.5 text-[#94A3B8] tabular-nums" suppressHydrationWarning>
+                    <td className="px-5 py-3.5 text-[#94A3B8] tabular-nums whitespace-nowrap" title={fullTime} suppressHydrationWarning>
                       {validTime}
                     </td>
                     <td className="px-5 py-3.5 text-right">

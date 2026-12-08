@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { formatTxnStatus } from "@/lib/terminology";
+import { formatDateTimeShort, formatTxnStatus, formatVnd } from "@/lib/terminology";
 import { History } from "lucide-react";
 
 interface HistoryItem {
@@ -40,14 +40,14 @@ export function AccountHistoryCard({ history }: { history: HistoryItem[] }) {
             <tbody className="divide-y divide-[#243247]">
               {history.slice(0, 10).map((item) => {
                 const ts = item.createdAt || item.created_at;
-                const formatted = ts && !isNaN(new Date(ts).getTime()) ? new Date(ts).toLocaleString("vi-VN") : "—";
+                const formatted = formatDateTimeShort(ts);
                 return (
                   <tr key={item.id} className="hover:bg-[#1E2B40]/60 transition-colors">
-                    <td className="py-2.5 px-3 text-[#94A3B8] tabular-nums" suppressHydrationWarning>
+                    <td className="py-2.5 px-3 text-[#94A3B8] tabular-nums whitespace-nowrap" suppressHydrationWarning>
                       <span>{formatted}</span>
                     </td>
-                    <td className="py-2.5 px-3 font-semibold text-[#F1F5F9] tabular-nums" suppressHydrationWarning>
-                      {Number(item.amount).toLocaleString("vi-VN")} {item.currency}
+                    <td className="py-2.5 px-3 font-semibold text-[#F1F5F9] tabular-nums whitespace-nowrap" suppressHydrationWarning>
+                      {formatVnd(Number(item.amount), item.currency)}
                     </td>
                     <td className="py-2.5 px-3 text-[#CBD5E1]">{item.channel}</td>
                     <td className="py-2.5 px-3 text-right">

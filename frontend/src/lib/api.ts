@@ -153,12 +153,20 @@ export async function fetchShadowComparison(): Promise<ShadowComparison> {
   return await res.json();
 }
 
-export async function promoteModelVersion(version: string): Promise<void> {
-  await apiFetch(`${API_BASE_URL}/models/${version}/promote`, { method: "POST" });
+/** Kích hoạt phiên bản ứng viên lên chạy chính (PRODUCTION) kèm lý do kiểm toán tùy chọn. */
+export async function promoteModelVersion(version: string, reason?: string): Promise<void> {
+  await apiFetch(`${API_BASE_URL}/models/${version}/promote`, {
+    method: "POST",
+    body: reason ? JSON.stringify({ reason }) : undefined,
+  });
 }
 
-export async function rollbackModelVersion(version: string): Promise<void> {
-  await apiFetch(`${API_BASE_URL}/models/${version}/rollback`, { method: "POST" });
+/** Kích hoạt lại phiên bản mô hình đã lưu trữ làm Champion kèm lý do kiểm toán tùy chọn. */
+export async function rollbackModelVersion(version: string, reason?: string): Promise<void> {
+  await apiFetch(`${API_BASE_URL}/models/${version}/rollback`, {
+    method: "POST",
+    body: reason ? JSON.stringify({ reason }) : undefined,
+  });
 }
 
 export async function toggleShadowMode(version: string): Promise<void> {

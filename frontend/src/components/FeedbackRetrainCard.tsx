@@ -27,7 +27,7 @@ export function FeedbackRetrainCard({ summary, canRetrain, retraining, onRetrain
       <div className="space-y-1.5 min-w-0">
         <div className="flex items-center gap-1.5 text-sm font-bold text-[#F1F5F9]">
           <Sparkles className="w-4 h-4 text-[#60B6DF] shrink-0" strokeWidth={1.75} />
-          <span>Học lại từ phản hồi thẩm định</span>
+          <span>Học lại từ phản hồi rà soát</span>
           <TermTooltip text={FEEDBACK_TOOLTIP} label="Giải thích vòng lặp học từ phản hồi" align="left" />
         </div>
         <p className="text-xs text-[#94A3B8] tabular-nums">
