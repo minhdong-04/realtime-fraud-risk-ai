@@ -20,7 +20,7 @@ def test_it_score_01_scoring_pipeline_integration():
     init_db()
     db = SessionLocal()
     txn_id_str = f"t-pipe-{uuid4()}"
-    pred = None
+    txn_pk: str | None = None
     try:
         mock_xgb = XGBoostStrategy(model=None)
         setattr(mock_xgb, "predict_proba", lambda x: 0.85)
@@ -37,15 +37,20 @@ def test_it_score_01_scoring_pipeline_integration():
             channel=TransactionChannel.WEB,
             created_at=datetime.now(timezone.utc),
         )
+        txn_pk = str(txn.id)
+        db.add(TransactionORM(id=txn_pk, transaction_id=txn_id_str, account_id=str(txn.account_id), merchant_id=str(txn.merchant_id), amount=15_000_000.0))
+        db.commit()
 
         risk_score, shap_list, pred = svc.score_transaction(txn, history=[])
         assert 0 <= risk_score.value <= 100
         assert len(shap_list) > 0
         assert pred.fraud_probability == 0.85
     finally:
-        db.query(FraudCaseORM).filter_by(transaction_id=txn_id_str).delete()
-        if pred and pred.id:
-            db.query(ModelPredictionORM).filter_by(id=pred.id).delete()
+        db.rollback()
+        if txn_pk:
+            db.query(FraudCaseORM).filter_by(transaction_id=txn_pk).delete()
+            db.query(ModelPredictionORM).filter_by(transaction_id=txn_pk).delete()
+            db.query(TransactionORM).filter_by(id=txn_pk).delete()
         db.commit()
         db.close()
 
@@ -54,7 +59,7 @@ def test_it_score_02_prediction_persisted_in_db():
     init_db()
     db = SessionLocal()
     txn_id_str = f"t-pred-{uuid4()}"
-    pred = None
+    txn_pk: str | None = None
     try:
         mock_xgb = XGBoostStrategy(model=None)
         setattr(mock_xgb, "predict_proba", lambda x: 0.45)
@@ -71,12 +76,17 @@ def test_it_score_02_prediction_persisted_in_db():
             channel=TransactionChannel.WEB,
             created_at=datetime.now(timezone.utc),
         )
+        txn_pk = str(txn.id)
+        db.add(TransactionORM(id=txn_pk, transaction_id=txn_id_str, account_id=str(txn.account_id), merchant_id=str(txn.merchant_id), amount=200_000.0))
+        db.commit()
         _, _, pred = svc.score_transaction(txn, history=[])
         assert pred.id is not None
     finally:
-        db.query(FraudCaseORM).filter_by(transaction_id=txn_id_str).delete()
-        if pred and pred.id:
-            db.query(ModelPredictionORM).filter_by(id=pred.id).delete()
+        db.rollback()
+        if txn_pk:
+            db.query(FraudCaseORM).filter_by(transaction_id=txn_pk).delete()
+            db.query(ModelPredictionORM).filter_by(transaction_id=txn_pk).delete()
+            db.query(TransactionORM).filter_by(id=txn_pk).delete()
         db.commit()
         db.close()
 

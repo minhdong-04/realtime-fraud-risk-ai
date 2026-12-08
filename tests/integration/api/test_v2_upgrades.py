@@ -178,6 +178,8 @@ def test_bounded_cache_invalid_cursor_paysim_bounds_shadow_exclusion_and_ts_rege
     shadow_id = f"SHDW-KPI-{uuid4().hex[:6]}"
     try:
         before = {d["level"]: d["count"] for d in AnalyticsService(db).get_dashboard_metrics()["risk_distribution"]}
+        db.add(TransactionORM(id=shadow_id, transaction_id=shadow_id, account_id="ACC-SHDW-KPI", merchant_id="M-SHDW", amount=500_000.0))
+        db.flush()
         db.add(ModelPredictionORM(
             id=str(uuid4()), transaction_id=shadow_id, model_name="xgboost", model_version="v1.1.0-candidate",
             fraud_probability=0.95, anomaly_score=0.9, risk_score=93, risk_level="HIGH", is_shadow=True,
@@ -186,7 +188,9 @@ def test_bounded_cache_invalid_cursor_paysim_bounds_shadow_exclusion_and_ts_rege
         after = {d["level"]: d["count"] for d in AnalyticsService(db).get_dashboard_metrics()["risk_distribution"]}
         assert after["HIGH"] == before["HIGH"]
     finally:
+        db.rollback()
         db.query(ModelPredictionORM).filter_by(transaction_id=shadow_id).delete()
+        db.query(TransactionORM).filter_by(id=shadow_id).delete()
         db.commit()
         db.close()
 

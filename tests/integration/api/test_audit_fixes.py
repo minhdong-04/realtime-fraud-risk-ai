@@ -90,9 +90,10 @@ def test_internal_score_returns_structured_dict_and_uses_history():
         if "txn_count_5m" in shap_map:
             assert shap_map["txn_count_5m"] >= 1.0
     finally:
+        db.rollback()
         db.query(FraudCaseORM).filter_by(transaction_id=new_txn_id).delete()
         db.query(ModelPredictionORM).filter_by(transaction_id=new_txn_id).delete()
-        db.query(TransactionORM).filter_by(id=prev_txn.id).delete()
+        db.query(TransactionORM).filter(TransactionORM.id.in_([prev_txn.id, new_txn_id])).delete(synchronize_session=False)
         db.commit()
         db.close()
 
@@ -132,8 +133,11 @@ def test_need_more_info_keeps_case_under_review_and_medium_creates_no_case():
         id=str(uuid4()), transaction_id=txn.id, risk_level="HIGH", risk_score=84, status="OPEN",
     )
     pred = None
+    med_txn_id: str | None = None
     try:
-        db.add_all([txn, case])
+        db.add(txn)
+        db.flush()
+        db.add(case)
         db.commit()
         headers = {"Authorization": f"Bearer {_login('analyst@fraud-platform.com')}"}
 
@@ -159,17 +163,22 @@ def test_need_more_info_keeps_case_under_review_and_medium_creates_no_case():
             amount=300_000.0, currency="VND", transaction_type=TransactionType.PURCHASE,
             channel=TransactionChannel.WEB, created_at=datetime.now(timezone.utc),
         )
+        med_txn_id = str(domain_txn.id)
+        db.add(TransactionORM(id=med_txn_id, transaction_id=domain_txn.transaction_id, account_id=str(domain_txn.account_id), merchant_id=str(domain_txn.merchant_id), amount=300_000.0))
+        db.commit()
         risk_score, _, pred = svc.score_transaction(domain_txn, history=[])
         assert risk_score.level.value == "MEDIUM"
-        assert db.query(FraudCaseORM).filter_by(transaction_id=str(domain_txn.id)).first() is None
+        assert db.query(FraudCaseORM).filter_by(transaction_id=med_txn_id).first() is None
     finally:
+        db.rollback()
         db.query(FraudLabelORM).filter_by(transaction_id=txn.id).delete()
         db.query(AnalystReviewORM).filter_by(case_id=case.id).delete()
         db.query(AuditLogORM).filter_by(resource_id=case.id).delete()
         db.query(FraudCaseORM).filter_by(id=case.id).delete()
+        if med_txn_id:
+            db.query(ModelPredictionORM).filter_by(transaction_id=med_txn_id).delete()
+            db.query(TransactionORM).filter_by(id=med_txn_id).delete()
         db.query(TransactionORM).filter_by(id=txn.id).delete()
-        if pred and pred.id:
-            db.query(ModelPredictionORM).filter_by(id=pred.id).delete()
         db.commit()
         db.close()
 
@@ -257,21 +266,18 @@ def test_drift_endpoint_detects_chronological_shift():
     db = SessionLocal()
     tag = f"drift-{uuid4().hex[:6]}"
     now = datetime.now(timezone.utc)
+    txns: list[TransactionORM] = []
     preds: list[ModelPredictionORM] = []
     for i in range(60):
-        preds.append(ModelPredictionORM(
-            id=str(uuid4()), transaction_id=f"{tag}-old-{i}", model_name="xgboost",
-            model_version="v1.0.0", fraud_probability=0.05 + (i % 5) * 0.01,
-            anomaly_score=0.1, risk_score=10, risk_level="LOW",
-            created_at=now - timedelta(hours=3, minutes=60 - i),
-        ))
-        preds.append(ModelPredictionORM(
-            id=str(uuid4()), transaction_id=f"{tag}-new-{i}", model_name="xgboost",
-            model_version="v1.0.0", fraud_probability=0.80 + (i % 5) * 0.03,
-            anomaly_score=0.8, risk_score=85, risk_level="HIGH",
-            created_at=now + timedelta(minutes=i + 1),
-        ))
+        old_id, new_id = f"{tag}-old-{i}", f"{tag}-new-{i}"
+        t_old, t_new = now - timedelta(hours=3, minutes=60 - i), now + timedelta(minutes=i + 1)
+        txns.append(TransactionORM(id=old_id, transaction_id=old_id, account_id="ACC-DRIFT", merchant_id="M-DRIFT", amount=100_000.0, created_at=t_old))
+        txns.append(TransactionORM(id=new_id, transaction_id=new_id, account_id="ACC-DRIFT", merchant_id="M-DRIFT", amount=5_000_000.0, created_at=t_new))
+        preds.append(ModelPredictionORM(id=str(uuid4()), transaction_id=old_id, model_name="xgboost", model_version="v1.0.0", fraud_probability=0.05 + (i % 5) * 0.01, anomaly_score=0.1, risk_score=10, risk_level="LOW", created_at=t_old))
+        preds.append(ModelPredictionORM(id=str(uuid4()), transaction_id=new_id, model_name="xgboost", model_version="v1.0.0", fraud_probability=0.80 + (i % 5) * 0.03, anomaly_score=0.8, risk_score=85, risk_level="HIGH", created_at=t_new))
     try:
+        db.add_all(txns)
+        db.flush()
         db.add_all(preds)
         db.commit()
         headers = {"Authorization": f"Bearer {_login('manager@fraud-platform.com')}"}
@@ -280,6 +286,8 @@ def test_drift_endpoint_detects_chronological_shift():
         body = res.json()
         assert body["overall_psi"] > 0.2 and body["status"] == "DRIFTED"
     finally:
+        db.rollback()
         db.query(ModelPredictionORM).filter(ModelPredictionORM.transaction_id.like(f"{tag}-%")).delete(synchronize_session=False)
+        db.query(TransactionORM).filter(TransactionORM.id.like(f"{tag}-%")).delete(synchronize_session=False)
         db.commit()
         db.close()

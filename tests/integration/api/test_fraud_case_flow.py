@@ -9,7 +9,7 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 from backend.apps.api.main import app
 from backend.infrastructure.db.session import init_db, SessionLocal
-from backend.infrastructure.db.models.orm_models import FraudCaseORM, TransactionORM, AuditLogORM, AnalystReviewORM
+from backend.infrastructure.db.models.orm_models import FraudCaseORM, FraudLabelORM, TransactionORM, AuditLogORM, AnalystReviewORM
 
 client = TestClient(app)
 
@@ -65,6 +65,9 @@ def test_it_case_02_submit_confirmed_fraud():
         assert res.status_code == 200
         assert res.json()["status"] == "CLOSED"
     finally:
+        db.rollback()
+        if created_txn_id:
+            db.query(FraudLabelORM).filter_by(transaction_id=created_txn_id).delete()
         if created_case_id:
             db.query(AnalystReviewORM).filter_by(case_id=created_case_id).delete()
             db.query(AuditLogORM).filter_by(resource_id=created_case_id).delete()

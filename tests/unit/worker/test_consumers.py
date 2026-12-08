@@ -30,14 +30,15 @@ def test_feature_and_scoring_consumers_pipeline() -> None:
 def test_streaming_outbox_to_consumer_to_case_e2e() -> None:
     """E2E in-process luồng streaming: Outbox PENDING -> OutboxPublisher -> FeatureConsumer -> ScoringConsumer -> FraudCase."""
     from uuid import uuid4
-    from sqlalchemy import create_engine
+    from sqlalchemy import create_engine, event
     from sqlalchemy.orm import sessionmaker
     from backend.apps.worker.outbox_publisher import OutboxPublisher
-    from backend.infrastructure.db.models.orm_models import Base, FraudCaseORM, OutboxEventORM
+    from backend.infrastructure.db.models.orm_models import Base, FraudCaseORM, OutboxEventORM, TransactionORM
     from backend.infrastructure.db.repositories.postgres_outbox_repository import PostgresOutboxRepository
     from backend.infrastructure.messaging.event_bus import event_bus
 
     engine = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False})
+    event.listen(engine, "connect", lambda conn, _: conn.execute("PRAGMA foreign_keys=ON"))
     Base.metadata.create_all(bind=engine)
     db = sessionmaker(bind=engine)()
     topic = f"transaction.created.test.{uuid4().hex[:8]}"
@@ -55,6 +56,8 @@ def test_streaming_outbox_to_consumer_to_case_e2e() -> None:
     event_bus.subscribe(topic, _on_created)
     try:
         txn_id = f"TXN-STREAM-{uuid4().hex[:8]}"
+        db.add(TransactionORM(id=txn_id, transaction_id=txn_id, account_id="ACC-STREAM", merchant_id="m-99", device_id="new-dev-99", amount=25_000_000.0))
+        db.flush()
         PostgresOutboxRepository(db).enqueue(
             event_type=topic,
             aggregate_id=txn_id,

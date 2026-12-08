@@ -168,8 +168,13 @@ def seed_database(n_transactions: int = 1200) -> str:
         amounts_pool = _load_paysim_amounts(n_transactions)
         channels = ("MOBILE", "WEB", "POS", "ATM")
         existing_ids = {r[0] for r in db.query(TransactionORM.transaction_id).all()}
+        txns_batch: list[TransactionORM] = []
+        preds_batch: list[ModelPredictionORM] = []
+        cases_batch: list[FraudCaseORM] = []
+        reviews_batch: list[AnalystReviewORM] = []
+        labels_batch: list[FraudLabelORM] = []
 
-        # { loop-1: sinh 1.200 giao dịch phân bố tự nhiên trên 14 ngày (78% LOW, 14% MEDIUM, 8% HIGH) }
+        # { loop-1: sinh giao dịch phân bố tự nhiên trên 14 ngày (78% LOW, 14% MEDIUM, 8% HIGH) }
         for i in range(n_transactions):
             txn_id = f"PAYSIM-{10000 + i}"
             if txn_id in existing_ids:
@@ -198,7 +203,7 @@ def seed_database(n_transactions: int = 1200) -> str:
             acc_id = f"ACC-VN-{rng.randint(1001, 1480)}"
             merch_id = f"MERCH-{rng.randint(101, 185)}"
             dev_id = f"DEV-{rng.randint(1000, 1999)}" if risk_level != "HIGH" else f"DEV-NEW-{i}"
-            db.add(TransactionORM(
+            txns_batch.append(TransactionORM(
                 id=txn_pk, transaction_id=txn_id, account_id=acc_id, merchant_id=merch_id, device_id=dev_id,
                 amount=amount, currency="VND", transaction_type="TRANSFER" if is_transfer else "CASH_OUT",
                 channel=channels[i % len(channels)], status="SCORED", created_at=ts,
@@ -220,35 +225,28 @@ def seed_database(n_transactions: int = 1200) -> str:
                 }
                 shap_vals = generate_shap_explanation(feats, proba)
 
-            db.add(ModelPredictionORM(
+            preds_batch.append(ModelPredictionORM(
                 transaction_id=txn_pk, model_name="xgboost_hybrid", model_version="v1.0.0",
                 fraud_probability=proba, anomaly_score=round(min(0.95, proba * 0.85), 4),
                 risk_score=risk_score, risk_level=risk_level, threshold_used=0.01,
                 shap_values=shap_vals, is_shadow=False, created_at=ts,
             ))
 
-            # Shadow prediction cho 250 giao dịch gần nhất để bảng đối sánh Shadow có dữ liệu thực tế
             if i >= n_transactions - 250:
                 s_score = max(1, min(99, risk_score + rng.randint(-6, 6)))
                 s_lvl = "HIGH" if s_score >= 70 else ("MEDIUM" if s_score >= 30 else "LOW")
-                db.add(ModelPredictionORM(
+                preds_batch.append(ModelPredictionORM(
                     transaction_id=txn_pk, model_name="xgboost_hybrid", model_version="v1.1.0-candidate",
                     fraud_probability=round(s_score / 100.0, 4), anomaly_score=round(min(0.95, (s_score / 100.0) * 0.85), 4),
                     risk_score=s_score, risk_level=s_lvl, threshold_used=0.01,
                     shap_values=None, is_shadow=True, created_at=ts,
                 ))
 
-            # BR-04: chỉ giao dịch rủi ro HIGH mới tự tạo Fraud Case cần rà soát
             if risk_level == "HIGH":
                 case_id = str(uuid4())
-                if day_offset < 11:
-                    status = "CLOSED"
-                elif i % 3 == 0:
-                    status = "UNDER_REVIEW"
-                else:
-                    status = "OPEN"
+                status = "CLOSED" if day_offset < 11 else ("UNDER_REVIEW" if i % 3 == 0 else "OPEN")
                 closed_at = ts + timedelta(minutes=rng.randint(4, 22)) if status == "CLOSED" else None
-                db.add(FraudCaseORM(
+                cases_batch.append(FraudCaseORM(
                     id=case_id, transaction_id=txn_pk, risk_level="HIGH", risk_score=risk_score,
                     status=status, assigned_to=analyst.id if status != "OPEN" else None,
                     created_at=ts, closed_at=closed_at,
@@ -256,15 +254,23 @@ def seed_database(n_transactions: int = 1200) -> str:
                 if status == "CLOSED":
                     is_conf = rng.random() < 0.34
                     decision = "CONFIRMED_FRAUD" if is_conf else "LEGITIMATE"
-                    db.add(AnalystReviewORM(
+                    reviews_batch.append(AnalystReviewORM(
                         case_id=case_id, analyst_id=analyst.id, decision=decision,
                         reason="Xác minh chủ tài khoản và đối chiếu nhật ký thiết bị." if is_conf else "Chủ thẻ xác nhận giao dịch hợp lệ qua cuộc gọi đối chiếu.",
                         created_at=closed_at or ts,
                     ))
-                    db.add(FraudLabelORM(
+                    labels_batch.append(FraudLabelORM(
                         transaction_id=txn_pk, label=1 if is_conf else 0, source="ANALYST", created_at=closed_at or ts,
                     ))
 
+        # Tuân thủ nghiêm thứ tự khóa ngoại (PostgreSQL & SQLite PRAGMA foreign_keys=ON)
+        db.add_all(txns_batch)
+        db.flush()
+        db.add_all(preds_batch)
+        db.add_all(cases_batch)
+        db.flush()
+        db.add_all(reviews_batch)
+        db.add_all(labels_batch)
         db.commit()
         ring_case_id = _seed_fraud_ring(db, now)
         print(f"[SUCCESS] Da nap {n_transactions} giao dich 14 ngay + cum Entity-Graph ({ring_case_id}).")
@@ -278,4 +284,4 @@ def seed_database(n_transactions: int = 1200) -> str:
 
 
 if __name__ == "__main__":
-    seed_database()
+    seed_database(n_transactions=int(os.getenv("SEED_DEMO_COUNT", "1200")))

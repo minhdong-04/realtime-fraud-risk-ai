@@ -74,12 +74,16 @@ jobs:
       - name: Run PyTest Test Suite (SQLite + Coverage)
         run: python -m pytest tests/ -v --cov=backend
 
-      - name: Run PostgreSQL & Redis Integration Verification
+      - name: Run PostgreSQL & Redis Integration Verification (Full Suite + Seed Smoke)
         env:
           DATABASE_URL: postgresql+psycopg://postgres:postgrespassword@localhost:5432/fraud_detection_db
           REDIS_HOST: localhost
           REDIS_PORT: 6379
-        run: python -m pytest tests/integration/api/test_v21_rules_and_retrain.py tests/integration/api/test_audit_wave1_security.py tests/integration/api/test_v3_entity_graph_and_shap.py -v
+          DEMO_PASSWORD: test-password-123
+          SEED_DEMO_COUNT: "40"
+        run: |
+          python backend/scripts/seed_and_train.py
+          python -m pytest tests/integration/ -v
 
   frontend-build:
     name: Frontend Next.js 16 Typecheck & Build
