@@ -9,16 +9,10 @@ import { formatViNumber, TERM_TOOLTIPS } from "@/lib/terminology";
 import { TermTooltip } from "@/components/TermTooltip";
 import { ManagerAnalyticsCharts } from "@/components/ManagerAnalyticsCharts";
 import { useNotification } from "@/components/NotificationProvider";
-import { BarChart3, TrendingUp, AlertOctagon, CheckSquare, Download, Activity, RefreshCw } from "lucide-react";
+import { AlertOctagon, Download, RefreshCw } from "lucide-react";
 
 /**
- * {
- *   func   : ManagerDashboardPage
- *   desc   : Bang dieu hanh thong ke KPI gian lan, xu huong 14 ngay (%) va phan bo muc rui ro (%)
- *   input  : None
- *   output : JSX.Element
- *   loop   : 1 loop — khung tai trang skeleton 3 the KPI
- * }
+ * Bảng điều hành KPI gian lận 14 ngày gần nhất, tỷ lệ cảnh báo sai FPR và phân bố rủi ro giao dịch.
  */
 export default function ManagerDashboardPage() {
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
@@ -87,42 +81,41 @@ export default function ManagerDashboardPage() {
 
   if (loading) {
     return (
-      <div className="space-y-6 min-w-0" aria-busy="true" aria-label="Đang tải dữ liệu bảng điều hành">
-        <div className="surface-card rounded-xl p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4 min-w-0">
-          <div className="space-y-2 min-w-0 w-full sm:w-auto">
-            <div className="h-6 w-56 max-w-full rounded-lg bg-[#182233] animate-pulse" />
-            <div className="h-4 w-80 max-w-full rounded-lg bg-[#182233] animate-pulse" />
+      <div className="space-y-5 min-w-0" aria-busy="true" aria-label="Đang tải dữ liệu bảng điều hành">
+        <div className="border-b border-border-default pb-4 flex items-center justify-between gap-4">
+          <div className="space-y-2">
+            <div className="h-6 w-52 rounded bg-inset animate-pulse" />
+            <div className="h-4 w-72 rounded bg-inset animate-pulse" />
           </div>
-          <div className="h-9 w-36 max-w-full rounded-lg bg-[#182233] animate-pulse shrink-0" />
+          <div className="h-9 w-36 rounded bg-inset animate-pulse shrink-0" />
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+        <div className="surface-card rounded-lg grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-border-default">
+          {/* { loop-1: khung xương tải 3 chỉ số KPI } */}
           {[1, 2, 3].map((item) => (
-            <div key={item} className="surface-card rounded-xl p-6 space-y-3 min-w-0">
-              <div className="h-4 w-36 max-w-full rounded bg-[#182233] animate-pulse" />
-              <div className="h-8 w-24 max-w-full rounded bg-[#182233] animate-pulse" />
-              <div className="h-3 w-44 max-w-full rounded bg-[#182233] animate-pulse" />
+            <div key={item} className="p-5 space-y-2.5">
+              <div className="h-3.5 w-32 rounded bg-inset animate-pulse" />
+              <div className="h-8 w-24 rounded bg-inset animate-pulse" />
+              <div className="h-3 w-40 rounded bg-inset animate-pulse" />
             </div>
           ))}
         </div>
-        <p className="text-center text-xs text-[#94A3B8]">Đang tải dữ liệu bảng điều hành...</p>
+        <p className="text-center text-xs text-text-muted">Đang tải dữ liệu bảng điều hành...</p>
       </div>
     );
   }
 
   if (errorMsg || !metrics) {
     return (
-      <div className="surface-card rounded-xl p-10 text-center space-y-4">
-        <div className="w-11 h-11 rounded-lg bg-[#BE123C]/15 border border-[#F28B9C]/35 flex items-center justify-center mx-auto">
-          <AlertOctagon className="w-5 h-5 text-[#F28B9C]" strokeWidth={1.75} />
-        </div>
+      <div className="surface-card rounded-lg p-8 text-center space-y-4 max-w-lg mx-auto">
+        <AlertOctagon className="w-7 h-7 text-risk-high mx-auto" strokeWidth={1.75} />
         <div className="space-y-1">
-          <h1 className="text-lg font-bold text-[#F1F5F9]">Không thể tải bảng điều hành rủi ro</h1>
-          <p className="text-sm text-[#F28B9C]">{errorMsg || "Không thể tải dữ liệu chỉ số từ máy chủ."}</p>
+          <h1 className="text-base font-bold text-text-primary">Không thể tải bảng điều hành rủi ro</h1>
+          <p className="text-sm text-risk-high">{errorMsg || "Không thể tải dữ liệu chỉ số từ máy chủ."}</p>
         </div>
         <button
           type="button"
           onClick={() => loadMetrics(false)}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#0E7490] hover:bg-[#155E75] text-white text-xs font-semibold transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-accent hover:bg-accent-hover text-white text-xs font-semibold transition-colors cursor-pointer"
         >
           <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} /> Thử tải lại
         </button>
@@ -134,18 +127,14 @@ export default function ManagerDashboardPage() {
   const fpOk = metrics.fp_rate <= 8.0;
 
   return (
-    <div className="space-y-6 min-w-0">
-      <div className="surface-card rounded-xl p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-5 min-w-0">
-        <div className="flex items-center gap-3.5 min-w-0">
-          <div className="w-11 h-11 rounded-lg bg-[#182233] border border-[#243247] flex items-center justify-center shrink-0">
-            <BarChart3 className="w-5 h-5 text-[#60B6DF]" strokeWidth={1.75} />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-xl sm:text-2xl font-bold text-[#F1F5F9]">Bảng điều hành rủi ro</h1>
-            <p className="text-xs sm:text-sm text-[#94A3B8] mt-0.5 tabular-nums">
-              Thống kê 14 ngày gần nhất: tỷ lệ gian lận, hiệu suất rà soát ({metrics.total_transactions.toLocaleString("vi-VN")} giao dịch)
-            </p>
-          </div>
+    <div className="space-y-5 min-w-0">
+      <div className="border-b border-border-default pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div className="space-y-1 min-w-0">
+          <h1 className="text-xl font-bold text-text-primary">Bảng điều hành rủi ro</h1>
+          <p className="text-xs text-text-muted tabular-nums">
+            Thống kê 14 ngày gần nhất ·{" "}
+            <strong className="font-mono text-text-primary">{metrics.total_transactions.toLocaleString("vi-VN")}</strong> giao dịch đã chấm điểm
+          </p>
         </div>
 
         {canExportCsv && (
@@ -153,55 +142,45 @@ export default function ManagerDashboardPage() {
             type="button"
             onClick={handleExportCSV}
             disabled={exporting}
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#0E7490] hover:bg-[#155E75] text-white rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer w-fit"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-accent hover:bg-accent-hover text-white rounded-md text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer w-fit"
           >
-            <Download className="w-4 h-4" strokeWidth={1.75} />
+            <Download className="w-3.5 h-3.5" strokeWidth={1.75} />
             {exporting ? "Đang xuất CSV..." : "Xuất báo cáo CSV"}
           </button>
         )}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-        <div className="surface-card rounded-xl p-6 space-y-2 min-w-0">
-          <div className="flex items-center justify-between gap-2 text-[#94A3B8] text-xs font-semibold">
-            <span>Tỷ lệ gian lận tổng thể</span>
-            <AlertOctagon className="w-4 h-4 text-[#60B6DF] shrink-0" strokeWidth={1.75} />
-          </div>
-          <div className="text-3xl font-bold font-sans tabular-nums text-[#F1F5F9]">
+      <div className="surface-card rounded-lg grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-border-default">
+        <div className="p-5 space-y-1.5 min-w-0">
+          <div className="text-xs font-semibold text-text-muted">Tỷ lệ gian lận tổng thể</div>
+          <div className="text-3xl font-bold font-sans tabular-nums text-text-primary">
             {formatViNumber(metrics.fraud_rate, 2)}%
           </div>
-          <div className={`text-xs flex items-center gap-1.5 font-semibold tabular-nums ${fraudOk ? "text-[#4ADE9E]" : "text-[#F3C669]"}`}>
-            <TrendingUp className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+          <div className={`text-xs font-medium tabular-nums ${fraudOk ? "text-risk-low" : "text-risk-medium"}`}>
             {fraudOk ? "Đạt mục tiêu (≤ 2,0%)" : "Cao hơn mục tiêu (≤ 2,0%)"}
           </div>
         </div>
 
-        <div className="surface-card rounded-xl p-6 space-y-2 min-w-0">
-          <div className="flex items-center justify-between gap-2 text-[#94A3B8] text-xs font-semibold">
-            <span className="flex items-center gap-1.5">
-              <span>Tỷ lệ cảnh báo sai (FPR)</span>
-              <TermTooltip text={TERM_TOOLTIPS.fpr} label="Giải thích tỷ lệ cảnh báo sai FPR" align="left" />
-            </span>
-            <Activity className={`w-4 h-4 shrink-0 ${fpOk ? "text-[#60B6DF]" : "text-[#F3C669]"}`} strokeWidth={1.75} />
+        <div className="p-5 space-y-1.5 min-w-0">
+          <div className="text-xs font-semibold text-text-muted flex items-center gap-1.5">
+            <span>Tỷ lệ cảnh báo sai (FPR)</span>
+            <TermTooltip text={TERM_TOOLTIPS.fpr} label="Giải thích tỷ lệ cảnh báo sai FPR" align="left" />
           </div>
-          <div className={`text-3xl font-bold font-sans tabular-nums ${fpOk ? "text-[#F1F5F9]" : "text-[#F3C669]"}`}>
+          <div className={`text-3xl font-bold font-sans tabular-nums ${fpOk ? "text-text-primary" : "text-risk-medium"}`}>
             {formatViNumber(metrics.fp_rate, 2)}%
           </div>
-          <div className={`text-xs font-semibold tabular-nums ${fpOk ? "text-[#4ADE9E]" : "text-[#F3C669]"}`}>
+          <div className={`text-xs font-medium tabular-nums ${fpOk ? "text-risk-low" : "text-risk-medium"}`}>
             {fpOk ? "Đạt mục tiêu (≤ 8,0%)" : "Cao hơn mục tiêu (≤ 8,0%)"}
           </div>
         </div>
 
-        <div className="surface-card rounded-xl p-6 space-y-2 min-w-0">
-          <div className="flex items-center justify-between gap-2 text-[#94A3B8] text-xs font-semibold">
-            <span>Vụ việc đã rà soát hôm nay</span>
-            <CheckSquare className="w-4 h-4 text-[#4ADE9E] shrink-0" strokeWidth={1.75} />
-          </div>
-          <div className="text-3xl font-bold text-[#F1F5F9] font-sans tabular-nums">
+        <div className="p-5 space-y-1.5 min-w-0">
+          <div className="text-xs font-semibold text-text-muted">Vụ việc đã rà soát hôm nay</div>
+          <div className="text-3xl font-bold font-sans tabular-nums text-text-primary">
             {metrics.cases_reviewed_today.toLocaleString("vi-VN")}
           </div>
-          <div className="text-xs text-[#94A3B8] font-medium tabular-nums">
-            Tổng vụ việc cần rà soát: {metrics.total_cases.toLocaleString("vi-VN")} • Mục tiêu xử lý: ≤ 5 phút/vụ việc
+          <div className="text-xs text-text-muted tabular-nums">
+            Tổng vụ việc cần rà soát: <strong className="font-mono text-text-secondary">{metrics.total_cases.toLocaleString("vi-VN")}</strong> · Mục tiêu ≤ 5 phút/vụ
           </div>
         </div>
       </div>

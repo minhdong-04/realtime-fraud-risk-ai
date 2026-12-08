@@ -4,8 +4,7 @@ import React, { useState } from "react";
 import { BusinessRule } from "@/types/fraud.types";
 import { createBusinessRule, deleteBusinessRule, updateBusinessRule } from "@/lib/api";
 import { useNotification } from "@/components/NotificationProvider";
-import { TermTooltip } from "@/components/TermTooltip";
-import { Plus, Sliders, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 
 interface Props {
   rules: BusinessRule[];
@@ -25,11 +24,9 @@ const RULE_FIELDS = [
 ];
 
 const FIELD_MAP = Object.fromEntries(RULE_FIELDS.map((f) => [f.value, f.label]));
-const RULES_TOOLTIP =
-  "Định nghĩa ngưỡng cảnh báo chạy song song với mô hình AI mà không cần sửa mã nguồn. Mọi thay đổi đều ghi vào nhật ký kiểm toán.";
 
 /**
- * Bảng quản trị quy tắc rủi ro động (thêm, bật/tắt, xóa trực tiếp trên giao diện).
+ * Bảng quản trị quy tắc rủi ro động (thêm, bật/tắt, xóa trực tiếp trên luồng chấm điểm).
  */
 export function DynamicRulesPanel({ rules, canEdit, onRefresh }: Props) {
   const { showNotification } = useNotification();
@@ -92,79 +89,114 @@ export function DynamicRulesPanel({ rules, canEdit, onRefresh }: Props) {
     }
   };
 
+  const inputClass =
+    "px-2.5 py-1.5 rounded-md bg-surface border border-border-strong text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none";
+
   return (
-    <div className="surface-card rounded-xl">
-      <div className="p-6 border-b border-[#243247] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+    <section aria-label="Quy tắc rủi ro động" className="surface-card rounded-lg overflow-hidden">
+      <div className="px-5 py-4 border-b border-border-default flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
-          <h2 className="text-base font-bold text-[#F1F5F9] flex items-center gap-2">
-            <Sliders className="w-4 h-4 text-[#60B6DF]" strokeWidth={1.75} />
-            <span>Quy tắc rủi ro động</span>
-            <TermTooltip text={RULES_TOOLTIP} label="Giải thích quy tắc rủi ro động" align="left" />
-          </h2>
-          <p className="text-xs text-[#94A3B8] mt-0.5">
-            Cấu hình luật nghiệp vụ trực tiếp không cần sửa mã nguồn • Đang bật {rules.filter((r) => r.enabled).length}/{rules.length} quy tắc
+          <h2 className="text-sm font-bold text-text-primary">Quy tắc rủi ro động</h2>
+          <p className="text-xs text-text-muted mt-0.5 tabular-nums">
+            Áp dụng song song với mô hình AI và ghi nhật ký kiểm toán · Đang bật{" "}
+            <strong className="font-mono text-text-primary">
+              {rules.filter((r) => r.enabled).length}/{rules.length}
+            </strong>{" "}
+            quy tắc
           </p>
         </div>
       </div>
 
       {canEdit && (
-        <form onSubmit={handleAdd} className="p-5 border-b border-[#243247] bg-[#182233]/40 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 text-xs">
+        <form
+          onSubmit={handleAdd}
+          className="px-5 py-3.5 border-b border-border-default bg-inset/50 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 text-xs"
+        >
           <input
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Tên quy tắc (VD: Cảnh báo giao dịch > 25 triệu)"
+            placeholder="Tên quy tắc (VD: Giao dịch > 25 triệu)"
             required
             minLength={3}
-            className="lg:col-span-2 px-3 py-2 rounded-lg bg-[#121A27] border border-[#5B7192] text-[#F1F5F9] placeholder-[#94A3B8] focus:border-[#60B6DF] focus:outline-none"
+            className={`lg:col-span-2 ${inputClass}`}
           />
-          <select value={field} onChange={(e) => setField(e.target.value)} aria-label="Trường kiểm tra" className="px-3 py-2 rounded-lg bg-[#121A27] border border-[#5B7192] text-[#F1F5F9]">
+          <select value={field} onChange={(e) => setField(e.target.value)} aria-label="Trường kiểm tra" className={inputClass}>
             {RULE_FIELDS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
           </select>
           <div className="flex gap-2">
-            <select value={operator} onChange={(e) => setOperator(e.target.value)} aria-label="Điều kiện so sánh" className="w-20 px-2 py-2 rounded-lg bg-[#121A27] border border-[#5B7192] text-[#F1F5F9] font-mono">
+            <select value={operator} onChange={(e) => setOperator(e.target.value)} aria-label="Điều kiện so sánh" className={`w-16 font-mono ${inputClass}`}>
               {[">", ">=", "<", "<=", "=="].map((op) => <option key={op} value={op}>{op}</option>)}
             </select>
-            <input type="number" step="any" value={threshold} onChange={(e) => setThreshold(e.target.value)} aria-label="Ngưỡng áp dụng" required className="flex-1 min-w-0 px-3 py-2 rounded-lg bg-[#121A27] border border-[#5B7192] text-[#F1F5F9] font-mono tabular-nums" />
+            <input
+              type="number"
+              step="any"
+              value={threshold}
+              onChange={(e) => setThreshold(e.target.value)}
+              aria-label="Ngưỡng áp dụng"
+              required
+              className={`flex-1 min-w-0 font-mono tabular-nums ${inputClass}`}
+            />
           </div>
           <div className="flex gap-2">
-            <select value={action} onChange={(e) => setAction(e.target.value as "FORCE_HIGH" | "ADD_SCORE")} aria-label="Hành động" className="flex-1 min-w-0 px-2.5 py-2 rounded-lg bg-[#121A27] border border-[#5B7192] text-[#F1F5F9]">
+            <select
+              value={action}
+              onChange={(e) => setAction(e.target.value as "FORCE_HIGH" | "ADD_SCORE")}
+              aria-label="Hành động"
+              className={`flex-1 min-w-0 ${inputClass}`}
+            >
               <option value="FORCE_HIGH">Nâng rủi ro cao</option>
               <option value="ADD_SCORE">Cộng điểm rủi ro</option>
             </select>
             {action === "ADD_SCORE" && (
-              <input type="number" min={-50} max={50} step={1} required value={scoreDelta} onChange={(e) => setScoreDelta(e.target.value)} aria-label="Điểm cộng" className="w-16 px-2 py-2 rounded-lg bg-[#121A27] border border-[#5B7192] text-[#F1F5F9] font-mono tabular-nums" />
+              <input
+                type="number"
+                min={-50}
+                max={50}
+                step={1}
+                required
+                value={scoreDelta}
+                onChange={(e) => setScoreDelta(e.target.value)}
+                aria-label="Điểm cộng"
+                className={`w-16 font-mono tabular-nums ${inputClass}`}
+              />
             )}
           </div>
           <button
             type="submit"
             disabled={busyId === "create"}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0E7490] hover:bg-[#155E75] text-white font-semibold whitespace-nowrap transition-colors disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md bg-accent hover:bg-accent-hover text-white font-semibold whitespace-nowrap transition-colors disabled:opacity-50 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" strokeWidth={1.75} /> Thêm quy tắc
           </button>
         </form>
       )}
 
-      <div className="divide-y divide-[#243247] text-xs">
+      <div className="divide-y divide-border-default text-xs">
         {rules.length === 0 ? (
-          <div className="p-8 text-center text-[#94A3B8]">Chưa có quy tắc rủi ro động nào.</div>
+          <div className="p-6 text-center text-text-muted">Chưa có quy tắc rủi ro động nào.</div>
         ) : (
+          /* { loop-1: kết xuất từng quy tắc rủi ro động } */
           rules.map((rule) => (
-            <div key={rule.id} className="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#1E2B40]/50 transition-colors">
-              <div className="space-y-1 min-w-0">
-                <div className="font-semibold text-[#F1F5F9] flex flex-wrap items-center gap-2">
+            <div key={rule.id} className="px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-hover/60 transition-colors">
+              <div className="space-y-0.5 min-w-0">
+                <div className="font-semibold text-text-primary flex flex-wrap items-center gap-2">
                   <span>{rule.name}</span>
-                  <span className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border whitespace-nowrap ${
-                    rule.action === "FORCE_HIGH"
-                      ? "bg-[#BE123C]/15 text-[#F28B9C] border-[#F28B9C]/35"
-                      : "bg-[#F3C669]/15 text-[#F3C669] border-[#F3C669]/35"
-                  }`}>
+                  <span
+                    className={`px-2 py-0.5 rounded text-[11px] font-semibold border whitespace-nowrap ${
+                      rule.action === "FORCE_HIGH"
+                        ? "bg-risk-high-soft text-risk-high border-risk-high-border"
+                        : "bg-risk-medium-soft text-risk-medium border-risk-medium-border"
+                    }`}
+                  >
                     {rule.action === "FORCE_HIGH" ? "Nâng lên rủi ro cao" : `Cộng ${rule.score_delta >= 0 ? "+" : ""}${rule.score_delta} điểm`}
                   </span>
                 </div>
-                <div className="text-[#94A3B8] font-mono tabular-nums">
-                  {FIELD_MAP[rule.field] || rule.field} ({rule.field}) <strong className="text-[#CBD5E1]">{rule.operator} {rule.threshold.toLocaleString("vi-VN")}</strong>
+                <div className="text-text-muted font-mono tabular-nums text-[11px]">
+                  {FIELD_MAP[rule.field] || rule.field} ({rule.field}){" "}
+                  <strong className="text-text-secondary">
+                    {rule.operator} {rule.threshold.toLocaleString("vi-VN")}
+                  </strong>
                 </div>
               </div>
               <div className="flex items-center gap-2 shrink-0">
@@ -172,10 +204,10 @@ export function DynamicRulesPanel({ rules, canEdit, onRefresh }: Props) {
                   type="button"
                   disabled={!canEdit || busyId === rule.id}
                   onClick={() => handleToggle(rule)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold border whitespace-nowrap transition-colors disabled:opacity-50 cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-md text-xs font-semibold border whitespace-nowrap transition-colors disabled:opacity-50 cursor-pointer ${
                     rule.enabled
-                      ? "bg-[#047857]/20 text-[#4ADE9E] border-[#4ADE9E]/40"
-                      : "bg-[#182233] text-[#94A3B8] border-[#243247]"
+                      ? "bg-accent-soft text-accent-text border-accent-border"
+                      : "bg-inset text-text-muted border-border-default"
                   }`}
                 >
                   {rule.enabled ? "Đang bật" : "Đang tắt"}
@@ -186,7 +218,7 @@ export function DynamicRulesPanel({ rules, canEdit, onRefresh }: Props) {
                     disabled={busyId === rule.id}
                     onClick={() => handleDelete(rule)}
                     aria-label={`Xóa quy tắc ${rule.name}`}
-                    className="p-1.5 rounded-lg bg-[#182233] hover:bg-[#BE123C]/20 text-[#94A3B8] hover:text-[#F28B9C] border border-[#243247] transition-colors disabled:opacity-50 cursor-pointer"
+                    className="p-1.5 rounded-md hover:bg-risk-high-soft text-text-muted hover:text-risk-high border border-border-default transition-colors disabled:opacity-50 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
                   </button>
@@ -196,6 +228,6 @@ export function DynamicRulesPanel({ rules, canEdit, onRefresh }: Props) {
           ))
         )}
       </div>
-    </div>
+    </section>
   );
 }

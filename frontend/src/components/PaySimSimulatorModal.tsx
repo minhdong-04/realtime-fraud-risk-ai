@@ -6,9 +6,7 @@ import { simulatePaySimTransactions } from "@/lib/api";
 import { useNotification } from "@/components/NotificationProvider";
 import { formatRiskLevel, formatVnd } from "@/lib/terminology";
 import { RiskLevel } from "@/types/fraud.types";
-import {
-  Zap, X, Play, RefreshCw, CheckCircle2, AlertTriangle, ShieldCheck
-} from "lucide-react";
+import { X, Play, RefreshCw, CheckCircle2, AlertTriangle, ShieldCheck } from "lucide-react";
 
 interface PaySimSimulatorModalProps {
   isOpen: boolean;
@@ -35,13 +33,7 @@ interface PaySimResponse {
 }
 
 /**
- * {
- *   func   : PaySimSimulatorModal
- *   desc   : Modal ban dong giao dich PaySim, cham diem AI va kiem thu do chinh xac so voi Ground Truth
- *   input  : isOpen (boolean), onClose (function), onSuccess (function)
- *   output : JSX.Element
- *   loop   : 1 loop — duyet danh sach ket qua giao dich vua ban
- * }
+ * Hộp thoại mô phỏng dòng giao dịch PaySim, chấm điểm thời gian thực và đối chiếu nhãn gốc.
  */
 export function PaySimSimulatorModal({ isOpen, onClose, onSuccess }: PaySimSimulatorModalProps) {
   const [count, setCount] = useState<number>(5);
@@ -76,7 +68,11 @@ export function PaySimSimulatorModal({ isOpen, onClose, onSuccess }: PaySimSimul
       setResults(items);
       setAccuracy(hasValidAccuracy ? data.accuracy_percentage! : null);
       setCorrectCount(data.correct_count ?? items.length);
-      showNotification("success", "Hoàn tất mô phỏng PaySim", `Đã tạo ${data.processed_count} giao dịch. Độ chính xác mô hình: ${accuracyLabel}.`);
+      showNotification(
+        "success",
+        "Hoàn tất mô phỏng PaySim",
+        `Đã tạo ${data.processed_count} giao dịch. Độ chính xác mô hình: ${accuracyLabel}.`
+      );
       if (onSuccess) onSuccess();
     } catch (err: unknown) {
       showNotification("error", "Lỗi mô phỏng", err instanceof Error ? err.message : "Không thể tải dữ liệu PaySim.");
@@ -87,7 +83,8 @@ export function PaySimSimulatorModal({ isOpen, onClose, onSuccess }: PaySimSimul
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0B111B]/80"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      style={{ backgroundColor: "var(--overlay-bg)" }}
       onClick={(e) => { if (e.target === e.currentTarget && !loading) onClose(); }}
       suppressHydrationWarning
     >
@@ -95,36 +92,33 @@ export function PaySimSimulatorModal({ isOpen, onClose, onSuccess }: PaySimSimul
         role="dialog"
         aria-modal="true"
         aria-labelledby="paysim-modal-title"
-        className="relative w-full max-w-2xl bg-[#121A27] border border-[#334764] rounded-xl p-6 sm:p-7 shadow-[0_12px_28px_-6px_rgba(0,0,0,0.55)] space-y-5 overflow-hidden max-h-[90vh] flex flex-col"
+        className="relative w-full max-w-2xl bg-surface border border-border-strong rounded-lg p-6 shadow-modal space-y-5 overflow-hidden max-h-[90vh] flex flex-col"
       >
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#243247] pb-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-[#182233] border border-[#243247] flex items-center justify-center">
-              <Zap className="w-5 h-5 text-[#60B6DF]" strokeWidth={1.75} />
-            </div>
-            <div>
-              <h2 id="paysim-modal-title" className="text-lg font-bold text-[#F1F5F9]">Mô phỏng và kiểm thử PaySim</h2>
-              <p className="text-xs text-[#94A3B8]">Tạo giao dịch mẫu từ tập PaySim (2,77 triệu giao dịch) và đối chiếu nhãn thực tế</p>
-            </div>
+        <div className="flex items-start justify-between gap-4 border-b border-border-default pb-4">
+          <div>
+            <h2 id="paysim-modal-title" className="text-base font-bold text-text-primary">
+              Mô phỏng và kiểm thử PaySim
+            </h2>
+            <p className="text-xs text-text-muted mt-0.5">
+              Tạo giao dịch mẫu từ tập PaySim (2,77 triệu giao dịch) và đối chiếu nhãn thực tế
+            </p>
           </div>
           <button
             type="button"
             onClick={() => { if (!loading) onClose(); }}
             disabled={loading}
             aria-label="Đóng hộp thoại"
-            className="p-2 rounded-lg bg-[#182233] hover:bg-[#1E2B40] border border-[#5B7192] text-[#94A3B8] hover:text-[#F1F5F9] transition-colors cursor-pointer disabled:opacity-50"
+            className="p-1.5 rounded-md hover:bg-hover text-text-muted hover:text-text-primary transition-colors cursor-pointer disabled:opacity-50"
           >
             <X className="w-4 h-4" strokeWidth={1.75} />
           </button>
         </div>
 
-        {/* Controls */}
         <div className="space-y-4 text-xs">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <span className="block font-semibold text-[#CBD5E1]">Số lượng giao dịch mô phỏng:</span>
-              <div className="flex gap-2">
+            <div className="space-y-1.5">
+              <span className="block font-semibold text-text-secondary">Số lượng giao dịch mô phỏng</span>
+              <div className="flex gap-1.5">
                 {[1, 5, 10, 20].map((num) => (
                   <button
                     key={num}
@@ -132,30 +126,30 @@ export function PaySimSimulatorModal({ isOpen, onClose, onSuccess }: PaySimSimul
                     disabled={loading}
                     aria-pressed={count === num}
                     onClick={() => setCount(num)}
-                    className={`flex-1 py-2 rounded-lg font-semibold tabular-nums border transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                    className={`flex-1 py-1.5 rounded-md font-semibold font-mono tabular-nums border transition-colors cursor-pointer disabled:opacity-50 ${
                       count === num
-                        ? "bg-[#0E7490] border-[#60B6DF]/50 text-white"
-                        : "bg-[#182233] border-[#5B7192] text-[#CBD5E1] hover:bg-[#1E2B40] hover:text-[#F1F5F9]"
+                        ? "bg-accent border-accent text-white"
+                        : "bg-inset border-border-default text-text-secondary hover:bg-hover hover:text-text-primary"
                     }`}
                   >
-                    {num} GD
+                    {num}
                   </button>
                 ))}
               </div>
             </div>
 
-            <div className="space-y-2">
-              <span className="block font-semibold text-[#CBD5E1]">Chế độ mẫu dữ liệu PaySim:</span>
-              <div className="flex gap-2">
+            <div className="space-y-1.5">
+              <span className="block font-semibold text-text-secondary">Chế độ mẫu dữ liệu</span>
+              <div className="flex gap-1.5">
                 <button
                   type="button"
                   disabled={loading}
                   aria-pressed={!fraudOnly}
                   onClick={() => setFraudOnly(false)}
-                  className={`flex-1 py-2 rounded-lg font-semibold border transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                  className={`flex-1 py-1.5 rounded-md font-semibold border transition-colors cursor-pointer disabled:opacity-50 ${
                     !fraudOnly
-                      ? "bg-[#4338CA] border-[#A5B4FC]/40 text-white"
-                      : "bg-[#182233] border-[#5B7192] text-[#CBD5E1] hover:bg-[#1E2B40] hover:text-[#F1F5F9]"
+                      ? "bg-accent border-accent text-white"
+                      : "bg-inset border-border-default text-text-secondary hover:bg-hover hover:text-text-primary"
                   }`}
                 >
                   Ngẫu nhiên
@@ -165,10 +159,10 @@ export function PaySimSimulatorModal({ isOpen, onClose, onSuccess }: PaySimSimul
                   disabled={loading}
                   aria-pressed={fraudOnly}
                   onClick={() => setFraudOnly(true)}
-                  className={`flex-1 py-2 rounded-lg font-semibold border transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                  className={`flex-1 py-1.5 rounded-md font-semibold border transition-colors cursor-pointer disabled:opacity-50 ${
                     fraudOnly
-                      ? "bg-[#BE123C] border-[#F28B9C]/40 text-white"
-                      : "bg-[#182233] border-[#5B7192] text-[#CBD5E1] hover:bg-[#1E2B40] hover:text-[#F1F5F9]"
+                      ? "bg-risk-high-fill border-risk-high-fill text-white"
+                      : "bg-inset border-border-default text-text-secondary hover:bg-hover hover:text-text-primary"
                   }`}
                 >
                   Chỉ gian lận
@@ -181,83 +175,72 @@ export function PaySimSimulatorModal({ isOpen, onClose, onSuccess }: PaySimSimul
             type="button"
             onClick={handleSimulate}
             disabled={loading}
-            className="w-full py-3 rounded-lg bg-[#0E7490] hover:bg-[#155E75] text-white font-semibold text-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+            className="w-full py-2.5 rounded-md bg-accent hover:bg-accent-hover text-white font-semibold text-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
           >
             {loading ? (
-              <><RefreshCw className="w-4 h-4 animate-spin" strokeWidth={1.75} /> Đang chạy mô phỏng PaySim và chấm điểm AI...</>
+              <><RefreshCw className="w-3.5 h-3.5 animate-spin" strokeWidth={1.75} /> Đang chạy mô phỏng PaySim...</>
             ) : (
-              <><Play className="w-4 h-4" strokeWidth={1.75} /> Chạy mô phỏng {count} giao dịch PaySim</>
+              <><Play className="w-3.5 h-3.5" strokeWidth={1.75} /> Chạy mô phỏng {count} giao dịch PaySim</>
             )}
           </button>
         </div>
 
-        {/* Results Stream Area */}
         {results.length > 0 && (
           <div className="space-y-3 overflow-y-auto flex-1 pr-1">
-            <div className="p-3.5 rounded-xl bg-[#047857]/15 border border-[#4ADE9E]/35 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <ShieldCheck className="w-5 h-5 text-[#4ADE9E]" strokeWidth={1.75} />
-                <div>
-                  <div className="text-xs font-bold text-[#F1F5F9]">Độ chính xác mô hình trong đợt kiểm thử này:</div>
-                  <div className="text-[11px] text-[#CBD5E1] tabular-nums">
-                    Dự đoán đúng <strong className="text-[#4ADE9E]">{correctCount}/{results.length}</strong> giao dịch PaySim
-                  </div>
-                </div>
+            <div className="px-3.5 py-2.5 rounded-md bg-risk-low-soft border border-risk-low-border flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-risk-low shrink-0" strokeWidth={1.75} />
+                <span className="text-xs text-text-primary">
+                  Dự đoán đúng <strong className="font-mono tabular-nums text-risk-low">{correctCount}/{results.length}</strong> giao dịch PaySim
+                </span>
               </div>
-              <div className="text-lg font-bold text-[#4ADE9E] tabular-nums">
+              <span className="text-sm font-bold font-mono text-risk-low tabular-nums">
                 {typeof accuracy === "number" ? `${accuracy}%` : "N/A"}
-              </div>
+              </span>
             </div>
 
-            <div className="space-y-2">
-              {/* { loop-1: duyet danh sach ket qua } */}
+            <div className="border border-border-default rounded-md divide-y divide-border-default">
+              {/* { loop-1: kết xuất danh sách kết quả đối chiếu PaySim } */}
               {results.map((item, idx) => {
                 const riskClass =
                   item.risk_level === "HIGH"
-                    ? "bg-[#BE123C]/20 text-[#F28B9C] border-[#F28B9C]/40"
+                    ? "bg-risk-high-soft text-risk-high border-risk-high-border"
                     : item.risk_level === "MEDIUM"
-                    ? "bg-[#F3C669]/15 text-[#F3C669] border-[#F3C669]/40"
-                    : "bg-[#047857]/20 text-[#4ADE9E] border-[#4ADE9E]/40";
+                    ? "bg-risk-medium-soft text-risk-medium border-risk-medium-border"
+                    : "bg-risk-low-soft text-risk-low border-risk-low-border";
                 return (
-                  <div key={item.transaction_id || idx} className="p-3.5 rounded-lg bg-[#182233] border border-[#243247] space-y-2 text-xs">
+                  <div key={item.transaction_id || idx} className="px-3.5 py-2.5 space-y-1.5 text-xs">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
-                        <strong className="text-[#F1F5F9] font-mono tabular-nums truncate">{item.transaction_id}</strong>
-                        <span className="px-2 py-0.5 rounded-md bg-[#121A27] border border-[#243247] text-[11px] text-[#CBD5E1]">
+                        <strong className="text-text-primary font-mono tabular-nums truncate">{item.transaction_id}</strong>
+                        <span className="px-1.5 py-0.5 rounded bg-inset text-[11px] font-medium text-text-secondary">
                           {item.channel}
                         </span>
                       </div>
-                      <span className="text-[#60B6DF] font-semibold tabular-nums shrink-0">
+                      <span className="text-text-primary font-mono font-semibold tabular-nums shrink-0">
                         {formatVnd(item.amount || 0)}
                       </span>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#243247]">
-                      <div className="flex items-center gap-1.5 text-[11px]">
-                        <span className="text-[#94A3B8]">Nhãn gốc:</span>
-                        <strong className={item.is_fraud_label === 1 ? "text-[#F28B9C]" : "text-[#4ADE9E]"}>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <span className="text-text-muted">
+                        Nhãn gốc:{" "}
+                        <strong className={item.is_fraud_label === 1 ? "text-risk-high" : "text-risk-low"}>
                           {item.ground_truth}
                         </strong>
-                      </div>
-
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-[#94A3B8] text-[11px]">AI dự đoán:</span>
-                        <span className={`px-2 py-0.5 rounded-md text-[11px] font-semibold tabular-nums border ${riskClass}`}>
-                          {formatRiskLevel(String(item.risk_level))} · {item.risk_score}
+                      </span>
+                      <span className={`px-2 py-0.5 rounded font-semibold tabular-nums border ${riskClass}`}>
+                        {formatRiskLevel(String(item.risk_level))} · {item.risk_score}
+                      </span>
+                      {item.is_correct ? (
+                        <span className="text-risk-low font-semibold inline-flex items-center gap-1">
+                          <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={1.75} /> Đúng
                         </span>
-                      </div>
-
-                      <div className="text-[11px]">
-                        {item.is_correct ? (
-                          <span className="text-[#4ADE9E] font-semibold flex items-center gap-1">
-                            <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={1.75} /> Đúng
-                          </span>
-                        ) : (
-                          <span className="text-[#F28B9C] font-semibold flex items-center gap-1">
-                            <AlertTriangle className="w-3.5 h-3.5" strokeWidth={1.75} /> Lệch
-                          </span>
-                        )}
-                      </div>
+                      ) : (
+                        <span className="text-risk-high font-semibold inline-flex items-center gap-1">
+                          <AlertTriangle className="w-3.5 h-3.5" strokeWidth={1.75} /> Lệch
+                        </span>
+                      )}
                     </div>
                   </div>
                 );

@@ -16,20 +16,19 @@ import {
   Pie,
   Cell,
 } from "recharts";
-import { Calendar } from "lucide-react";
 
 const DONUT_COLORS: Record<string, string> = {
-  HIGH: "#F28B9C",
-  MEDIUM: "#F3C669",
-  LOW: "#4ADE9E",
+  HIGH: "var(--risk-high-fill)",
+  MEDIUM: "var(--risk-medium-fill)",
+  LOW: "var(--risk-low-fill)",
 };
 
 const TOOLTIP_STYLE: React.CSSProperties = {
-  backgroundColor: "#121A27",
-  border: "1px solid #243247",
-  borderRadius: "8px",
-  boxShadow: "0 12px 28px -6px rgba(0, 0, 0, 0.55)",
-  color: "#F1F5F9",
+  backgroundColor: "var(--surface)",
+  border: "1px solid var(--border-strong)",
+  borderRadius: "6px",
+  boxShadow: "var(--shadow-modal)",
+  color: "var(--text)",
 };
 
 const formatShortDate = (iso: string): string => {
@@ -50,7 +49,7 @@ interface Props {
 const MIN_DAILY_SAMPLE = 10;
 
 /**
- * Hai biểu đồ phân tích của bảng điều hành: xu hướng 14 ngày (%) có lọc mẫu nhỏ và phân bố mức rủi ro theo giao dịch.
+ * Hai biểu đồ phân tích của bảng điều hành: xu hướng 14 ngày (%) và phân bố mức rủi ro giao dịch.
  */
 export function ManagerAnalyticsCharts({ trend, riskDistribution }: Props) {
   const totalDist = riskDistribution.reduce((sum, item) => sum + item.count, 0);
@@ -64,29 +63,44 @@ export function ManagerAnalyticsCharts({ trend, riskDistribution }: Props) {
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-      <div className="lg:col-span-2 surface-card rounded-xl p-6 space-y-4 min-w-0">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#243247] pb-3">
-          <h2 className="text-sm font-bold text-[#F1F5F9] flex items-center gap-2">
-            <Calendar className="w-4 h-4 text-[#60B6DF] shrink-0" strokeWidth={1.75} />
+      <section aria-label="Xu hướng 14 ngày" className="lg:col-span-2 surface-card rounded-lg p-5 space-y-4 min-w-0">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border-default pb-3">
+          <h2 className="text-sm font-bold text-text-primary">
             Xu hướng 14 ngày: tỷ lệ gian lận và cảnh báo sai FPR (%)
           </h2>
-          <span className="text-[11px] text-[#94A3B8] tabular-nums">Ẩn ngày có n &lt; {MIN_DAILY_SAMPLE} giao dịch</span>
+          <span className="text-[11px] text-text-muted tabular-nums">
+            Ẩn ngày có n &lt; {MIN_DAILY_SAMPLE} giao dịch
+          </span>
         </div>
+
         {!hasAnyValidDay ? (
-          <div className="h-64 flex items-center justify-center rounded-lg bg-[#182233] border border-[#243247] text-xs text-[#94A3B8]">
+          <div className="h-64 flex items-center justify-center rounded-md bg-inset text-xs text-text-muted">
             Chưa đủ mẫu giao dịch theo ngày (cần n ≥ {MIN_DAILY_SAMPLE}/ngày) để vẽ xu hướng 14 ngày.
           </div>
         ) : (
-          <div className="h-64 w-full min-w-0 overflow-hidden pt-2">
+          <div className="h-64 w-full min-w-0 overflow-hidden pt-1">
             <ResponsiveContainer width="100%" height="100%" minWidth={0}>
               <LineChart data={chartTrend}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#243247" />
-                <XAxis dataKey="date" stroke="#94A3B8" fontSize={11} tickLine={false} axisLine={{ stroke: "#243247" }} tickFormatter={formatShortDate} />
-                <YAxis stroke="#94A3B8" fontSize={11} tickLine={false} axisLine={{ stroke: "#243247" }} tickFormatter={(v) => `${formatViNumber(Number(v), 1)}%`} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
+                <XAxis
+                  dataKey="date"
+                  stroke="var(--chart-axis)"
+                  fontSize={11}
+                  tickLine={false}
+                  axisLine={{ stroke: "var(--chart-grid)" }}
+                  tickFormatter={formatShortDate}
+                />
+                <YAxis
+                  stroke="var(--chart-axis)"
+                  fontSize={11}
+                  tickLine={false}
+                  axisLine={{ stroke: "var(--chart-grid)" }}
+                  tickFormatter={(v) => `${formatViNumber(Number(v), 1)}%`}
+                />
                 <Tooltip
                   contentStyle={TOOLTIP_STYLE}
-                  itemStyle={{ color: "#F1F5F9", fontWeight: 600, fontSize: "12px" }}
-                  labelStyle={{ color: "#60B6DF", fontWeight: 600, fontSize: "12px" }}
+                  itemStyle={{ color: "var(--text)", fontWeight: 600, fontSize: "12px" }}
+                  labelStyle={{ color: "var(--accent-text)", fontWeight: 600, fontSize: "12px" }}
                   labelFormatter={(label: unknown) => {
                     const key = String(label ?? "");
                     const n = volumeByDate.get(key) ?? 0;
@@ -94,27 +108,46 @@ export function ManagerAnalyticsCharts({ trend, riskDistribution }: Props) {
                   }}
                   formatter={(val: unknown, name: unknown) => [`${formatViNumber(Number(val ?? 0), 2)}%`, String(name)]}
                 />
-                <Legend wrapperStyle={{ fontSize: "12px", paddingTop: "8px" }} />
-                <Line type="monotone" dataKey="fraud_rate" connectNulls={false} stroke="#F28B9C" strokeWidth={2.5} dot={{ r: 3.5, fill: "#F28B9C" }} name="Tỷ lệ gian lận (%)" />
-                <Line type="monotone" dataKey="fp_rate" connectNulls={false} stroke="#60B6DF" strokeWidth={2.5} dot={{ r: 3.5, fill: "#60B6DF" }} name="Tỷ lệ cảnh báo sai FPR (%)" />
+                <Legend wrapperStyle={{ fontSize: "12px", paddingTop: "8px", color: "var(--text-secondary)" }} />
+                <Line
+                  type="monotone"
+                  dataKey="fraud_rate"
+                  connectNulls={false}
+                  stroke="var(--shap-pos)"
+                  strokeWidth={2.25}
+                  dot={{ r: 3, fill: "var(--shap-pos)" }}
+                  name="Tỷ lệ gian lận (%)"
+                />
+                <Line
+                  type="monotone"
+                  dataKey="fp_rate"
+                  connectNulls={false}
+                  stroke="var(--accent)"
+                  strokeWidth={2.25}
+                  dot={{ r: 3, fill: "var(--accent)" }}
+                  name="Tỷ lệ cảnh báo sai FPR (%)"
+                />
               </LineChart>
             </ResponsiveContainer>
           </div>
         )}
-      </div>
+      </section>
 
-      <div className="surface-card rounded-xl p-6 space-y-4 min-w-0">
-        <div className="border-b border-[#243247] pb-3">
-          <h2 className="text-sm font-bold text-[#F1F5F9]">Phân bố mức rủi ro giao dịch (%)</h2>
-          <p className="text-[11px] text-[#94A3B8] mt-0.5 tabular-nums">Tổng {totalDist.toLocaleString("vi-VN")} giao dịch đã chấm điểm</p>
+      <section aria-label="Phân bố mức rủi ro" className="surface-card rounded-lg p-5 space-y-4 min-w-0">
+        <div className="border-b border-border-default pb-3">
+          <h2 className="text-sm font-bold text-text-primary">Phân bố mức rủi ro giao dịch</h2>
+          <p className="text-[11px] text-text-muted mt-0.5 tabular-nums">
+            Tổng {totalDist.toLocaleString("vi-VN")} giao dịch đã chấm điểm
+          </p>
         </div>
+
         {riskDistribution.length === 0 ? (
-          <div className="h-48 flex items-center justify-center rounded-lg bg-[#182233] border border-[#243247] text-xs text-[#94A3B8]">
+          <div className="h-48 flex items-center justify-center rounded-md bg-inset text-xs text-text-muted">
             Chưa có dữ liệu phân bố rủi ro.
           </div>
         ) : (
           <>
-            <div className="h-52 w-full min-w-0 overflow-hidden flex items-center justify-center">
+            <div className="h-48 w-full min-w-0 overflow-hidden flex items-center justify-center">
               <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                 <PieChart>
                   <Pie
@@ -125,19 +158,24 @@ export function ManagerAnalyticsCharts({ trend, riskDistribution }: Props) {
                     cy="50%"
                     innerRadius={42}
                     outerRadius={66}
-                    paddingAngle={4}
+                    paddingAngle={3}
                     label={({ percent }) => (percent && percent >= 0.05 ? `${formatViNumber(percent * 100, 1)}%` : "")}
-                    labelLine={{ stroke: "#5B7192" }}
+                    labelLine={{ stroke: "var(--border-strong)" }}
                   >
-                    {/* { loop-1: to mau tung lat cat theo bang mau ngu nghia } */}
+                    {/* { loop-1: tô màu từng lát cắt theo mức rủi ro } */}
                     {riskDistribution.map((entry, index) => (
-                      <Cell key={`cell-${entry.level}-${index}`} fill={DONUT_COLORS[entry.level] || entry.color} stroke="#121A27" strokeWidth={2} />
+                      <Cell
+                        key={`cell-${entry.level}-${index}`}
+                        fill={DONUT_COLORS[entry.level] || entry.color}
+                        stroke="var(--surface)"
+                        strokeWidth={2}
+                      />
                     ))}
                   </Pie>
                   <Tooltip
                     contentStyle={TOOLTIP_STYLE}
-                    itemStyle={{ color: "#F1F5F9", fontWeight: 600, fontSize: "12px" }}
-                    labelStyle={{ color: "#60B6DF", fontWeight: 600, fontSize: "12px" }}
+                    itemStyle={{ color: "var(--text)", fontWeight: 600, fontSize: "12px" }}
+                    labelStyle={{ color: "var(--accent-text)", fontWeight: 600, fontSize: "12px" }}
                     formatter={(val: unknown, name: unknown) => {
                       const n = Number(val ?? 0);
                       const pct = totalDist > 0 ? formatViNumber((n / totalDist) * 100, 1) : "0";
@@ -147,19 +185,23 @@ export function ManagerAnalyticsCharts({ trend, riskDistribution }: Props) {
                 </PieChart>
               </ResponsiveContainer>
             </div>
-            <div className="space-y-2 text-xs">
-              {/* { loop-2: hien thi chu giai so luong va ty le % vu viec theo tung muc rui ro } */}
+
+            <div className="divide-y divide-border-default border-t border-border-default text-xs">
+              {/* { loop-2: chú giải số lượng và tỷ lệ % theo mức rủi ro } */}
               {riskDistribution.map((item) => {
                 const pct = totalDist > 0 ? (item.count / totalDist) * 100 : 0;
                 return (
-                  <div key={item.level} className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#182233] border border-[#243247] min-w-0">
-                    <span className="flex items-center gap-2 text-[#CBD5E1] font-semibold">
-                      <span className="w-2 h-2 rounded-full" style={{ backgroundColor: DONUT_COLORS[item.level] || item.color }} />
+                  <div key={item.level} className="flex items-center justify-between gap-2 py-2 min-w-0">
+                    <span className="flex items-center gap-2 text-text-secondary font-medium">
+                      <span
+                        className="w-2.5 h-2.5 rounded-sm shrink-0"
+                        style={{ backgroundColor: DONUT_COLORS[item.level] || item.color }}
+                      />
                       {formatRiskLevel(item.level)}
                     </span>
-                    <span className="font-sans font-bold text-[#F1F5F9] tabular-nums">
-                      {item.count.toLocaleString("vi-VN")} giao dịch{" "}
-                      <span className="text-[#94A3B8] font-semibold">({formatViNumber(pct, 1)}%)</span>
+                    <span className="font-mono font-semibold text-text-primary tabular-nums text-right">
+                      {item.count.toLocaleString("vi-VN")}{" "}
+                      <span className="text-text-muted font-normal">({formatViNumber(pct, 1)}%)</span>
                     </span>
                   </div>
                 );
@@ -167,7 +209,7 @@ export function ManagerAnalyticsCharts({ trend, riskDistribution }: Props) {
             </div>
           </>
         )}
-      </div>
+      </section>
     </div>
   );
 }

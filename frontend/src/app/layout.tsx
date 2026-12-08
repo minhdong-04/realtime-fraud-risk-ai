@@ -1,33 +1,30 @@
 import "@/lib/suppress-hydration";
 import "./globals.css";
-import { Be_Vietnam_Pro, JetBrains_Mono } from "next/font/google";
+import { Source_Sans_3, Source_Code_Pro } from "next/font/google";
 import { Navbar } from "@/components/Navbar";
 import { NotificationProvider } from "@/components/NotificationProvider";
 import { AuthProvider } from "@/components/AuthProvider";
+import { ThemeProvider } from "@/components/ThemeProvider";
 import { ClientOnly } from "@/components/ClientOnly";
 
-const beVietnamPro = Be_Vietnam_Pro({
+const sourceSans = Source_Sans_3({
   subsets: ["vietnamese", "latin"],
   weight: ["400", "500", "600", "700"],
   variable: "--font-sans",
   display: "swap",
 });
 
-const jetbrainsMono = JetBrains_Mono({
+const sourceCodePro = Source_Code_Pro({
   subsets: ["vietnamese", "latin"],
   weight: ["400", "500", "600", "700"],
   variable: "--font-mono",
   display: "swap",
 });
 
+const THEME_INIT_SCRIPT = `(function(){try{if(localStorage.getItem("sentinel_theme")==="dark"){document.documentElement.classList.add("dark");}}catch(e){}})();`;
+
 /**
- * {
- *   func   : RootLayout
- *   desc   : Khung giao dien goc bao boc toan bo he thong, tai font Be Vietnam Pro va JetBrains Mono qua next/font
- *   input  : children (React.ReactNode)
- *   output : JSX.Element
- *   loop   : 0 loops
- * }
+ * Khung giao diện gốc tải Source Sans 3 + Source Code Pro và khởi tạo chế độ Sáng mặc định (kèm chuyển đổi Tối trung tính).
  */
 export default function RootLayout({
   children,
@@ -37,7 +34,7 @@ export default function RootLayout({
   return (
     <html
       lang="vi"
-      className={`dark ${beVietnamPro.variable} ${jetbrainsMono.variable}`}
+      className={`${sourceSans.variable} ${sourceCodePro.variable}`}
       suppressHydrationWarning
     >
       <head>
@@ -46,32 +43,35 @@ export default function RootLayout({
           name="description"
           content="Nền tảng phát hiện gian lận và đánh giá rủi ro giao dịch thời gian thực với AI giải thích được (SHAP)"
         />
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body
-        className="min-h-screen bg-[#0B111B] text-[#F1F5F9] antialiased selection:bg-[#0E7490] selection:text-[#F1F5F9] relative overflow-x-hidden font-sans"
+        className="min-h-screen bg-bg text-text-primary antialiased relative overflow-x-hidden font-sans"
         suppressHydrationWarning
       >
         <ClientOnly>
-          <AuthProvider>
-            <NotificationProvider>
-              <div className="relative z-10" suppressHydrationWarning>
-                <a
-                  href="#main-content"
-                  className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-[#0E7490] focus:text-white focus:text-sm focus:font-semibold"
-                >
-                  Bỏ qua đến nội dung chính
-                </a>
-                <Navbar />
-                <main
-                  id="main-content"
-                  className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8"
-                  suppressHydrationWarning
-                >
-                  {children}
-                </main>
-              </div>
-            </NotificationProvider>
-          </AuthProvider>
+          <ThemeProvider>
+            <AuthProvider>
+              <NotificationProvider>
+                <div className="relative z-10" suppressHydrationWarning>
+                  <a
+                    href="#main-content"
+                    className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2 focus:rounded-md focus:bg-accent focus:text-white focus:text-sm focus:font-semibold"
+                  >
+                    Bỏ qua đến nội dung chính
+                  </a>
+                  <Navbar />
+                  <main
+                    id="main-content"
+                    className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-7"
+                    suppressHydrationWarning
+                  >
+                    {children}
+                  </main>
+                </div>
+              </NotificationProvider>
+            </AuthProvider>
+          </ThemeProvider>
         </ClientOnly>
       </body>
     </html>

@@ -29,7 +29,7 @@ import { DynamicRulesPanel } from "@/components/DynamicRulesPanel";
 import { PromoteConfirmModal } from "@/components/PromoteConfirmModal";
 import { useNotification } from "@/components/NotificationProvider";
 import { useAuth } from "@/components/AuthProvider";
-import { Cpu, Eye, Radio } from "lucide-react";
+import { Eye } from "lucide-react";
 
 /**
  * Trang quản lý mô hình: theo dõi PSI/P95/Shadow, học lại từ phản hồi, đối sánh phiên bản và quy tắc rủi ro động.
@@ -78,7 +78,9 @@ export default function MLEngineerPage() {
       if (fRes.status === "fulfilled") setFeedback(fRes.value);
       if (rRes.status === "fulfilled") setRules(rRes.value);
       const failedCount = [dRes, lRes, sRes, fRes, rRes].filter((r) => r.status === "rejected").length;
-      setTelemetryError(failedCount > 0 ? `Có ${failedCount} nguồn dữ liệu MLOps tạm thời không phản hồi; chỉ số hiển thị có thể chưa đầy đủ.` : null);
+      setTelemetryError(
+        failedCount > 0 ? `Có ${failedCount} nguồn dữ liệu MLOps tạm thời không phản hồi; chỉ số hiển thị có thể chưa đầy đủ.` : null
+      );
     } finally {
       setLoading(false);
     }
@@ -126,7 +128,11 @@ export default function MLEngineerPage() {
     setRetraining(true);
     try {
       const res = await retrainModelFromFeedback();
-      showNotification("success", "Đã tạo phiên bản ứng viên mới", `${res.version} (PR-AUC ${res.pr_auc}, ${res.labels_used} nhãn phản hồi) đang bật Shadow.`);
+      showNotification(
+        "success",
+        "Đã tạo phiên bản ứng viên mới",
+        `${res.version} (PR-AUC ${res.pr_auc}, ${res.labels_used} nhãn phản hồi) đang bật Shadow.`
+      );
       await loadAll();
     } catch (err: unknown) {
       showNotification("error", "Huấn luyện lại thất bại", err instanceof Error ? err.message : "Không thể huấn luyện từ nhãn phản hồi.");
@@ -136,41 +142,33 @@ export default function MLEngineerPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {!isMLEngineer && (
-        <div className="px-4 py-3 rounded-xl bg-[#4338CA]/15 border border-[#A5B4FC]/35 flex flex-wrap items-center justify-between gap-2 text-xs text-[#F1F5F9]">
-          <span className="flex items-center gap-2 font-semibold">
-            <Eye className="w-4 h-4 text-[#A5B4FC]" strokeWidth={1.75} />
-            Chế độ chỉ xem — Vai trò {user?.role}. Chỉ kỹ sư MLOps mới có quyền thay đổi mô hình vận hành, Shadow hoặc khôi phục.
+        <div className="px-4 py-2.5 rounded-md bg-accent-soft border border-accent-border flex flex-wrap items-center justify-between gap-2 text-xs text-text-primary">
+          <span className="flex items-center gap-2 font-medium">
+            <Eye className="w-4 h-4 text-accent-text shrink-0" strokeWidth={1.75} />
+            Chế độ chỉ xem — Vai trò {user?.role}. Chỉ kỹ sư MLOps mới có quyền thay đổi mô hình vận hành, Shadow hoặc kích hoạt bản mới.
           </span>
-          <span className="px-2.5 py-0.5 rounded-md bg-[#4338CA]/30 border border-[#A5B4FC]/40 text-[#A5B4FC] font-mono font-semibold">
-            Chỉ xem
-          </span>
+          <span className="font-mono font-semibold text-accent-text">Chỉ xem</span>
         </div>
       )}
 
-      <div className="surface-card rounded-xl p-6 sm:p-7 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-        <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-lg bg-[#182233] border border-[#243247] flex items-center justify-center shrink-0">
-            <Cpu className="w-5 h-5 text-[#60B6DF]" strokeWidth={1.75} />
-          </div>
-          <div>
-            <h1 className="text-xl sm:text-2xl font-bold text-[#F1F5F9]">Quản lý mô hình</h1>
-            <p className="text-xs sm:text-sm text-[#94A3B8] mt-0.5">
-              Theo dõi dịch chuyển dữ liệu (PSI), độ trễ API, chạy thử Shadow và kích hoạt phiên bản mô hình có kiểm toán
-            </p>
-          </div>
+      <div className="border-b border-border-default pb-4 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-xl font-bold text-text-primary">Quản lý mô hình</h1>
+          <p className="text-xs text-text-muted">
+            Theo dõi dịch chuyển dữ liệu (PSI), độ trễ API, chạy thử Shadow và kích hoạt phiên bản có kiểm toán
+          </p>
         </div>
-        <div className="flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#182233] border border-[#243247] text-xs font-mono tabular-nums text-[#CBD5E1] w-fit">
-          <Radio className="w-4 h-4 text-[#60B6DF]" strokeWidth={1.75} />
-          <span>Champion: {shadow?.champion_version || "v1.0.0"}</span>
-          <span aria-hidden="true" className="text-[#94A3B8]">|</span>
-          <span>Shadow: {shadow?.shadow_version || "Tắt"}</span>
+        <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-surface border border-border-default text-xs font-mono tabular-nums text-text-secondary w-fit">
+          <span>Champion: <strong className="text-text-primary">{shadow?.champion_version || "v1.0.0"}</strong></span>
+          <span aria-hidden="true" className="text-border-strong">|</span>
+          <span>Shadow: <strong className="text-accent-text">{shadow?.shadow_version || "Tắt"}</strong></span>
         </div>
       </div>
 
       {telemetryError && (
-        <div role="alert" className="px-4 py-3 rounded-xl bg-[#BE123C]/15 border border-[#F28B9C]/40 text-xs text-[#F28B9C] font-medium">
+        <div role="alert" className="px-4 py-2.5 rounded-md bg-risk-high-soft border border-risk-high-border text-xs text-risk-high font-medium">
           {telemetryError}
         </div>
       )}

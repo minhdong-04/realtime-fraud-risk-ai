@@ -4,28 +4,20 @@ import React from "react";
 import { ShapFeature } from "@/types/fraud.types";
 import { formatFeatureLabel, formatViNumber, TERM_TOOLTIPS } from "@/lib/terminology";
 import { TermTooltip } from "@/components/TermTooltip";
-import { Info } from "lucide-react";
 
 interface ShapChartProps {
   features: ShapFeature[];
 }
 
 /**
- * {
- *   func   : ShapChart
- *   desc   : Bieu do SHAP 2 tang thong tin (ten nghiep vu + ma ky thuat) kem tooltip giai thich
- *   input  : features (ShapFeature[])
- *   output : JSX.Element
- *   loop   : 1 loop — anh xa cac yeu to anh huong thanh thanh bieu do
- * }
+ * Biểu đồ phân rã SHAP hai chiều quanh trục 0 (trái: giảm rủi ro màu xanh, phải: tăng rủi ro màu hồng).
  */
 export const ShapChart: React.FC<ShapChartProps> = ({ features }) => {
   if (!features || features.length === 0) {
     return (
-      <div className="p-8 text-center text-[#94A3B8] text-sm bg-[#121A27] rounded-xl border border-[#243247]">
-        <Info className="w-5 h-5 text-[#60B6DF] mx-auto mb-2" strokeWidth={1.75} />
+      <section aria-label="Giải thích SHAP" className="surface-card rounded-lg p-6 text-center text-text-muted text-sm">
         Chưa có dữ liệu giải thích SHAP cho giao dịch này.
-      </div>
+      </section>
     );
   }
 
@@ -33,67 +25,94 @@ export const ShapChart: React.FC<ShapChartProps> = ({ features }) => {
   const maxAbsShap = Math.max(...sorted.map((f) => Math.abs(f.shapValue)), 0.01);
 
   return (
-    <div className="bg-[#121A27] rounded-xl p-6 border border-[#243247] space-y-5 shadow-[0_1px_2px_rgba(0,0,0,0.3)]">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-[#243247] pb-4 gap-3">
+    <section aria-label="Giải thích điểm rủi ro SHAP" className="surface-card rounded-lg overflow-hidden">
+      <div className="px-5 py-4 border-b border-border-default flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h3 className="text-sm font-bold text-[#F1F5F9] flex items-center gap-1.5">
-            <span>10 yếu tố ảnh hưởng nhất đến điểm rủi ro</span>
-            <TermTooltip text={TERM_TOOLTIPS.shap} label="Giải thích SHAP" align="left" />
-          </h3>
-          <p className="text-xs text-[#94A3B8] mt-1 flex items-center gap-1.5">
-            <span>Giải thích bằng SHAP (TreeExplainer)</span>
-            <TermTooltip text={TERM_TOOLTIPS.treeExplainer} label="Giải thích TreeExplainer" align="left" />
+          <h2 className="text-base font-bold text-text-primary flex items-center gap-1.5">
+            <span>Phân rã yếu tố ảnh hưởng (SHAP · TreeExplainer)</span>
+            <TermTooltip text={TERM_TOOLTIPS.shap} label="Giải thích phương pháp SHAP" align="left" />
+          </h2>
+          <p className="text-xs text-text-muted mt-0.5">
+            10 đặc trưng tác động mạnh nhất đến log-odds rủi ro của giao dịch, sắp theo biên độ tuyệt đối
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-4 text-xs text-[#CBD5E1]">
+        <div className="flex items-center gap-4 text-xs text-text-secondary shrink-0">
           <span className="inline-flex items-center gap-1.5 font-medium">
-            <span className="w-2.5 h-2.5 rounded-sm bg-[#F28B9C]" aria-hidden="true" />
-            Làm tăng rủi ro
+            <span className="w-2.5 h-2.5 rounded-sm bg-shap-neg" aria-hidden="true" />
+            Giảm rủi ro
           </span>
           <span className="inline-flex items-center gap-1.5 font-medium">
-            <span className="w-2.5 h-2.5 rounded-sm bg-[#60B6DF]" aria-hidden="true" />
-            Làm giảm rủi ro
+            <span className="w-2.5 h-2.5 rounded-sm bg-shap-pos" aria-hidden="true" />
+            Tăng rủi ro
           </span>
         </div>
       </div>
 
-      <div className="space-y-3.5">
-        {/* { loop-1: hien thi tung thanh do thi luc SHAP } */}
+      <div className="px-5 py-2 bg-inset/70 border-b border-border-default hidden sm:grid grid-cols-12 gap-3 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+        <div className="col-span-5">Đặc trưng &amp; giá trị quan sát</div>
+        <div className="col-span-5 grid grid-cols-2 text-center">
+          <span className="text-right pr-2">← Giảm</span>
+          <span className="text-left pl-2">Tăng →</span>
+        </div>
+        <div className="col-span-2 text-right">Đóng góp</div>
+      </div>
+
+      <div className="divide-y divide-border-default">
+        {/* { loop-1: kết xuất từng thanh phân kỳ hai chiều quanh trục 0 } */}
         {sorted.map((item, idx) => {
           const isIncrease = item.shapValue >= 0;
-          const barWidthPercent = Math.min(100, Math.round((Math.abs(item.shapValue) / maxAbsShap) * 100));
+          const halfPct = Math.min(100, Math.max(6, Math.round((Math.abs(item.shapValue) / maxAbsShap) * 100)));
           const displayLabel = formatFeatureLabel(item.featureName, item.label);
 
           return (
-            <div key={idx} className="group flex flex-col gap-1.5 text-xs">
-              <div className="flex items-center justify-between gap-3">
-                <span className="font-medium text-[#CBD5E1] group-hover:text-[#F1F5F9] transition-colors flex flex-wrap items-center gap-1.5">
-                  <span>{displayLabel}</span>
-                  {item.featureName === "amount_log" && (
-                    <TermTooltip text={TERM_TOOLTIPS.logScale} label="Giải thích thang log" align="left" />
-                  )}
-                  <span className="text-[#94A3B8] font-mono tabular-nums text-[11px]">
-                    ({item.featureName} = <strong className="text-[#CBD5E1]">{formatViNumber(item.featureValue, 2)}</strong>)
-                  </span>
-                </span>
-                <span className={`font-mono tabular-nums font-bold text-xs shrink-0 ${isIncrease ? "text-[#F28B9C]" : "text-[#60B6DF]"}`}>
-                  {isIncrease ? "+" : ""}{formatViNumber(item.shapValue, 4, 4)}
-                </span>
+            <div
+              key={`${item.featureName}-${idx}`}
+              className="px-5 py-2.5 grid grid-cols-1 sm:grid-cols-12 sm:items-center gap-2 sm:gap-3 hover:bg-hover/60 transition-colors"
+            >
+              <div className="sm:col-span-5 min-w-0">
+                <div className="text-[13px] font-semibold text-text-primary leading-snug truncate" title={displayLabel}>
+                  {displayLabel}
+                </div>
+                <div className="text-[11px] font-mono tabular-nums text-text-muted truncate">
+                  {item.featureName} = <span className="text-text-secondary font-medium">{formatViNumber(item.featureValue, 2)}</span>
+                </div>
               </div>
 
-              <div className="w-full bg-[#182233] h-2.5 rounded-md overflow-hidden border border-[#243247]">
-                <div
-                  className={`h-full transition-all duration-300 ${
-                    isIncrease ? "bg-[#F28B9C]" : "bg-[#60B6DF]"
+              <div className="sm:col-span-5 flex items-center" aria-hidden="true">
+                <div className="w-1/2 flex justify-end pr-0.5">
+                  {!isIncrease && (
+                    <div
+                      className="h-3.5 rounded-l-sm bg-shap-neg transition-all duration-200"
+                      style={{ width: `${halfPct}%` }}
+                    />
+                  )}
+                </div>
+                <div className="w-px h-6 bg-border-strong shrink-0" />
+                <div className="w-1/2 flex justify-start pl-0.5">
+                  {isIncrease && (
+                    <div
+                      className="h-3.5 rounded-r-sm bg-shap-pos transition-all duration-200"
+                      style={{ width: `${halfPct}%` }}
+                    />
+                  )}
+                </div>
+              </div>
+
+              <div className="sm:col-span-2 flex sm:justify-end">
+                <span
+                  className={`font-mono tabular-nums text-xs font-bold ${
+                    isIncrease ? "text-shap-pos-text" : "text-shap-neg-text"
                   }`}
-                  style={{ width: `${Math.max(6, barWidthPercent)}%` }}
-                />
+                >
+                  {isIncrease ? "+" : ""}
+                  {formatViNumber(item.shapValue, 4, 4)}
+                </span>
               </div>
             </div>
           );
         })}
       </div>
-    </div>
+    </section>
   );
 };

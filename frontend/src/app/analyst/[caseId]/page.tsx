@@ -10,28 +10,25 @@ import { RiskBadge } from "@/components/RiskBadge";
 import { ShapChart } from "@/components/ShapChart";
 import { EntityNetworkPanel } from "@/components/EntityNetworkPanel";
 import { AccountHistoryCard } from "@/components/AccountHistoryCard";
-import { TermTooltip } from "@/components/TermTooltip";
-import { formatCaseStatus, formatDateTimeShort, formatVnd, TERM_TOOLTIPS } from "@/lib/terminology";
+import { formatCaseStatus, formatDateTimeShort, formatVnd } from "@/lib/terminology";
 import { useNotification } from "@/components/NotificationProvider";
 import { useAuth } from "@/components/AuthProvider";
-import {
-  ArrowLeft, ShieldCheck, AlertTriangle, CheckCircle2, HelpCircle, Send, User, Lock, Eye, RefreshCw,
-} from "lucide-react";
+import { ArrowLeft, AlertTriangle, CheckCircle2, HelpCircle, Send, Lock, Eye, RefreshCw } from "lucide-react";
 
-const DECISION_OPTIONS: Array<{ value: AnalystDecision; label: string; icon: React.ComponentType<{ className?: string; strokeWidth?: number }>; activeStyle: string; iconColor: string }> = [
-  { value: "CONFIRMED_FRAUD", label: "Xác nhận gian lận", icon: AlertTriangle, activeStyle: "bg-[#BE123C]/20 border-[#F28B9C] text-[#F1F5F9]", iconColor: "text-[#F28B9C]" },
-  { value: "LEGITIMATE", label: "Giao dịch hợp lệ", icon: CheckCircle2, activeStyle: "bg-[#047857]/20 border-[#4ADE9E] text-[#F1F5F9]", iconColor: "text-[#4ADE9E]" },
-  { value: "NEED_MORE_INFO", label: "Chuyển cấp cao hơn", icon: HelpCircle, activeStyle: "bg-[#F3C669]/15 border-[#F3C669] text-[#F1F5F9]", iconColor: "text-[#F3C669]" },
+const DECISION_OPTIONS: Array<{
+  value: AnalystDecision;
+  label: string;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+  activeStyle: string;
+  iconColor: string;
+}> = [
+  { value: "CONFIRMED_FRAUD", label: "Xác nhận gian lận", icon: AlertTriangle, activeStyle: "bg-risk-high-soft border-risk-high-border text-text-primary", iconColor: "text-risk-high" },
+  { value: "LEGITIMATE", label: "Giao dịch hợp lệ", icon: CheckCircle2, activeStyle: "bg-risk-low-soft border-risk-low-border text-text-primary", iconColor: "text-risk-low" },
+  { value: "NEED_MORE_INFO", label: "Chuyển cấp cao hơn", icon: HelpCircle, activeStyle: "bg-accent-soft border-accent-border text-text-primary", iconColor: "text-accent-text" },
 ];
 
 /**
- * {
- *   func   : CaseDetailPage
- *   desc   : Trang chi tiet ca gian lan, giai thich SHAP, lich su giao dich va phe duyet HITL
- *   input  : None
- *   output : JSX.Element
- *   loop   : 1 loop — danh sach 3 lua chon quyet dinh tham dinh
- * }
+ * Trang rà soát chi tiết vụ việc: nổi bật phân rã SHAP, đồ thị liên kết thực thể và khung quyết định HITL.
  */
 export default function CaseDetailPage() {
   const params = useParams();
@@ -94,26 +91,26 @@ export default function CaseDetailPage() {
 
   if (loading) {
     return (
-      <div role="status" className="surface-card rounded-xl p-12 text-center space-y-3">
-        <RefreshCw className="w-6 h-6 animate-spin text-[#60B6DF] mx-auto" strokeWidth={1.75} />
-        <p className="text-sm font-medium text-[#CBD5E1]">Đang tải thông tin vụ việc rủi ro...</p>
+      <div role="status" className="surface-card rounded-lg p-12 text-center space-y-2.5">
+        <RefreshCw className="w-5 h-5 animate-spin text-accent-text mx-auto" strokeWidth={1.75} />
+        <p className="text-sm font-medium text-text-secondary">Đang tải thông tin vụ việc rủi ro...</p>
       </div>
     );
   }
 
   if (!fraudCase) {
     return (
-      <div className="surface-card rounded-xl p-10 text-center space-y-4 max-w-lg mx-auto">
-        <AlertTriangle className="w-8 h-8 text-[#F28B9C] mx-auto" strokeWidth={1.75} />
+      <div className="surface-card rounded-lg p-8 text-center space-y-4 max-w-lg mx-auto">
+        <AlertTriangle className="w-7 h-7 text-risk-high mx-auto" strokeWidth={1.75} />
         <div className="space-y-1">
-          <h1 className="text-lg font-bold text-[#F1F5F9]">Không thể mở vụ việc rủi ro</h1>
-          <p className="text-sm text-[#94A3B8]">{loadError || "Không tìm thấy vụ việc tương ứng."}</p>
+          <h1 className="text-base font-bold text-text-primary">Không thể mở vụ việc rủi ro</h1>
+          <p className="text-sm text-text-muted">{loadError || "Không tìm thấy vụ việc tương ứng."}</p>
         </div>
-        <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-          <button type="button" onClick={loadCase} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0E7490] hover:bg-[#155E75] text-white text-xs font-semibold transition-colors cursor-pointer">
+        <div className="flex flex-wrap items-center justify-center gap-2.5">
+          <button type="button" onClick={loadCase} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-accent hover:bg-accent-hover text-white text-xs font-semibold transition-colors cursor-pointer">
             <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.75} /> Thử lại
           </button>
-          <Link href="/analyst" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#182233] hover:bg-[#1E2B40] border border-[#5B7192] text-[#F1F5F9] text-xs font-semibold transition-colors">
+          <Link href="/analyst" className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-surface hover:bg-hover border border-border-strong text-text-primary text-xs font-semibold transition-colors">
             <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.75} /> Quay lại hàng đợi
           </Link>
         </div>
@@ -125,65 +122,58 @@ export default function CaseDetailPage() {
   const txnId = fraudCase.transactionId || fraudCase.transaction_id || "TXN-AUTO";
   const rLevel = fraudCase.riskLevel || fraudCase.risk_level || "HIGH";
   const rScore = fraudCase.riskScore ?? fraudCase.risk_score ?? 85;
-  const createdStr = fraudCase.createdAt || fraudCase.created_at;
-  const validTime = formatDateTimeShort(createdStr);
+  const validTime = formatDateTimeShort(fraudCase.createdAt || fraudCase.created_at);
   const amount = Number(txn?.amount ?? 0);
   const currency = txn?.currency || "VND";
   const channel = txn?.channel || "MOBILE";
 
   return (
-    <div className="space-y-6" suppressHydrationWarning>
+    <div className="space-y-5" suppressHydrationWarning>
       {!isAnalyst && (
-        <div className="p-4 rounded-xl bg-[#4338CA]/15 border border-[#A5B4FC]/40 flex flex-wrap items-center justify-between gap-3 text-xs text-[#CBD5E1]">
-          <span className="flex items-center gap-2 font-semibold text-[#F1F5F9]">
-            <Eye className="w-4 h-4 text-[#A5B4FC]" strokeWidth={1.75} />
+        <div className="px-4 py-2.5 rounded-md bg-accent-soft border border-accent-border flex flex-wrap items-center justify-between gap-2 text-xs text-text-primary">
+          <span className="flex items-center gap-2 font-medium">
+            <Eye className="w-4 h-4 text-accent-text shrink-0" strokeWidth={1.75} />
             Chế độ chỉ xem — Vai trò hiện tại: {user?.role || "Chưa đăng nhập"}. Chỉ chuyên viên rà soát mới có quyền phê duyệt.
           </span>
-          <span className="px-2.5 py-1 rounded-md bg-[#4338CA]/30 text-[#A5B4FC] border border-[#A5B4FC]/40 font-mono font-semibold">Chỉ xem</span>
+          <span className="font-mono font-semibold text-accent-text">Chỉ xem</span>
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-4 surface-card p-6 rounded-xl">
-        <Link href="/analyst" aria-label="Quay lại hàng đợi rà soát" className="p-2.5 rounded-lg bg-[#182233] hover:bg-[#1E2B40] border border-[#5B7192] text-[#CBD5E1] hover:text-[#F1F5F9] transition-colors">
-          <ArrowLeft className="w-4 h-4" strokeWidth={1.75} />
+      <div className="border-b border-border-default pb-4 space-y-2">
+        <Link href="/analyst" className="inline-flex items-center gap-1 text-xs font-semibold text-text-muted hover:text-text-primary transition-colors">
+          <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.75} /> Quay lại hàng đợi rà soát
         </Link>
-        <div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-lg sm:text-xl font-bold text-[#F1F5F9] tabular-nums">
+            <h1 className="text-xl font-bold text-text-primary tabular-nums">
               Vụ việc cần rà soát · <span className="font-mono">{txnId}</span>
             </h1>
             <RiskBadge level={rLevel} score={rScore} />
-            <TermTooltip text={TERM_TOOLTIPS.riskScore} label="Giải thích điểm rủi ro" align="left" />
           </div>
-          <p className="text-xs text-[#94A3B8] mt-1 tabular-nums" suppressHydrationWarning>
-            Tạo lúc {validTime} • Kênh: <span className="text-[#CBD5E1] font-semibold">{channel}</span>
+          <p className="text-xs text-text-muted font-mono tabular-nums" suppressHydrationWarning>
+            {validTime} · Kênh {channel}
           </p>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 space-y-6">
-          <div className="surface-card p-6 rounded-xl space-y-4">
-            <h2 className="text-sm font-bold text-[#F1F5F9] border-b border-[#243247] pb-3 flex items-center gap-2">
-              <User className="w-4 h-4 text-[#60B6DF]" strokeWidth={1.75} /> Chi tiết giao dịch
-            </h2>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
-              <div>
-                <span className="text-[#94A3B8] block mb-1">Số tiền</span>
-                <span className="font-bold text-[#60B6DF] font-sans tabular-nums text-sm" suppressHydrationWarning>{formatVnd(amount, currency)}</span>
-              </div>
-              <div>
-                <span className="text-[#94A3B8] block mb-1">Tài khoản nguồn</span>
-                <span className="font-mono tabular-nums text-[#F1F5F9] font-semibold">{txn?.accountId || txn?.account_id || "N/A"}</span>
-              </div>
-              <div>
-                <span className="text-[#94A3B8] block mb-1">Merchant</span>
-                <span className="font-mono tabular-nums text-[#F1F5F9] font-semibold">{txn?.merchantId || txn?.merchant_id || "N/A"}</span>
-              </div>
-              <div>
-                <span className="text-[#94A3B8] block mb-1">Trạng thái</span>
-                <span className="inline-block px-2.5 py-0.5 rounded-md bg-[#0E7490]/20 text-[#60B6DF] border border-[#60B6DF]/35 font-semibold">{formatCaseStatus(fraudCase.status)}</span>
-              </div>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div className="lg:col-span-8 space-y-5">
+          <div className="surface-card rounded-lg grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-border-default">
+            <div className="px-4 py-3">
+              <span className="text-[11px] font-medium text-text-muted block">Số tiền</span>
+              <span className="font-mono font-bold text-text-primary tabular-nums text-sm mt-0.5 block" suppressHydrationWarning>{formatVnd(amount, currency)}</span>
+            </div>
+            <div className="px-4 py-3">
+              <span className="text-[11px] font-medium text-text-muted block">Tài khoản nguồn</span>
+              <span className="font-mono tabular-nums text-xs text-text-primary font-semibold mt-0.5 block truncate">{txn?.accountId || txn?.account_id || "N/A"}</span>
+            </div>
+            <div className="px-4 py-3">
+              <span className="text-[11px] font-medium text-text-muted block">Merchant</span>
+              <span className="font-mono tabular-nums text-xs text-text-primary font-semibold mt-0.5 block truncate">{txn?.merchantId || txn?.merchant_id || "N/A"}</span>
+            </div>
+            <div className="px-4 py-3">
+              <span className="text-[11px] font-medium text-text-muted block">Trạng thái</span>
+              <span className="inline-block mt-0.5 px-2 py-0.5 rounded bg-accent-soft text-accent-text border border-accent-border text-[11px] font-semibold">{formatCaseStatus(fraudCase.status)}</span>
             </div>
           </div>
 
@@ -192,19 +182,17 @@ export default function CaseDetailPage() {
           <AccountHistoryCard history={fraudCase.history || []} />
         </div>
 
-        <div className="surface-card p-6 rounded-xl h-fit space-y-5">
-          <div className="flex items-center gap-2 border-b border-[#243247] pb-3">
-            <ShieldCheck className="w-5 h-5 text-[#60B6DF]" strokeWidth={1.75} />
-            <h2 className="text-base font-bold text-[#F1F5F9]">Quyết định rà soát</h2>
+        <aside className="lg:col-span-4 lg:sticky lg:top-20 surface-card p-5 rounded-lg space-y-4">
+          <div className="border-b border-border-default pb-3">
+            <h2 className="text-sm font-bold text-text-primary">Quyết định rà soát</h2>
+            <p className="text-xs text-text-muted mt-0.5">Nguyên tắc BR-01: quyết định cuối cùng do chuyên viên xác nhận</p>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-5">
+          <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
-              <span id="decision-group-label" className="text-xs font-semibold text-[#94A3B8] block">
-                Chọn kết quả
-              </span>
-              <div role="radiogroup" aria-labelledby="decision-group-label" className="space-y-2.5">
-                {/* { loop-1: danh sach 3 quyet dinh tham dinh } */}
+              <span id="decision-group-label" className="text-xs font-semibold text-text-secondary block">Chọn kết quả</span>
+              <div role="radiogroup" aria-labelledby="decision-group-label" className="space-y-2">
+                {/* { loop-1: danh sách 3 lựa chọn quyết định rà soát } */}
                 {DECISION_OPTIONS.map((opt) => {
                   const Icon = opt.icon;
                   const selected = decision === opt.value;
@@ -216,15 +204,12 @@ export default function CaseDetailPage() {
                       aria-checked={selected}
                       disabled={!isAnalyst || fraudCase.status === "CLOSED"}
                       onClick={() => setDecision(opt.value)}
-                      className={`w-full flex items-center gap-3 p-3.5 rounded-lg border text-xs font-semibold text-left transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed ${
-                        selected ? opt.activeStyle : "bg-[#182233] border-[#5B7192] text-[#CBD5E1] hover:border-[#60B6DF] hover:text-[#F1F5F9]"
+                      className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-md border text-xs font-semibold text-left transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed ${
+                        selected ? opt.activeStyle : "bg-surface border-border-strong text-text-secondary hover:bg-hover hover:text-text-primary"
                       }`}
                     >
                       <Icon className={`w-4 h-4 shrink-0 ${opt.iconColor}`} strokeWidth={1.75} />
                       <span className="flex-1">{opt.label}</span>
-                      {opt.value === "NEED_MORE_INFO" && (
-                        <TermTooltip text={TERM_TOOLTIPS.escalate} label="Giải thích chuyển cấp" align="right" />
-                      )}
                     </button>
                   );
                 })}
@@ -232,9 +217,8 @@ export default function CaseDetailPage() {
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="audit-reason" className="text-xs font-semibold text-[#94A3B8] flex items-center gap-1.5">
-                <span>Lý do quyết định (lưu vào nhật ký kiểm toán) <span className="text-[#F28B9C]">*</span></span>
-                <TermTooltip text={TERM_TOOLTIPS.auditTrail} label="Giải thích nhật ký kiểm toán" align="right" />
+              <label htmlFor="audit-reason" className="text-xs font-semibold text-text-secondary block">
+                Lý do quyết định (lưu vào nhật ký kiểm toán) <span className="text-risk-high">*</span>
               </label>
               <textarea
                 id="audit-reason"
@@ -244,32 +228,36 @@ export default function CaseDetailPage() {
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="Nêu căn cứ quyết định, ví dụ các yếu tố nổi bật trong biểu đồ SHAP..."
-                className="w-full p-3.5 rounded-lg bg-[#182233] border border-[#5B7192] text-[#F1F5F9] placeholder-[#94A3B8] text-xs focus:border-[#60B6DF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60B6DF] disabled:opacity-50 transition-colors"
+                className="w-full p-3 rounded-md bg-surface border border-border-strong text-text-primary placeholder:text-text-muted text-xs focus:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50 transition-colors"
               />
-              <span className="text-[11px] text-[#94A3B8] block text-right tabular-nums">Cần ít nhất 10 ký tự ({reason.trim().length}/10)</span>
+              <span className="text-[11px] text-text-muted block text-right font-mono tabular-nums">
+                Cần ít nhất 10 ký tự ({reason.trim().length}/10)
+              </span>
             </div>
 
             {submitError && (
-              <div role="alert" className="p-3 rounded-lg bg-[#BE123C]/15 border border-[#F28B9C]/40 text-[#F28B9C] text-xs font-semibold">{submitError}</div>
+              <div role="alert" className="p-2.5 rounded-md bg-risk-high-soft border border-risk-high-border text-risk-high text-xs font-semibold">
+                {submitError}
+              </div>
             )}
 
             <button
               type="submit"
               disabled={submitting || !isAnalyst || fraudCase.status === "CLOSED"}
-              className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-lg bg-[#0E7490] hover:bg-[#155E75] text-white font-semibold text-xs transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-md bg-accent hover:bg-accent-hover text-white font-semibold text-xs transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
             >
               {fraudCase.status === "CLOSED" ? (
-                <><Lock className="w-4 h-4" strokeWidth={1.75} /> Vụ việc đã đóng — chỉ xem</>
+                <><Lock className="w-3.5 h-3.5" strokeWidth={1.75} /> Vụ việc đã đóng — chỉ xem</>
               ) : !isAnalyst ? (
-                <><Lock className="w-4 h-4" strokeWidth={1.75} /> Chỉ chuyên viên rà soát mới có quyền phê duyệt</>
+                <><Lock className="w-3.5 h-3.5" strokeWidth={1.75} /> Chỉ chuyên viên rà soát mới có quyền phê duyệt</>
               ) : submitting ? (
                 "Đang lưu..."
               ) : (
-                <><Send className="w-4 h-4" strokeWidth={1.75} /> Lưu quyết định</>
+                <><Send className="w-3.5 h-3.5" strokeWidth={1.75} /> Lưu quyết định</>
               )}
             </button>
           </form>
-        </div>
+        </aside>
       </div>
     </div>
   );

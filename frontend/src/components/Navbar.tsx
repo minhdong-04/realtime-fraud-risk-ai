@@ -5,26 +5,40 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth, DEMO_MODE } from "@/components/AuthProvider";
 import { useNotification } from "@/components/NotificationProvider";
+import { useTheme } from "@/components/ThemeProvider";
 import { PaySimSimulatorModal } from "@/components/PaySimSimulatorModal";
 import { UserRole } from "@/types/fraud.types";
 import {
-  ShieldAlert, BarChart3, Cpu, UserCheck, LogOut, ChevronDown, Key, Shield, Zap
+  ShieldAlert,
+  UserCheck,
+  LogOut,
+  ChevronDown,
+  Zap,
+  Sun,
+  Moon,
 } from "lucide-react";
 
+const NAV_ITEMS = [
+  { label: "Hàng đợi rà soát", href: "/analyst" },
+  { label: "Bảng điều hành", href: "/manager" },
+  { label: "Quản lý mô hình", href: "/ml-engineer" },
+];
+
+const ROLE_OPTIONS: Array<{ role: UserRole; label: string; href: string }> = [
+  { role: "ANALYST", label: "Chuyên viên rà soát", href: "/analyst" },
+  { role: "MANAGER", label: "Quản lý rủi ro", href: "/manager" },
+  { role: "ML_ENGINEER", label: "Kỹ sư MLOps", href: "/ml-engineer" },
+];
+
 /**
- * {
- *   func   : Navbar
- *   desc   : Thanh dieu huong tich hop Auth Context, Nut Ban PaySim va Switcher JWT
- *   input  : None
- *   output : JSX.Element
- *   loop   : 2 loops — duyet cac muc dieu huong & danh sach vai tro
- * }
+ * Thanh điều hướng chính: liên kết 3 phân hệ, nút mô phỏng PaySim, chuyển đổi Sáng/Tối và menu đổi vai trò JWT.
  */
 export const Navbar: React.FC = () => {
   const pathname = usePathname();
   const router = useRouter();
   const { user, quickLogin, logout } = useAuth();
   const { showNotification } = useNotification();
+  const { theme, toggleTheme } = useTheme();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [simulatorOpen, setSimulatorOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -36,9 +50,7 @@ export const Navbar: React.FC = () => {
       }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setDropdownOpen(false);
-      }
+      if (event.key === "Escape") setDropdownOpen(false);
     };
     document.addEventListener("mousedown", handleClickOutside);
     document.addEventListener("keydown", handleKeyDown);
@@ -47,18 +59,6 @@ export const Navbar: React.FC = () => {
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, []);
-
-  const navItems = [
-    { label: "Hàng đợi rà soát", href: "/analyst", icon: ShieldAlert },
-    { label: "Bảng điều hành", href: "/manager", icon: BarChart3 },
-    { label: "Quản lý mô hình", href: "/ml-engineer", icon: Cpu },
-  ];
-
-  const roleOptions: Array<{ role: UserRole; label: string; href: string; color: string; dotColor: string }> = [
-    { role: "ANALYST", label: "Chuyên viên rà soát", href: "/analyst", color: "text-[#60B6DF]", dotColor: "bg-[#60B6DF]" },
-    { role: "MANAGER", label: "Quản lý rủi ro", href: "/manager", color: "text-[#4ADE9E]", dotColor: "bg-[#4ADE9E]" },
-    { role: "ML_ENGINEER", label: "Kỹ sư MLOps", href: "/ml-engineer", color: "text-[#A5B4FC]", dotColor: "bg-[#A5B4FC]" },
-  ];
 
   const handleRoleSwitch = async (role: UserRole, targetHref: string, label: string) => {
     setDropdownOpen(false);
@@ -78,68 +78,78 @@ export const Navbar: React.FC = () => {
 
   if (pathname === "/login") return null;
 
-  const currentRole = roleOptions.find((r) => r.role === user?.role) || roleOptions[0];
+  const currentRole = ROLE_OPTIONS.find((r) => r.role === user?.role) || ROLE_OPTIONS[0];
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-[#243247] bg-[#0B111B]">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between gap-2 sm:gap-4 h-16">
-            {/* Logo & Thuong Hieu */}
-            <Link
-              href="/"
-              className="flex items-center gap-2 sm:gap-3 min-w-0 group rounded-lg focus-visible:ring-2 focus-visible:ring-[#60B6DF] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B111B]"
-            >
-              <div className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-lg bg-[#121A27] border border-[#243247] group-hover:border-[#334764] flex items-center justify-center transition-colors">
-                <ShieldAlert className="w-4 h-4 sm:w-5 sm:h-5 text-[#60B6DF]" strokeWidth={1.75} />
-              </div>
-              <div className="min-w-0">
-                <span className="block text-sm sm:text-base font-bold tracking-tight text-[#F1F5F9] truncate">
+      <header className="sticky top-0 z-40 border-b border-border-default bg-surface">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between gap-4 h-14">
+            <div className="flex items-center gap-6 min-w-0 h-full">
+              <Link
+                href="/"
+                className="flex items-center gap-2 min-w-0 shrink-0 rounded focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                <span className="w-6 h-6 rounded bg-accent text-white flex items-center justify-center shrink-0">
+                  <ShieldAlert className="w-3.5 h-3.5" strokeWidth={2} />
+                </span>
+                <span className="text-[15px] font-bold tracking-tight text-text-primary truncate">
                   SentinelRisk AI
                 </span>
-                <span className="hidden sm:block text-[11px] font-medium text-[#94A3B8]">
-                  Giám sát rủi ro giao dịch
-                </span>
-              </div>
-            </Link>
+              </Link>
 
-            {/* Cac lien ket dieu huong */}
-            <nav aria-label="Điều hướng chính" className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-              {/* { loop-1: duyet qua cac duong dan dieu huong } */}
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                const isActive = pathname.startsWith(item.href);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    aria-label={item.label}
-                    title={item.label}
-                    aria-current={isActive ? "page" : undefined}
-                    className={`flex items-center gap-2 p-1.5 sm:px-3 sm:py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors ${
-                      isActive
-                        ? "bg-[#182233] text-[#F1F5F9] border border-[#334764]"
-                        : "text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-[#1E2B40] border border-transparent"
-                    }`}
-                  >
-                    <Icon className={`w-4 h-4 ${isActive ? "text-[#60B6DF]" : "text-[#94A3B8]"}`} strokeWidth={1.75} />
-                    <span className="hidden md:inline">{item.label}</span>
-                  </Link>
-                );
-              })}
-            </nav>
+              <nav aria-label="Điều hướng chính" className="flex items-center gap-1 h-full">
+                {/* { loop-1: liên kết 3 phân hệ vận hành } */}
+                {NAV_ITEMS.map((item) => {
+                  const isActive = pathname.startsWith(item.href);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      aria-current={isActive ? "page" : undefined}
+                      className={`relative h-full inline-flex items-center px-3 text-[13px] font-semibold transition-colors whitespace-nowrap ${
+                        isActive
+                          ? "text-text-primary"
+                          : "text-text-muted hover:text-text-primary"
+                      }`}
+                    >
+                      {item.label}
+                      {isActive && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute inset-x-2 bottom-0 h-0.5 bg-accent rounded-t"
+                        />
+                      )}
+                    </Link>
+                  );
+                })}
+              </nav>
+            </div>
 
-            {/* Simulator Trigger & Role Switcher */}
-            <div className="flex items-center gap-1.5 sm:gap-2.5 relative shrink-0" ref={dropdownRef}>
+            <div className="flex items-center gap-2 relative shrink-0" ref={dropdownRef}>
               <button
                 type="button"
                 onClick={() => setSimulatorOpen(true)}
                 aria-label="Mở trình mô phỏng PaySim"
-                className="flex items-center gap-1 sm:gap-1.5 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg bg-[#121A27] hover:bg-[#1E2B40] border border-[#334764] hover:border-[#60B6DF] text-[#CBD5E1] hover:text-[#F1F5F9] text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-surface hover:bg-hover border border-border-strong text-text-secondary hover:text-text-primary text-xs font-semibold transition-colors cursor-pointer"
               >
-                <Zap className="w-3.5 h-3.5 text-[#60B6DF] shrink-0" strokeWidth={1.75} />
+                <Zap className="w-3.5 h-3.5 text-text-muted shrink-0" strokeWidth={1.75} />
                 <span className="hidden sm:inline">Mô phỏng PaySim</span>
                 <span className="sm:hidden">Demo</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={theme === "dark" ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối"}
+                title={theme === "dark" ? "Giao diện sáng" : "Giao diện tối"}
+                className="inline-flex items-center justify-center w-8 h-8 rounded-md bg-surface hover:bg-hover border border-border-strong text-text-secondary hover:text-text-primary transition-colors cursor-pointer"
+              >
+                {theme === "dark" ? (
+                  <Sun className="w-4 h-4" strokeWidth={1.75} />
+                ) : (
+                  <Moon className="w-4 h-4" strokeWidth={1.75} />
+                )}
               </button>
 
               <div className="relative">
@@ -149,53 +159,49 @@ export const Navbar: React.FC = () => {
                   aria-expanded={dropdownOpen}
                   aria-haspopup="menu"
                   aria-label="Chuyển đổi vai trò người dùng"
-                  className="flex items-center gap-1.5 sm:gap-2 bg-[#121A27] border border-[#5B7192] hover:bg-[#1E2B40] hover:border-[#334764] px-2 py-1.5 sm:px-3 sm:py-2 rounded-lg text-xs font-semibold text-[#F1F5F9] transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 bg-surface hover:bg-hover border border-border-strong px-2.5 py-1.5 rounded-md text-xs font-semibold text-text-primary transition-colors cursor-pointer"
                 >
-                  <Key className="w-3.5 h-3.5 text-[#60B6DF] shrink-0" strokeWidth={1.75} />
-                  <span className={`hidden sm:inline ${currentRole.color}`}>{currentRole.label}</span>
-                  <ChevronDown className="w-3.5 h-3.5 text-[#94A3B8] shrink-0" strokeWidth={1.75} />
+                  <span className="hidden sm:inline">{currentRole.label}</span>
+                  <span className="sm:hidden">{currentRole.role}</span>
+                  <ChevronDown className="w-3.5 h-3.5 text-text-muted shrink-0" strokeWidth={1.75} />
                 </button>
 
                 {dropdownOpen && (
                   <div
                     role="menu"
                     aria-label="Menu vai trò JWT"
-                    className="absolute right-0 mt-2 w-64 bg-[#121A27] border border-[#334764] rounded-xl p-2 shadow-[0_12px_28px_-6px_rgba(0,0,0,0.55)] z-50 space-y-1"
+                    className="absolute right-0 mt-1.5 w-60 bg-surface border border-border-strong rounded-lg p-1.5 shadow-modal z-50 space-y-0.5"
                   >
-                    <div className="px-3 py-2 text-xs font-semibold text-[#94A3B8] border-b border-[#243247] flex items-center justify-between">
-                      <span>Chuyển quyền JWT nhanh</span>
-                      <Shield className="w-3.5 h-3.5 text-[#60B6DF]" strokeWidth={1.75} />
+                    <div className="px-2.5 py-1.5 text-[11px] font-semibold text-text-muted border-b border-border-default">
+                      Chuyển quyền JWT nhanh
                     </div>
 
-                    {/* { loop-2: danh sach cac vai tro (chi o che do demo) } */}
-                    {DEMO_MODE && roleOptions.map((opt) => (
+                    {/* { loop-2: danh sách vai trò trong chế độ demo } */}
+                    {DEMO_MODE && ROLE_OPTIONS.map((opt) => (
                       <button
                         key={opt.role}
                         type="button"
                         role="menuitem"
                         onClick={() => handleRoleSwitch(opt.role, opt.href, opt.label)}
-                        className={`w-full text-left px-3 py-2 rounded-lg text-xs font-semibold flex items-center justify-between transition-colors cursor-pointer ${
+                        className={`w-full text-left px-2.5 py-2 rounded-md text-xs font-medium flex items-center justify-between transition-colors cursor-pointer ${
                           user?.role === opt.role
-                            ? "bg-[#182233] text-[#F1F5F9] border border-[#334764]"
-                            : "text-[#CBD5E1] hover:bg-[#1E2B40] hover:text-[#F1F5F9]"
+                            ? "bg-accent-soft text-accent-text font-semibold"
+                            : "text-text-secondary hover:bg-hover hover:text-text-primary"
                         }`}
                       >
-                        <span className={`flex items-center gap-2 ${opt.color}`}>
-                          <span className={`w-2 h-2 rounded-full ${opt.dotColor}`} />
-                          {opt.label}
-                        </span>
-                        {user?.role === opt.role && <UserCheck className="w-4 h-4 text-[#60B6DF]" strokeWidth={1.75} />}
+                        <span>{opt.label}</span>
+                        {user?.role === opt.role && <UserCheck className="w-3.5 h-3.5 text-accent-text" strokeWidth={2} />}
                       </button>
                     ))}
 
-                    <div className="border-t border-[#243247] pt-1 mt-1">
+                    <div className="border-t border-border-default pt-1 mt-1">
                       <button
                         type="button"
                         role="menuitem"
                         onClick={handleLogout}
-                        className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-[#F28B9C] hover:bg-[#BE123C]/15 flex items-center gap-2 transition-colors cursor-pointer"
+                        className="w-full text-left px-2.5 py-2 rounded-md text-xs font-medium text-risk-high hover:bg-risk-high-soft flex items-center gap-2 transition-colors cursor-pointer"
                       >
-                        <LogOut className="w-3.5 h-3.5 text-[#F28B9C]" strokeWidth={1.75} /> Đăng xuất và về trang đăng nhập
+                        <LogOut className="w-3.5 h-3.5" strokeWidth={1.75} /> Đăng xuất
                       </button>
                     </div>
                   </div>

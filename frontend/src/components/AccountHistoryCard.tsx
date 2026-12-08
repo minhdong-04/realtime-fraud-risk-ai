@@ -2,7 +2,6 @@
 
 import React from "react";
 import { formatDateTimeShort, formatTxnStatus, formatVnd } from "@/lib/terminology";
-import { History } from "lucide-react";
 
 interface HistoryItem {
   id: string;
@@ -14,46 +13,52 @@ interface HistoryItem {
   created_at?: string;
 }
 
+/**
+ * Bảng lịch sử giao dịch 30 ngày gần nhất của tài khoản nguồn với cột số tiền căn phải.
+ */
 export function AccountHistoryCard({ history }: { history: HistoryItem[] }) {
   return (
-    <div className="bg-[#121A27] p-6 rounded-xl border border-[#243247] space-y-4 shadow-[0_1px_2px_rgba(0,0,0,0.3)]">
-      <div className="flex items-center justify-between border-b border-[#243247] pb-3">
-        <h2 className="text-sm font-bold text-[#F1F5F9] flex items-center gap-2">
-          <History className="w-4 h-4 text-[#60B6DF]" strokeWidth={1.75} /> Lịch sử giao dịch tài khoản (30 ngày)
+    <section aria-label="Lịch sử giao dịch tài khoản" className="surface-card rounded-lg overflow-hidden">
+      <div className="px-5 py-3.5 border-b border-border-default flex items-center justify-between gap-2">
+        <h2 className="text-sm font-bold text-text-primary">
+          Lịch sử giao dịch tài khoản (30 ngày)
         </h2>
-        <span className="text-xs font-mono tabular-nums text-[#94A3B8]">{history.length} giao dịch gần nhất</span>
+        <span className="text-xs font-mono tabular-nums text-text-muted">
+          {history.length} giao dịch gần nhất
+        </span>
       </div>
 
       {history.length === 0 ? (
-        <p className="text-xs text-[#94A3B8] py-4 text-center">Chưa có giao dịch lịch sử trước đó của tài khoản này.</p>
+        <p className="text-xs text-text-muted py-6 text-center">
+          Chưa có giao dịch lịch sử trước đó của tài khoản này.
+        </p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs text-[#CBD5E1]">
-            <thead className="bg-[#182233] text-xs text-[#94A3B8] border-b border-[#243247]">
+          <table className="w-full text-left text-xs text-text-secondary">
+            <thead className="bg-inset text-[11px] uppercase tracking-wider text-text-muted border-b border-border-default">
               <tr>
-                <th scope="col" className="py-2.5 px-3 font-semibold">Thời gian</th>
-                <th scope="col" className="py-2.5 px-3 font-semibold">Số tiền</th>
-                <th scope="col" className="py-2.5 px-3 font-semibold">Kênh</th>
-                <th scope="col" className="py-2.5 px-3 text-right font-semibold">Trạng thái</th>
+                <th scope="col" className="py-2 px-4 font-semibold">Thời gian</th>
+                <th scope="col" className="py-2 px-4 text-right font-semibold">Số tiền</th>
+                <th scope="col" className="py-2 px-4 font-semibold">Kênh</th>
+                <th scope="col" className="py-2 px-4 text-right font-semibold">Trạng thái</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#243247]">
+            <tbody className="divide-y divide-border-default">
+              {/* { loop-1: hiển thị tối đa 10 giao dịch lịch sử gần nhất } */}
               {history.slice(0, 10).map((item) => {
                 const ts = item.createdAt || item.created_at;
                 const formatted = formatDateTimeShort(ts);
                 return (
-                  <tr key={item.id} className="hover:bg-[#1E2B40]/60 transition-colors">
-                    <td className="py-2.5 px-3 text-[#94A3B8] tabular-nums whitespace-nowrap" suppressHydrationWarning>
-                      <span>{formatted}</span>
+                  <tr key={item.id} className="hover:bg-hover/60 transition-colors">
+                    <td className="py-2 px-4 font-mono text-text-muted tabular-nums whitespace-nowrap" suppressHydrationWarning>
+                      {formatted}
                     </td>
-                    <td className="py-2.5 px-3 font-semibold text-[#F1F5F9] tabular-nums whitespace-nowrap" suppressHydrationWarning>
+                    <td className="py-2 px-4 text-right font-mono font-semibold text-text-primary tabular-nums whitespace-nowrap" suppressHydrationWarning>
                       {formatVnd(Number(item.amount), item.currency)}
                     </td>
-                    <td className="py-2.5 px-3 text-[#CBD5E1]">{item.channel}</td>
-                    <td className="py-2.5 px-3 text-right">
-                      <span className="inline-block px-2 py-0.5 rounded-md bg-[#182233] border border-[#243247] text-[11px] font-medium text-[#CBD5E1]">
-                        {formatTxnStatus(item.status)}
-                      </span>
+                    <td className="py-2 px-4 text-text-secondary font-medium">{item.channel}</td>
+                    <td className="py-2 px-4 text-right text-text-secondary font-medium">
+                      {formatTxnStatus(item.status)}
                     </td>
                   </tr>
                 );
@@ -62,6 +67,6 @@ export function AccountHistoryCard({ history }: { history: HistoryItem[] }) {
           </table>
         </div>
       )}
-    </div>
+    </section>
   );
 }

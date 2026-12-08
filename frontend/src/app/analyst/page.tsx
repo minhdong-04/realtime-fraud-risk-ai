@@ -8,16 +8,10 @@ import { useNotification } from "@/components/NotificationProvider";
 import { FraudQueueTable } from "@/components/FraudQueueTable";
 import { useFraudCasesWebSocket } from "@/hooks/useFraudCasesWebSocket";
 import { formatCaseStatus, formatRiskFilter, formatRiskLevel } from "@/lib/terminology";
-import { RefreshCw, ShieldAlert, Filter, Wifi } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 
 /**
- * {
- *   func   : AnalystQueuePage
- *   desc   : Hang doi tham dinh giao dich rui ro cho Chuyen vien (Cursor Keyset & Live WebSocket)
- *   input  : None
- *   output : JSX.Element
- *   loop   : 2 loops — danh sach bo loc muc rui ro & trang thai
- * }
+ * Hàng đợi rà soát giao dịch rủi ro theo phân trang Keyset Cursor và cập nhật trực tiếp qua WebSocket.
  */
 export default function AnalystQueuePage() {
   const [cases, setCases] = useState<FraudCase[]>([]);
@@ -113,52 +107,42 @@ export default function AnalystQueuePage() {
   };
 
   return (
-    <div className="space-y-6" suppressHydrationWarning>
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 surface-card p-6 rounded-xl">
-        <div className="flex items-start sm:items-center gap-3.5">
-          <div className="w-10 h-10 rounded-lg bg-[#182233] border border-[#243247] flex items-center justify-center shrink-0">
-            <ShieldAlert className="w-5 h-5 text-[#60B6DF]" strokeWidth={1.75} />
-          </div>
-          <div>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-xl sm:text-2xl font-bold text-[#F1F5F9]">Hàng đợi rà soát</h1>
+    <div className="space-y-5" suppressHydrationWarning>
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-border-default pb-4">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-xl font-bold text-text-primary">Hàng đợi rà soát</h1>
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-text-muted">
               <span
-                className={`inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-md border ${
-                  wsLive
-                    ? "bg-[#047857]/20 text-[#4ADE9E] border-[#4ADE9E]/40"
-                    : "bg-[#182233] text-[#94A3B8] border-[#243247]"
-                }`}
-              >
-                <Wifi className="w-3 h-3" strokeWidth={1.75} />
-                {wsLive ? "Đang cập nhật trực tiếp" : "Ngoại tuyến"}
-              </span>
-            </div>
-            <div className="flex flex-wrap items-center gap-2.5 mt-1.5 text-xs text-[#94A3B8] tabular-nums">
-              <span>
-                Khớp bộ lọc ({formatCaseStatus(statusFilter)}): <strong className="text-[#F1F5F9]">{totalCount.toLocaleString("vi-VN")}</strong> vụ việc
-              </span>
-            </div>
+                aria-hidden="true"
+                className={`w-2 h-2 rounded-full ${wsLive ? "bg-accent" : "bg-border-strong"}`}
+              />
+              {wsLive ? "Đang cập nhật trực tiếp" : "Ngoại tuyến"}
+            </span>
           </div>
+          <p className="text-xs text-text-muted tabular-nums">
+            Khớp bộ lọc ({formatCaseStatus(statusFilter)}):{" "}
+            <strong className="text-text-primary font-mono">{totalCount.toLocaleString("vi-VN")}</strong> vụ việc
+          </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <div
             role="group"
             aria-label="Lọc theo mức độ rủi ro"
-            className="flex items-center bg-[#182233] p-1 rounded-lg border border-[#243247]"
+            className="inline-flex items-center bg-inset p-0.5 rounded-md border border-border-default"
           >
-            <Filter className="w-3.5 h-3.5 text-[#60B6DF] ml-2 mr-1.5" strokeWidth={1.75} />
-            {/* { loop-1: bo loc muc do rui ro } */}
+            {/* { loop-1: bộ lọc mức độ rủi ro } */}
             {["ALL", "HIGH", "MEDIUM", "LOW"].map((lvl) => (
               <button
                 key={lvl}
                 type="button"
                 aria-pressed={levelFilter === lvl}
                 onClick={() => setLevelFilter(lvl)}
-                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                className={`px-2.5 py-1 rounded text-xs font-semibold transition-colors cursor-pointer ${
                   levelFilter === lvl
-                    ? "bg-[#0E7490] text-white"
-                    : "text-[#94A3B8] hover:text-[#F1F5F9]"
+                    ? "bg-accent text-white"
+                    : "text-text-secondary hover:text-text-primary"
                 }`}
               >
                 {formatRiskFilter(lvl)}
@@ -169,19 +153,19 @@ export default function AnalystQueuePage() {
           <div
             role="group"
             aria-label="Lọc theo trạng thái vụ việc"
-            className="flex items-center bg-[#182233] p-1 rounded-lg border border-[#243247]"
+            className="inline-flex items-center bg-inset p-0.5 rounded-md border border-border-default"
           >
-            {/* { loop-2: bo loc trang thai xu ly } */}
+            {/* { loop-2: bộ lọc trạng thái xử lý } */}
             {["OPEN", "ASSIGNED", "UNDER_REVIEW", "CLOSED", "ALL"].map((st) => (
               <button
                 key={st}
                 type="button"
                 aria-pressed={statusFilter === st}
                 onClick={() => setStatusFilter(st)}
-                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                className={`px-2.5 py-1 rounded text-xs font-semibold transition-colors cursor-pointer ${
                   statusFilter === st
-                    ? "bg-[#0E7490] text-white"
-                    : "text-[#94A3B8] hover:text-[#F1F5F9]"
+                    ? "bg-accent text-white"
+                    : "text-text-secondary hover:text-text-primary"
                 }`}
               >
                 {formatCaseStatus(st)}
@@ -193,9 +177,9 @@ export default function AnalystQueuePage() {
             type="button"
             onClick={handleResetCursor}
             disabled={loading}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-[#182233] hover:bg-[#1E2B40] text-[#F1F5F9] border border-[#5B7192] rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-surface hover:bg-hover text-text-primary border border-border-strong rounded-md text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
           >
-            <RefreshCw className={`w-3.5 h-3.5 text-[#60B6DF] ${loading ? "animate-spin" : ""}`} strokeWidth={1.75} />
+            <RefreshCw className={`w-3.5 h-3.5 text-text-muted ${loading ? "animate-spin" : ""}`} strokeWidth={1.75} />
             Làm mới
           </button>
         </div>
