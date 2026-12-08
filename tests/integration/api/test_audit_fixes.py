@@ -207,12 +207,15 @@ def test_websocket_requires_jwt_and_export_enforces_rbac_and_days():
         created_at=datetime.now(timezone.utc) - timedelta(days=45),
     )
     try:
+        before_trend = AnalyticsService(db).get_dashboard_metrics()["trend"]
         db.add(old_txn)
         db.commit()
         assert old_txn.transaction_id not in ReportService(db).export_csv_report(days=7)
         metrics = AnalyticsService(db).get_dashboard_metrics()
-        assert len(metrics["trend"]) == 14 and any(day["volume"] == 0 for day in metrics["trend"])
+        assert len(metrics["trend"]) == 14
+        assert sum(d["volume"] for d in metrics["trend"]) == sum(d["volume"] for d in before_trend)
     finally:
+        db.rollback()
         db.query(TransactionORM).filter_by(id=old_txn.id).delete()
         db.commit()
         db.close()
