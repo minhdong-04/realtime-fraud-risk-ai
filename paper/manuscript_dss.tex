@@ -1,0 +1,690 @@
+% Elsevier elsarticle manuscript prepared for Decision Support Systems (DSS)
+% (also directly compatible with Expert Systems with Applications) --- Subscription (Zero-APC) Track.
+% Compile on Overleaf or locally via: pdflatex -> bibtex -> pdflatex -> pdflatex
+% Switch to two-column final layout by replacing the line below with:
+% \documentclass[final,5p,times,twocolumn,authoryear]{elsarticle}
+\documentclass[preprint,12pt,authoryear]{elsarticle}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{siunitx}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{lineno}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!65!black,
+  citecolor=blue!65!black,
+  urlcolor=blue!65!black
+}
+
+\journal{Decision Support Systems}
+
+\begin{document}
+
+\begin{frontmatter}
+
+\title{Leakage-Free Causal Entity-Graph Engineering, Calibrated Instance-Dependent Risk Decisioning, and Drift-Resilient Serving for Real-Time Financial Fraud Detection}
+
+\author[inst1]{Phan Vo Minh Dong\corref{cor1}}
+\ead{minhdong9678@gmail.com}
+\cortext[cor1]{Corresponding author. ORCID: \href{https://orcid.org/0009-0002-0608-8608}{0009-0002-0608-8608}.}
+% Optional co-author / academic advisor template:
+% \author[inst2]{Second Author}
+% \affiliation[inst2]{organization={Department of Computer Science, University Name}, city={Ho Chi Minh City}, country={Vietnam}}
+
+\affiliation[inst1]{
+  organization={Independent Researcher, SentinelRisk AI Project},
+  city={Ho Chi Minh City},
+  country={Vietnam}
+}
+
+% Elsevier Highlights: strictly 3-5 bullets, each <= 85 characters including spaces.
+\begin{highlights}
+\item O(1) causal entity-graph lifts PR-AUC +16.5\% on IEEE-CIS and +84.2\% on IBM AML.
+\item Uncalibrated SMOTE, class weights, and IF blends cause -6.9\% to -48.7\% net loss.
+\item Calibrated Bayes rules beat global thresholds by +13.8 to +18.2 pp cost savings.
+\item Group-calibrated thresholds raise BAF fairness (PE ratio) from 0.329 to 0.947.
+\item Page-Hinkley catches silent drift (PSI<0.008); 4-worker serving runs 138.8 TPS.
+\end{highlights}
+
+\begin{abstract}
+Real-time payment fraud decision support systems frequently fail to translate offline discrimination accuracy into live financial protection due to five coupled methodological and operational defects: (i) temporal and post-authorization data leakage, (ii) non-causal feature-engineering skew between batch notebooks and low-latency rails, (iii) probability miscalibration induced by naive resampling, class/amount reweighting, or linear anomaly blending that destroys expected-loss minimization, (iv) demographic disparity and silent concept drift missed by unlabeled score monitoring, and (v) explainability bottlenecks under concurrent load. To resolve these gaps end-to-end, we introduce \textbf{SentinelRisk AI} and its standalone open-source library \texttt{sentinelrisk-core}, a strictly causal, leakage-audited risk decisioning architecture. We formalize amortized $O(1)$ online \emph{Causal Entity-Graph} sliding-window aggregations capturing cross-account device-sharing and counterparty fan-in rings strictly from historical state $\mathcal{H}_{<t_i}$, pair logit-space Platt calibration with friction-aware Bahnsen instance-dependent Bayes decisioning, decouple unsupervised novelty gating from primary probability estimation, and enforce group-calibrated fairness thresholds. Across \textbf{9.72 million transactions spanning five public benchmarks} (IEEE-CIS, ULB CreditCard, PaySim, Feedzai BAF NeurIPS 2022, and IBM AML NeurIPS 2023) evaluated against nine model families and five imbalance/cost-sensitive training regimes via 1,000-draw paired stratified bootstrap tests and five-seed stability, our $O(1)$ Causal Entity-Graph yields statistically significant PR-AUC lifts of \textbf{+16.5\%} (device-graph on IEEE-CIS, $p=0.001$) and \textbf{+84.2\%} (real counterparty fan-in graph on 5.08M IBM AML transfers, $0.2602 \to 0.4793, p=0.002$) while executing at 0.33~ms p95 CPU latency. Crucially, we prove across three distinct domains that uncalibrated hybrid Isolation Forest blending inflates Expected Calibration Error 55$\times$ (IEEE-CIS), 96$\times$ (BAF), and 676$\times$ (IBM AML), while naive \texttt{scale\_pos\_weight}, SMOTE, and amount-weighted CS-XGBoost inflate ECE 72--159$\times$ and collapse Bayes savings at \$10 alert cost into severe net losses ($-48.68\%$, $-24.26\%$, and $-19.46\%$). Unweighted predict-then-optimize (\texttt{XGBoost + Platt + Bayes}) outperforms both global thresholds (+13.8 to +18.2~pp) and recalibrated cost-sensitive training (+8.0~pp). On Feedzai BAF, group-calibrated validation thresholds elevate Predictive Equality nearly threefold ($0.3289 \to 0.9468$); across six IEEE-CIS months, supervised Page-Hinkley catches silent drift (PSI $<0.008$), restoring +6.1\% Month-6 PR-AUC and halving calibration error; and under live Docker Compose load (20 concurrent clients, PostgreSQL~15, Redis~7), conditional TreeSHAP with four workers sustains 138.8~TPS with 0.0\% errors.
+\end{abstract}
+
+\begin{keyword}
+Decision support systems \sep Financial fraud detection \sep Causal entity-graph \sep Instance-dependent cost-sensitive learning \sep Probability calibration \sep Concept drift \sep Algorithmic fairness
+\end{keyword}
+
+\end{frontmatter}
+
+% \linenumbers
+
+%% ============================================================================
+\section{Introduction}
+\label{sec:intro}
+%% ============================================================================
+
+Electronic payment networks and banking compliance rails adjudicate millions of real-time authorization requests under severe class imbalance (0.1\%--3.5\% illicit incidence), coordinated multi-account fraud rings, regulatory fairness mandates, and strict sub-second service-level agreements \citep{dalpozzolo2018credit, hilal2022review, jesus2022baf}. Although gradient-boosted decision trees \citep{chen2016xgboost, ke2017lightgbm, prokhorenkova2018catboost} and graph neural networks \citep{dou2020caregnn, liu2021pcgnn, vanbelle2023catchm} achieve strong offline scores, a wide operational chasm persists between laboratory classifiers and financially profitable, audit-ready decision support systems (DSS).
+
+Five structural failure modes routinely invalidate published fraud-detection models when deployed in production payment systems. First, \emph{temporal and post-outcome data leakage}---such as random train/test shuffling across timestamps or retaining post-settlement account balances---artificially inflates offline discrimination metrics and misleads deployment governance \citep{kaufman2012leakage, kapoor2023leakage}. Second, \emph{offline--online representation skew} occurs when studies rely on batch graph embeddings or full-history joins that cannot be maintained online within strict $O(1)$ per-transaction latency budgets \citep{baesens2021data}. Third, \emph{decision-theoretic misalignment and calibration destruction} arise when practitioners optimize uniform accuracy or apply textbook imbalance remedies---\texttt{scale\_pos\_weight}, SMOTE \citep{chawla2002smote}, random undersampling \citep{dalpozzolo2015undersampling}, amount-weighted training \citep{vanderschueren2022predict}, or additive Isolation Forest blending \citep{carcillo2021combining}---without recognizing that prior distortion corrupts posterior probabilities and turns Bayes-optimal instance-dependent thresholding \citep{bahnsen2016feature, hoppner2022transfer} into severe net financial losses \citep{guilbert2024calibration}. Fourth, \emph{demographic bias and silent concept drift} threaten regulatory compliance and accuracy: global thresholds disproportionately false-flag older applicants \citep{jesus2022baf}, while chronological decay degrades Month-6 precision even when unlabeled score Population Stability Index (PSI) stays flat \citep{gama2014drift, lu2019drift, lebichot2024forgetting}. Fifth, \emph{live explainability contention} causes synchronous TreeSHAP \citep{lundberg2020trees} to stall concurrent Python web workers under database-backed traffic.
+
+To systematically investigate and resolve these interconnected failures, we address five research questions:
+\begin{itemize}
+    \item \textbf{RQ1 (Causal Entity-Graph Utility vs. Proxy Granularity):} Can strictly causal, amortized $O(1)$ cross-account entity-graph sliding-window features significantly lift online discrimination without look-ahead leakage or sub-millisecond latency penalties, and how does uplift differ between coarse merchant proxies (IEEE-CIS) and true account-to-account entity graphs (IBM AML)?
+    \item \textbf{RQ2 (Predict-then-Optimize vs. Cost-Sensitive Training, Resampling, and Hybrid Blending):} How do uncalibrated imbalance remedies (SMOTE, undersampling, class weighting, amount-weighted CS-XGBoost, and hybrid Isolation Forest blending) impact calibration and realized dollar savings under friction-aware Bahnsen Bayes decisioning, and does unweighted \emph{predict-then-optimize} outperform recalibrated \emph{predict-and-optimize}?
+    \item \textbf{RQ3 (Demographic Fairness Mitigation under Operational FPR Caps):} To what extent do GBDT fraud detectors exhibit age-based false-positive disparity on real-world-calibrated bank account fraud (Feedzai BAF), and can validation-fitted group-calibrated thresholds restore Predictive Equality with minimal recall loss?
+    \item \textbf{RQ4 (Silent Concept Drift Detection):} Does unlabeled score PSI reliably detect chronological decay in payment streams, or is supervised sequential change-point detection (Page-Hinkley) necessary to trigger timely adaptive recalibration?
+    \item \textbf{RQ5 (Production Explainability and Concurrent Throughput):} What end-to-end throughput and tail latency can a hardened microservice stack sustain when executing live 20-feature entity-graph queries, calibrated risk scoring, and conditional TreeSHAP concurrently?
+\end{itemize}
+
+In answering \textbf{RQ1--RQ5}, this paper delivers five contributions directly aligned with Decision Support Systems:
+\begin{enumerate}
+    \item \textbf{Leakage-Audited $O(1)$ Causal Entity-Graph Architecture (Fig.~\ref{fig:arch}, Algorithm~\ref{alg:sentinel}):} We formalize and implement strictly causal sliding-window account and cross-account entity-graph extractors backed by CI-gated \texttt{LeakageGuard} assertions and numerical training--serving parity tests ($\mathrm{rtol}=10^{-5}$). Across 9.72 million transactions, shared-device edges lift IEEE-CIS PR-AUC by +16.5\% ($p=0.001$) at 0.33~ms CPU p95, while true counterparty fan-in edges on 5.08M IBM AML transfers surge PR-AUC by \textbf{+84.2\%} ($0.2602 \to 0.4793, p=0.002$) and lift \texttt{Precision@0.1\%} from 45.9\% to 71.8\%.
+    \item \textbf{Unified Calibration-Destruction Audit Across Five Imbalance/Cost Regimes:} Extending \citet{bahnsen2016feature}, \citet{dalpozzolo2015undersampling}, and \citet{vanderschueren2022predict}, we evaluate nine model families plus five imbalance/cost-sensitive training strategies. We prove that uncalibrated \texttt{scale\_pos\_weight}, SMOTE, amount-weighted CS-XGBoost, and Hybrid IF inflate ECE 55--159$\times$ on IEEE-CIS (and Hybrid IF inflates ECE 96$\times$ on BAF and 676$\times$ on IBM AML), driving Bayes financial savings at \$10 into deep net loss ($-48.68\%$ to $-6.91\%$). Post-hoc Platt calibration rescues +35 to +91~pp across all regimes, and unweighted \emph{predict-then-optimize} (\texttt{XGBoost + Platt}) achieves top PR-AUC (0.1537) and +8.0~pp higher \$10 savings than recalibrated amount-weighted CS-XGBoost (44.31\% vs. 36.32\%).
+    \item \textbf{Actionable Fairness Auditing on 1M Bank Account Applications:} On Feedzai BAF (NeurIPS 2022), we demonstrate that global 5\%-FPR thresholding inflicts a 3.0$\times$ higher false-positive rate on applicants aged $\ge 50$ ($\mathrm{PE}=0.3289$), and show that validation-fitted group-calibrated thresholds raise Predictive Equality to \textbf{0.9468} while preserving 56.12\% recall and constant overall FPR (6.09\%).
+    \item \textbf{Silent Chronological Concept-Drift Resilience:} Across six IEEE-CIS monthly slices, we show unlabeled score PSI stays $<0.008$ while static Month-6 PR-AUC drops $-9.8\%$ and ECE rises $+55.8\%$; supervised Page-Hinkley error monitoring restores +6.1\% Month-6 PR-AUC and cuts Month-6 ECE by 52.1\%, and we contrast this against sudden prior-rate drift on BAF Months 5--7.
+    \item \textbf{Open-Source Production DSS Reference:} We release both \texttt{sentinelrisk-core} (PyPI) and the full Dockerized FastAPI + PostgreSQL~15 + Redis~7 + Next.js~16.5 platform with conditional TreeSHAP, an interactive bipartite Entity-Link console, and live 4-worker benchmarks sustaining 138.8~TPS (0.0\% errors).
+\end{enumerate}
+
+The paper proceeds as follows. Section~\ref{sec:related} situates our work in financial fraud DSS literature. Section~\ref{sec:methodology} formalizes the causal feature store, Algorithm~\ref{alg:sentinel}, calibration, cost-sensitive decisioning, fairness thresholds, and drift monitoring. Section~\ref{sec:setup} describes all five datasets, hyperparameter configurations, and statistical protocols. Section~\ref{sec:results} presents nine-model benchmarks, granular entity-graph ablations, cost-sensitive/resampling calibration destruction, and chronological drift. Section~\ref{sec:cross_ops} details cross-dataset generalization (BAF fairness, IBM AML real graphs, ULB, PaySim), Bahnsen sensitivity, and live concurrent load verification. Section~\ref{sec:threats} discusses threats to validity, and Section~\ref{sec:conclusion} concludes.
+
+%% ============================================================================
+\section{Related Work}
+\label{sec:related}
+%% ============================================================================
+
+We position SentinelRisk AI across five research streams in financial fraud decision support and summarize key contrasts in Table~\ref{tab:related_matrix}.
+
+\subsection{Instance-Dependent Cost-Sensitive Decisioning and Calibration}
+Classical cost-sensitive classification established that optimal thresholds reflect misclassification cost ratios rather than uniform error \citep{elkan2001foundations}. Because payment fraud losses scale directly with transaction value $A_i$, \citet{bahnsen2015trees} and \citet{bahnsen2016feature} formulated example-dependent cost matrices contrasting false-negative loss $A_i$ against alert investigation cost $C_a$, later extended to bank transfers via CSLogit \citep{hoppner2022transfer} and parametric cost learning \citep{crella2025parametric}. Comparing \emph{predict-then-optimize} (training calibrated posterior probabilities and applying Bayes decision rules) against \emph{predict-and-optimize} (injecting instance costs into training loss), \citet{vanderschueren2022predict} highlighted that cost-weighted training frequently distorts probability estimates. Crucially, Bayes instance-dependent rules ($p_i > C_a / A_i$) depend on tight probability calibration \citep{platt1999probabilistic, niculescu2005calibration, guo2017calibration, guilbert2024calibration}, whereas widely used imbalance techniques---SMOTE \citep{chawla2002smote}, random undersampling \citep{dalpozzolo2015undersampling}, and additive unsupervised--supervised anomaly blending \citep{liu2008isolation, carcillo2021combining, pang2022anomaly}---severely warp predicted posteriors. Our work unifies and quantifies these failure modes under a single friction-aware Bahnsen framework across 9.72M transactions.
+
+\subsection{Graph-Based vs. Tabular Fraud Detection}
+Coordinated fraud rings share devices, mule accounts, and merchant endpoints. Network fraud detection evolved from personalized PageRank propagation in APATE \citep{vanvlasselaer2015apate} and graph anomaly reviews \citep{pourhabibi2020graph} to GNNs including CARE-GNN \citep{dou2020caregnn}, PC-GNN \citep{liu2021pcgnn}, inductive graph learning \citep{vanbelle2022inductive}, CATCHM \citep{vanbelle2023catchm}, internet-finance GNNs \citep{li2023graph}, and federated graph fraud detection \citep{tang2024federated}, alongside large-scale synthetic AML graph benchmarks \citep{altman2023aml}. Concurrently, tabular benchmarks consistently confirm that GBDTs outperform neural architectures on heterogeneous tabular streams in both accuracy and CPU latency \citep{grinsztajn2022tabular, xu2023deepboost, somvanshi2026tabular}. Rather than paying online GNN neighborhood-sampling latency, SentinelRisk AI distills bipartite shared-device and counterparty fan-in structure into exact, $O(1)$-amortized causal sliding-window features consumable in sub-millisecond GBDT inference.
+
+\subsection{Data Leakage, Algorithmic Fairness, Concept Drift, and Streaming Toolkits}
+Reproducibility audits show that temporal overlap and post-outcome columns pervasively inflate ML claims \citep{kaufman2012leakage, kapoor2023leakage}, while imbalanced evaluation demands PR-AUC over ROC-AUC \citep{davis2006pr, saito2015pr} and strict data engineering discipline \citep{baesens2021data}. Recent benchmarks such as Feedzai BAF \citep{jesus2022baf} further expose severe demographic false-positive disparities across age cohorts under evolving concept drift \citep{gama2014drift, dalpozzolo2018credit, lu2019drift, lebichot2024forgetting, topal2025drift}. Streaming frameworks and toolkits---including SCARFF \citep{carcillo2018scarff}, fuzzy online detectors \citep{charizanos2024fuzzy}, River \citep{montiel2021river, gomes2024streaming}, and PyOD/PyOD~2 \citep{zhao2019pyod, chen2025pyod2}---address isolated components, and TreeSHAP \citep{lundberg2017unified, lundberg2020trees} provides exact tree attributions but stalls live APIs if executed unconditionally. As Table~\ref{tab:related_matrix} shows, SentinelRisk AI uniquely unifies programmatic leakage guards, $O(1)$ causal entity-graph windows, calibrated Bahnsen decisioning, demographic fairness mitigation, supervised drift recovery, conditional TreeSHAP, and concurrent load verification.
+
+\begin{table*}[t]
+\centering
+\caption{Positioning SentinelRisk AI against representative financial fraud decision support literature ($\checkmark$: addressed; $\triangle$: partial; --: not addressed).}
+\label{tab:related_matrix}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+\textbf{Study / System} & \textbf{Leakage} & \textbf{Online $O(1)$} & \textbf{Calib. +} & \textbf{Fairness} & \textbf{Concept} & \textbf{Cond.} & \textbf{Live Load} \\
+ & \textbf{Guard} & \textbf{Entity-Graph} & \textbf{Inst. Cost} & \textbf{Audit} & \textbf{Drift} & \textbf{XAI} & \textbf{Verified} \\
+\midrule
+\citet{vanvlasselaer2015apate} (APATE) & $\triangle$ & $\triangle$ (PageRank) & -- & -- & -- & -- & -- \\
+\citet{bahnsen2016feature} & $\triangle$ & -- (Account) & $\checkmark$ & -- & -- & -- & -- \\
+\citet{dalpozzolo2018credit} & $\checkmark$ & -- & $\triangle$ (P@k) & -- & $\checkmark$ & -- & -- \\
+\citet{carcillo2018scarff} (SCARFF) & $\checkmark$ & -- & $\triangle$ (P@k) & -- & $\checkmark$ & -- & $\checkmark$ (Spark) \\
+\citet{dou2020caregnn, liu2021pcgnn} & -- & -- (Offline GNN) & -- & -- & -- & -- & -- \\
+\citet{carcillo2021combining} & $\checkmark$ & -- & $\triangle$ & -- & $\checkmark$ & -- & -- \\
+\citet{hoppner2022transfer, vanderschueren2022predict} & $\triangle$ & -- & $\checkmark$ & -- & -- & -- & -- \\
+\citet{jesus2022baf} (BAF Suite) & $\checkmark$ & -- & -- & $\checkmark$ & $\checkmark$ & -- & -- \\
+\citet{vanbelle2023catchm} (CATCHM) & $\checkmark$ & $\triangle$ (Node Emb.) & -- & -- & -- & -- & -- \\
+\citet{lebichot2024forgetting} & $\checkmark$ & -- & $\triangle$ & -- & $\checkmark$ & -- & -- \\
+\citet{tang2024federated} & -- & -- (Fed-GNN) & -- & -- & -- & -- & -- \\
+\textbf{SentinelRisk AI (Ours)} & \textbf{$\checkmark$} & \textbf{$\checkmark$} & \textbf{$\checkmark$} & \textbf{$\checkmark$} & \textbf{$\checkmark$} & \textbf{$\checkmark$} & \textbf{$\checkmark$} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+%% ============================================================================
+\section{System Architecture and Methodology}
+\label{sec:methodology}
+%% ============================================================================
+
+Figure~\ref{fig:arch} illustrates the complete SentinelRisk AI decision support architecture separating the sub-second online authorization path (Components 1--4) from the asynchronous leakage-auditing, drift-monitoring, and HITL governance loop (Components 5--7).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig0_architecture.pdf}
+\caption{End-to-end SentinelRisk AI decision support architecture: strict $O(1)$ causal tabular and entity-graph feature extraction ($\mathcal{H}_{<t_i}$), logit-calibrated GBDT scoring decoupled from zero-day Isolation Forest gating, friction-aware Bahnsen Bayes decisioning with Conditional TreeSHAP, CI-gated \texttt{LeakageGuard}, and supervised Page-Hinkley drift recovery.}
+\label{fig:arch}
+\end{figure*}
+
+Let $\mathcal{S} = \{(e_i, y_i)\}_{i=1}^{N}$ denote a chronologically ordered transaction stream with timestamps $t_1 \le t_2 \le \dots \le t_N$, where each pre-authorization event $e_i = (t_i, A_i, u_i, d_i, m_i, c_i)$ specifies timestamp $t_i$, monetary amount $A_i \ge 0$, source account $u_i$, optional device identifier $d_i$, counterparty/merchant endpoint $m_i$, payment channel $c_i$, and delayed ground-truth label $y_i \in \{0,1\}$.
+
+\subsection{Chronological Causality and Programmatic Leakage Guards}
+Every dataset is partitioned into strictly non-overlapping time windows $\mathcal{D}_{\text{tr}}, \mathcal{D}_{\text{val}}, \mathcal{D}_{\text{te}}$ obeying:
+\begin{equation}
+\max_{i \in \mathcal{D}_{\text{tr}}} t_i < \min_{j \in \mathcal{D}_{\text{val}}} t_j \quad \text{and} \quad \max_{j \in \mathcal{D}_{\text{val}}} t_j < \min_{k \in \mathcal{D}_{\text{te}}} t_k.
+\label{eq:temporal_split}
+\end{equation}
+All feature mappings $\phi(e_i; \mathcal{H}_{<t_i})$ depend exclusively on pre-authorization attributes and strictly prior history $\mathcal{H}_{<t_i} = \{e_k : t_k < t_i\}$. Our CI-integrated \texttt{LeakageGuard} (\texttt{sentinelrisk audit}, exit code 2 on violation) enforces three invariants: Eq.~(\ref{eq:temporal_split}), rejection of post-authorization balance/outcome columns (e.g., \texttt{newbalanceOrig}, \texttt{newbalanceDest}), and proxy-leakage detection ($|r(x_j, y)| \ge 0.85$).
+
+\subsection{Amortized $O(1)$ Causal Tabular and Entity-Graph Feature Store}
+For each arriving event $e_i$, \texttt{CausalOnlineFeatureBuilder} constructs $\mathbf{x}_i = [\mathbf{x}_i^{\text{tab}}; \mathbf{x}_i^{\text{graph}}] \in \mathbb{R}^{20}$. The 16 single-account behavioral features $\mathbf{x}_i^{\text{tab}}$ summarize multi-horizon velocity (\texttt{txn\_count\_5m}, \texttt{txn\_count\_1h}, \texttt{txn\_count\_24h}, \texttt{amount\_sum\_1h}, \texttt{unique\_merchants\_1h}), recency (\texttt{time\_since\_last\_txn}), 30-day rolling averages (\texttt{avg\_amount\_30d}, \texttt{amount\_ratio}), amount geometry (\texttt{amount\_log}, \texttt{amount\_cents}, \texttt{is\_round\_amount}), cyclical calendar encodings (\texttt{hour\_of\_day}, \texttt{day\_of\_week}), and novelty flags (\texttt{new\_device\_flag}, \texttt{new\_merchant\_flag}, \texttt{has\_device\_info}).
+
+To capture multi-account rings without GNN neighborhood-sampling latency, we maintain bounded-LRU entity deques $\mathcal{Q}_{24\text{h}}(d)$, $\mathcal{Q}_{1\text{h}}(d)$ per device $d$ and $\mathcal{Q}_{1\text{h}}(m)$ per merchant/counterparty $m$, paired with reference-counted active-account maps $\mathcal{A}_{24\text{h}}(d)$ and $\mathcal{A}_{1\text{h}}(m)$. Expired entries outside horizon $W$ are evicted from deque heads in amortized $O(1)$ time before reading the four \emph{Causal Entity-Graph} features:
+\begin{align}
+x_{i,17} &= \big|\{u' \in \mathcal{A}_{24\text{h}}(d_i) : u' \neq u_i\}\big| \cdot \mathbb{I}[d_i \neq \emptyset], \label{eq:dev_shared}\\
+x_{i,18} &= |\mathcal{Q}_{1\text{h}}(d_i)| \cdot \mathbb{I}[d_i \neq \emptyset], \label{eq:dev_vel}\\
+x_{i,19} &= |\mathcal{A}_{1\text{h}}(m_i)|, \label{eq:merch_uniq}\\
+x_{i,20} &= \log\!\Big(1 + \sum_{(t_k, u_k, A_k) \in \mathcal{Q}_{1\text{h}}(m_i)} A_k\Big). \label{eq:merch_sum}
+\end{align}
+On inter-bank transfer graphs lacking device identifiers (IBM AML), Eqs.~(\ref{eq:dev_shared})--(\ref{eq:merch_sum}) generalize seamlessly to recipient counterparty $v_i$: distinct other senders into $v_i$ over 24h (\texttt{dest\_shared\_senders\_24h}), 1h incoming velocity, 1h unique senders, and 1h log incoming volume. State queues update strictly \emph{after} vector assembly (Algorithm~\ref{alg:sentinel}), verified to offline--online parity ($\mathrm{rtol}=10^{-5}$) against PostgreSQL~15/Redis~7.
+
+\subsection{Logit Calibration, Decoupled Zero-Day Gating, and Bayes Cost Optimization}
+Given raw tree score $s_i = f(\mathbf{x}_i) \in (0,1)$, logit-space Platt scaling \citep{platt1999probabilistic, niculescu2005calibration} fits $(a, b)$ on $\mathcal{D}_{\text{val}}$ minimizing binary cross-entropy:
+\begin{equation}
+\hat{p}_i = \sigma\!\big(a \cdot \operatorname{logit}(\operatorname{clip}(s_i, \epsilon, 1-\epsilon)) + b\big), \quad \sigma(z) = \frac{1}{1+e^{-z}},
+\label{eq:platt}
+\end{equation}
+audited via 15-bin Expected Calibration Error:
+\begin{equation}
+\mathrm{ECE} = \sum_{m=1}^{M} \frac{|B_m|}{N} \big|\operatorname{acc}(B_m) - \operatorname{conf}(B_m)\big|.
+\label{eq:ece}
+\end{equation}
+Crucially, our \texttt{RiskEngine} sets primary risk probability strictly to $\hat{p}_i$ ($\alpha=1.0, \beta=0.0$) and runs Isolation Forest \citep{liu2008isolation} as a decoupled zero-day novelty gate that escalates \texttt{LOW}-risk events to \texttt{MEDIUM} only when $a_{\text{IF}}(\mathbf{x}_i) \ge 0.85$.
+
+Extending \citet{bahnsen2016feature} with customer-abandonment friction $\gamma \ge 0$, Table~\ref{tab:cost_matrix} specifies realized financial costs $c(\hat{y}_i, y_i; A_i)$. Comparing expected flagging cost $\mathbb{E}[C \mid \hat{y}_i=1] = C_a + (1-\hat{p}_i)\gamma A_i$ against approval loss $\mathbb{E}[C \mid \hat{y}_i=0] = \hat{p}_i A_i$ yields the exact \emph{friction-aware Bayes-optimal instance-dependent decision rule}:
+\begin{equation}
+\hat{y}_i^{\text{Bayes}} = \mathbb{I}\!\left[\hat{p}_i > \tau^*(A_i)\right], \qquad \tau^*(A_i) = \frac{C_a + \gamma A_i}{(1 + \gamma)\, A_i}.
+\label{eq:bayes_rule}
+\end{equation}
+Across a test horizon with no-defense fraud loss $C_{\text{base}} = \sum_{i: y_i=1} A_i$, \emph{Financial Cost Savings} $S$ and \emph{Value Detection Rate} (VDR) are:
+\begin{equation}
+S(\hat{\mathbf{y}}) = \left(1 - \frac{C(\hat{\mathbf{y}})}{C_{\text{base}}}\right) \times 100\%, \qquad \mathrm{VDR}(\hat{\mathbf{y}}) = \frac{\sum_{i: y_i=1, \hat{y}_i=1} A_i}{C_{\text{base}}} \times 100\%.
+\label{eq:savings_vdr}
+\end{equation}
+For regulated credit/account-opening decisions where a protected attribute $g_i \in \{0,1\}$ (e.g., $\text{age} \ge 50$) must satisfy Predictive Equality under target false-positive cap $\alpha_{\text{FPR}}$ \citep{jesus2022baf}, we compute validation group-calibrated thresholds $\tau_g = Q_{1-\alpha_{\text{FPR}}}(\{\hat{p}_j : j \in \mathcal{D}_{\text{val}}, y_j=0, g_j=g\})$ and audit $\mathrm{PE} = \min(\mathrm{FPR}_0, \mathrm{FPR}_1) / \max(\mathrm{FPR}_0, \mathrm{FPR}_1)$.
+
+\begin{table}[t]
+\centering
+\caption{Friction-aware instance-dependent financial cost matrix $c(\hat{y}_i, y_i; A_i)$.}
+\label{tab:cost_matrix}
+\scriptsize
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Decision} & \textbf{Actual Fraud ($y_i=1$)} & \textbf{Actual Legitimate ($y_i=0$)} \\
+\midrule
+Flag for Review ($\hat{y}_i=1$) & $C_a$ & $C_a + \gamma A_i$ \\
+Approve ($\hat{y}_i=0$) & $A_i$ & $0$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Supervised Page-Hinkley Drift Monitoring and Conditional TreeSHAP}
+Unlabeled score PSI ($\sum_b (r_b - q_b)\ln(r_b / q_b)$, alert $>0.20$) misses conditional $P(y \mid \mathbf{x})$ drift when marginal score distributions remain steady. We pair PSI with a supervised sequential \emph{Page-Hinkley} detector \citep{page1954continuous, gama2014drift} over streaming squared errors $e_t = (y_t - \hat{p}_t)^2$:
+\begin{equation}
+m_T = \sum_{t=1}^{T} (e_t - \bar{e}_T - \delta), \qquad M_T = \min_{1 \le t \le T} m_t, \qquad \text{Alarm iff } (m_T - M_T) > \lambda.
+\label{eq:page_hinkley}
+\end{equation}
+Finally, \textbf{Conditional TreeSHAP} \citep{lundberg2020trees} executes automatically only for \texttt{MEDIUM}/\texttt{HIGH} alerts and on-demand for \texttt{LOW}-risk inspections, paired with \texttt{nthread=1} to eliminate cross-worker thread thrashing. Algorithm~\ref{alg:sentinel} summarizes the complete online scoring step.
+
+\begin{algorithm}[t]
+\caption{Amortized $O(1)$ Causal Entity-Graph Extraction and Calibrated Bayes Risk Decisioning}
+\label{alg:sentinel}
+\scriptsize
+\begin{algorithmic}[1]
+\Require Arriving event $e_i = (t_i, A_i, u_i, d_i, m_i, c_i)$; bounded LRU state $\mathcal{H}_{<t_i}$; calibrated model $(f, a, b)$; aux Isolation Forest $g_{\text{IF}}$; cost params $(C_a, \gamma)$; novelty threshold $\theta_{\text{IF}}=0.85$.
+\Ensure Calibrated probability $\hat{p}_i$, risk tier, decision $\hat{y}_i$, optional Top-10 TreeSHAP $\boldsymbol{\psi}_i$.
+\State Evict expired timestamps ($< t_i - W$) from heads of account deques $\mathcal{Q}_W(u_i)$ and entity deques $\mathcal{Q}_{24\text{h}}(d_i), \mathcal{Q}_{1\text{h}}(d_i), \mathcal{Q}_{1\text{h}}(m_i)$, decrementing active-account reference maps $\mathcal{A}_{24\text{h}}(d_i), \mathcal{A}_{1\text{h}}(m_i)$.
+\State Compute 16 single-account tabular features $\mathbf{x}_i^{\text{tab}}$ strictly from $\mathcal{H}_{<t_i}$.
+\State Compute 4 Causal Entity-Graph features $\mathbf{x}_i^{\text{graph}}$ via Eqs.~(\ref{eq:dev_shared})--(\ref{eq:merch_sum}) strictly from $\mathcal{H}_{<t_i}$; set $\mathbf{x}_i \leftarrow [\mathbf{x}_i^{\text{tab}}; \mathbf{x}_i^{\text{graph}}]$.
+\State \textbf{Post-extraction update:} Append $e_i$ to $\mathcal{Q}_W(u_i), \mathcal{Q}_{24\text{h}}(d_i), \mathcal{Q}_{1\text{h}}(d_i), \mathcal{Q}_{1\text{h}}(m_i)$ and increment $\mathcal{A}_{24\text{h}}(d_i), \mathcal{A}_{1\text{h}}(m_i)$.
+\State Compute calibrated posterior $\hat{p}_i \leftarrow \sigma(a \cdot \operatorname{logit}(f(\mathbf{x}_i)) + b)$ with \texttt{nthread=1} (Eq.~\ref{eq:platt}).
+\State Compute auxiliary novelty score $a_{\text{IF}} \leftarrow \operatorname{clip}(-g_{\text{IF}}(\mathbf{x}_i), 0, 1)$ (never linearly blended into $\hat{p}_i$).
+\State Compute instance-dependent Bayes threshold $\tau^*(A_i) \leftarrow (C_a + \gamma A_i) / ((1+\gamma)A_i)$ (Eq.~\ref{eq:bayes_rule}).
+\State Set $\hat{y}_i \leftarrow \mathbb{I}[\hat{p}_i > \tau^*(A_i)]$; assign tier (\texttt{HIGH}/\texttt{MEDIUM}/\texttt{LOW}); if tier = \texttt{LOW} and $a_{\text{IF}} \ge \theta_{\text{IF}}$, escalate to \texttt{MEDIUM}.
+\If{tier $\in \{\texttt{MEDIUM}, \texttt{HIGH}\}$ \textbf{or} analyst requests explanation}
+    \State Compute Top-10 local attributions $\boldsymbol{\psi}_i \leftarrow \text{TreeSHAP}(f, \mathbf{x}_i)$.
+\Else
+    \State $\boldsymbol{\psi}_i \leftarrow \emptyset$ \Comment{Skip SHAP on benign hot-path traffic}
+\EndIf
+\State \Return $(\hat{p}_i, \text{tier}, \hat{y}_i, \boldsymbol{\psi}_i)$
+\end{algorithmic}
+\end{algorithm}
+
+%% ============================================================================
+\section{Experimental Setup}
+\label{sec:setup}
+%% ============================================================================
+
+\subsection{Five Chronological Public Benchmarks (9.72M Transactions)}
+To validate generalization across e-commerce cards, European retail cards, synthetic mobile money, real-world-calibrated bank account opening with demographic drift, and large-scale inter-bank transfer graphs, we evaluate across \textbf{five public benchmarks totaling 9,724,104 transactions} (Table~\ref{tab:datasets}):
+\begin{enumerate}
+    \item \textbf{IEEE-CIS Fraud Detection} \citep{ieee_cis_2019}: 590,540 e-commerce transactions sorted by \texttt{TransactionDT}, strict 60/20/20 split (118,108 test rows, 3.44\% fraud, \$609,934.35 test fraud exposure). Online models use 20 strictly causal features built from pre-authorization columns; offline upper bounds evaluate 71 Vesta rich features plus our 4 entity-graph features (75 total).
+    \item \textbf{ULB CreditCard} \citep{dalpozzolo2018credit}: 284,807 European cardholder transactions sorted by \texttt{Time}, 60/20/20 split (56,962 test rows, 0.132\% fraud), 30 features (\texttt{V1--V28}, train-fitted \texttt{Amount\_scaled}, \texttt{Time\_scaled}) with exact raw EUR \texttt{Amount} for Bahnsen auditing.
+    \item \textbf{PaySim} \citep{lopez2016paysim}: 2,770,409 mobile-money \texttt{TRANSFER}/\texttt{CASH\_OUT} records (554,082 test rows, 0.30\% fraud). Primary causal evaluation uses 8 pre-transaction features excluding \texttt{newbalanceOrig}/\texttt{newbalanceDest}.
+    \item \textbf{Feedzai Bank Account Fraud (BAF Base, NeurIPS 2022)} \citep{jesus2022baf}: 1,000,000 bank account-opening applications spanning eight chronological months (Months 0--7, fraud incidence rising from 0.87\% in Month~2 to 1.47\% in Month~7). Following the official NeurIPS 2022 split, Months 0--4 form $\mathcal{D}_{\text{tr}}$ (675,666 rows), Month~5 $\mathcal{D}_{\text{val}}$ (119,323 rows), and Months 6--7 $\mathcal{D}_{\text{te}}$ (205,011 rows, 1.404\% fraud, 50 train-encoded features after dropping constant \texttt{device\_fraud\_count}), audited for \texttt{Recall@5\%FPR}, Bahnsen savings on \texttt{proposed\_credit\_limit} (\$2.32M test exposure), and age-based Predictive Equality ($\text{age} \ge 50$, 18.3\% of applicants).
+    \item \textbf{IBM AML HI-Small (NeurIPS 2023)} \citep{altman2023aml}: 5,078,345 inter-bank transfer records chronologically sorted by \texttt{Timestamp} and split 60/20/20 (3,047,007 train / 1,015,669 val / 1,015,669 test; 0.1768\% illicit test rate). True sender/recipient entity IDs (\texttt{From Bank:Account} $\to$ \texttt{To Bank:Account.1}) directly evaluate 14 single-account tabular features versus 18 tabular + real counterparty Entity-Graph features, with real-USD Bahnsen auditing on the 378,885 USD test transfers (\$199.71M illicit exposure; zero synthetic FX conversion).
+\end{enumerate}
+
+\begin{table*}[t]
+\centering
+\caption{Summary of the five strictly chronological public benchmarks evaluated in this study (9,724,104 total transactions).}
+\label{tab:datasets}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrrll@{}}
+\toprule
+\textbf{Dataset} & \textbf{Total Rows} & \textbf{Test Rows} & \textbf{Test Fraud} & \textbf{Features} & \textbf{Entity Graph / Audit Focus} & \textbf{Amount Unit} \\
+\midrule
+IEEE-CIS (Online / Rich) & 590,540 & 118,108 & 3.44\% & 20 / 71--75 & Device + proxy merchant; 6-mo drift & USD (\$609.9k fraud) \\
+ULB CreditCard & 284,807 & 56,962 & 0.132\% & 30 & Cross-domain calibration + EUR Bayes & EUR (raw \texttt{Amount}) \\
+PaySim (Pre-Txn Causal) & 2,770,409 & 554,082 & 0.30\% & 8 causal & Pre- vs. post-balance leakage proof & Sim. currency \\
+Feedzai BAF (NeurIPS '22) & 1,000,000 & 205,011 & 1.404\% & 50 & Age fairness ($\ge 50$) + 8-mo drift & Credit limit (\$2.32M) \\
+IBM AML HI-Small ('23) & 5,078,345 & 1,015,669 & 0.177\% & 14 / 18 & Real Account$\to$Account fan-in graph & USD (\$199.7M illicit) \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Baselines, Hyperparameters, Statistical Tests, and Load Harness}
+We benchmark nine model families plus five imbalance/cost-sensitive training regimes whose exact hyperparameters are documented in Table~\ref{tab:hyperparams}. All single-transaction CPU latencies (p50/p95 ms) are measured over 200 sequential single-row predictions after 15 warm-up calls with \texttt{n\_jobs=1} on an Intel Core i7-12700H (15.7~GB RAM, Python 3.12). Confidence intervals and pairwise two-sided $p$-values use exact pre-sorted $O(N)$ \textbf{stratified bootstrap} ($n_{\text{boot}}=1{,}000$ on IEEE-CIS/ULB; $500$ on 205k--1.02M BAF/IBM AML splits) resampling identical test indices across paired models. Multi-seed stability spans seeds $\{42, 101, 202, 303, 404\}$. End-to-end serving is measured inside non-root read-only Docker Compose containers (FastAPI, PostgreSQL~15, Redis~7, 1.5~GB backend cap) under 20 concurrent keep-alive HTTP clients ($N=2{,}000$ live requests/endpoint).
+
+\begin{table}[t]
+\centering
+\caption{Model families, imbalance/cost-sensitive training regimes, and fixed hyperparameters used across benchmarks.}
+\label{tab:hyperparams}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Model / Regime} & \textbf{Key Hyperparameters (Fixed Across Experiments)} \\
+\midrule
+Logistic Regression & \texttt{StandardScaler} + L2 penalty, \texttt{max\_iter=300}, \texttt{random\_state=42} \\
+MLP (Neural Net) & \texttt{StandardScaler} + hidden \texttt{(64, 32)} ReLU, Adam, \texttt{early\_stopping=True}, batch 1024/2048 \\
+Random Forest & \texttt{n\_estimators=100}, \texttt{max\_depth=12}, \texttt{min\_samples\_leaf=20} \\
+HistGradientBoosting & \texttt{max\_iter=160}, \texttt{max\_depth=6}, \texttt{learning\_rate=0.06} \\
+LightGBM & \texttt{n\_estimators=220}, \texttt{max\_depth=6}, \texttt{num\_leaves=31}, \texttt{lr=0.05}, \texttt{subsample=0.8} \\
+CatBoost & \texttt{iterations=300}, \texttt{depth=6}, \texttt{lr=0.08}, \texttt{eval\_metric=PRAUC}, early stop 30 \\
+XGBoost (Raw / +Platt) & \texttt{n\_estimators=140}, \texttt{max\_depth=4}, \texttt{lr=0.08}, \texttt{min\_child\_weight=15}, \texttt{hist}, early stop 25 \\
+Isolation Forest (Aux/Hyb) & \texttt{n\_estimators=100}, \texttt{max\_samples=256}, fit on $\le 50\text{k}$ normal train rows; Hyb: $0.7\hat{p}+0.3 a_{\text{IF}}$ \\
+\texttt{scale\_pos\_weight} & XGBoost with class weight $N_{\text{neg}}/N_{\text{pos}} = 28.56$ (raw and validation-Platt recalibrated) \\
+Undersampling (1:4) & Random majority undersampling to 1:4 pos:neg ratio on $\mathcal{D}_{\text{tr}}$ \citep{dalpozzolo2015undersampling} \\
+SMOTE ($k=5$) & Standardized $k=5$-NN minority oversampling to 1:4 pos:neg on $\mathcal{D}_{\text{tr}}$ \citep{chawla2002smote} \\
+CS-XGBoost (Amt-Wtd) & Sample weight $w_i = \max(A_i - C_a, 1)$ for $y_i=1$, $C_a=\$5$ for $y_i=0$ \citep{vanderschueren2022predict} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%% ============================================================================
+\section{Experimental Results: Discrimination, Ablations, Calibration, and Drift}
+\label{sec:results}
+%% ============================================================================
+
+\subsection{Nine-Model Comparison and Accuracy--Latency Pareto Frontier (RQ1)}
+Table~\ref{tab:baselines} and Figure~\ref{fig:ablation_pareto}(b) report the nine-model benchmark on IEEE-CIS 20 causal online features. Three findings emerge: (1) GBDTs decisively surpass neural and linear models---XGBoost + Platt reaches PR-AUC 0.1537 vs. 0.1017 for MLP ($\Delta = +0.0520, p=0.001$) and 0.0779 for Logistic Regression, corroborating \citet{grinsztajn2022tabular}; (2) the top three GBDTs tie statistically on PR-AUC (LightGBM 0.1546, $p=0.664$; CatBoost 0.1544, $p=0.742$; Table~\ref{tab:sig_tests}), yet \textbf{XGBoost + Platt} achieves the \textbf{highest ROC-AUC} (0.7784, beating CatBoost at $p=0.001$), \textbf{highest VDR@\$5} (78.04\%), \textbf{tightest five-seed variance} ($0.1531 \pm 0.0010$ vs. $0.1504 \pm 0.0027$ for LightGBM; Table~\ref{tab:multiseed}), and \textbf{fastest CPU inference} (0.33~ms p95---2.3$\times$ faster than CatBoost and 3.6$\times$ faster than LightGBM); and (3) Hybrid (XGB+Platt+IF) is strictly Pareto-dominated (PR-AUC $-0.0076, p=0.001$, 27$\times$ slower at 8.96~ms, and catastrophic financial collapse).
+
+\begin{table*}[t]
+\centering
+\caption{Nine-model benchmark on IEEE-CIS 20 causal online features ($N=118{,}108$, 1,000-draw stratified bootstrap 95\% CIs). \textbf{Sav@\$5} and \textbf{VDR@\$5}: Bahnsen Bayes savings and Value Detection Rate at $C_a=\$5, \gamma=0$; \textbf{R@1\%/2\%}: recall at 1\% and 2\% HITL budgets.}
+\label{tab:baselines}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lccccccccc@{}}
+\toprule
+\textbf{Model} & \textbf{PR-AUC [95\% CI]} & \textbf{ROC} & \textbf{Brier} & \textbf{ECE} & \textbf{p95} & \textbf{Sav@\$5} & \textbf{VDR@\$5} & \textbf{R@1\%} & \textbf{R@2\%} \\
+ & & \textbf{AUC} & & & \textbf{(ms)} & \textbf{(\%)} & \textbf{(\%)} & \textbf{(\%)} & \textbf{(\%)} \\
+\midrule
+Logistic Regression & 0.0779 [0.0748, 0.0811] & 0.7132 & 0.03409 & 0.00467 & 0.90 & 53.08 & 74.99 & 2.71 & 6.72 \\
+MLP (Neural Net) & 0.1017 [0.0974, 0.1064] & 0.7551 & 0.03512 & 0.01055 & 0.92 & 54.33 & 73.69 & 4.23 & 9.65 \\
+HistGradientBoosting & 0.1467 [0.1377, 0.1568] & 0.7727 & 0.03132 & 0.00217 & 13.86 & 57.54 & 77.24 & 8.88 & 14.00 \\
+Random Forest & 0.1498 [0.1406, 0.1594] & 0.7760 & 0.03126 & 0.00170 & 10.38 & 56.50 & 77.39 & 9.15 & 14.10 \\
+Hybrid (XGB+Platt+IF) & 0.1461 [0.1370, 0.1556] & 0.7491 & 0.04557 & 0.11914 & 8.96 & 19.12 & 97.82 & 9.84 & 15.33 \\
+CatBoost & 0.1544 [0.1445, 0.1649] & 0.7742 & 0.03118 & 0.00243 & 0.75 & \textbf{57.72} & 77.08 & 9.82 & 14.79 \\
+LightGBM & \textbf{0.1546} [0.1450, 0.1648] & 0.7778 & 0.03117 & 0.00210 & 1.19 & 57.47 & 77.09 & 9.38 & 14.62 \\
+XGBoost (Raw) & 0.1537 [0.1444, 0.1634] & \textbf{0.7784} & \textbf{0.03113} & \textbf{0.00168} & \textbf{0.33} & 57.40 & 77.44 & 9.82 & \textbf{15.23} \\
+\textbf{XGBoost + Platt (Ours)} & 0.1537 [0.1444, 0.1634] & \textbf{0.7784} & 0.03119 & 0.00216 & \textbf{0.33} & 57.46 & \textbf{78.04} & 9.82 & \textbf{15.23} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig1_ablation_and_pareto.pdf}
+\caption{IEEE-CIS chronological evaluation: (a) granular feature and entity-graph ablation with 1,000-draw 95\% CIs; (b) nine-model accuracy--latency Pareto frontier positioning \textbf{XGBoost + Platt} at 0.33~ms p95.}
+\label{fig:ablation_pareto}
+\end{figure*}
+
+\subsection{Granular Entity-Graph, Rich-Feature, and Leakage Ablations (RQ1)}
+Table~\ref{tab:ablations} and Table~\ref{tab:sig_tests} isolate each feature group on IEEE-CIS. Expanding from 16 single-account tabular features (PR-AUC 0.1341) to \textbf{18 Tabular + Device-Graph} lifts PR-AUC to \textbf{0.1562 (+16.5\%, $\Delta=+0.0221, p=0.001$)}, whereas adding only the two merchant-graph features slightly lowers PR-AUC (0.1301, $\Delta=-0.0040$) because IEEE-CIS lacks true merchant identifiers and forces a coarse geographic proxy (\texttt{addr1:ProductCD}). Retaining all 20 features delivers +14.6\% PR-AUC ($p=0.001$) and peak ROC-AUC (0.7784); crucially, Section~\ref{sec:ibm_aml} proves that when exact counterparty IDs exist (IBM AML, 5.08M rows), these same counterparty fan-in features lift PR-AUC by \textbf{+84.2\%}. Comparing against Vesta's 71 offline proprietary features (PR-AUC 0.4398; 75 with our 4 graph features: 0.4415, ECE $0.00585 \to 0.00541$) quantifies the transparent trade-off of strict online pre-authorization budgets. Meanwhile, leakage audits show random splitting inflates IEEE-CIS PR-AUC by \textbf{+31.5\%} (0.2021 vs. 0.1537) and post-authorization balances inflate PaySim to a trivial 1.0000 (vs. 0.9580 causal).
+
+\begin{table*}[t]
+\centering
+\caption{Granular feature-group ablations (XGBoost + Platt, IEEE-CIS test split, $N=118{,}108$, $n_{\text{boot}}=1{,}000$) plus 71/75 offline Vesta rich bounds.}
+\label{tab:ablations}
+\scriptsize
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Feature Configuration} & \textbf{Feat.} & \textbf{PR-AUC [95\% CI]} & \textbf{ROC-AUC} & \textbf{ECE} & \textbf{Sav@\$5 (\%)} & \textbf{VDR@\$5 (\%)} \\
+\midrule
+8 Core Features & 8 & 0.1062 [0.0995, 0.1132] & 0.7082 & 0.00207 & 53.99 & 76.12 \\
+16 Causal Tabular Only & 16 & 0.1341 [0.1267, 0.1420] & 0.7754 & 0.00214 & 57.14 & 78.51 \\
+18 Tabular + Merchant-Graph Proxy & 18 & 0.1301 [0.1227, 0.1375] & 0.7761 & 0.00192 & 57.06 & 78.05 \\
+\textbf{18 Tabular + Device-Graph Only} & \textbf{18} & \textbf{0.1562 [0.1468, 0.1662]} & 0.7781 & 0.00248 & \textbf{57.59} & \textbf{78.56} \\
+20 Full Causal (Tabular + Entity-Graph) & 20 & 0.1537 [0.1444, 0.1634] & \textbf{0.7784} & 0.00216 & 57.46 & 78.04 \\
+\midrule
+71 Rich Offline Vesta Features & 71 & 0.4398 [0.4246, 0.4547] & 0.8731 & 0.00585 & 66.70 & 84.03 \\
+75 Rich Offline + 4 Causal Entity-Graph & 75 & 0.4415 [0.4258, 0.4571] & 0.8732 & 0.00541 & 66.89 & 84.23 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table}[t]
+\centering
+\caption{Exact paired stratified bootstrap significance tests on IEEE-CIS ($n_{\text{boot}}=1{,}000$; $\Delta = \text{A} - \text{B}$).}
+\label{tab:sig_tests}
+\scriptsize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Pairwise Comparison (A vs. B)} & \textbf{$\Delta$ PR-AUC [95\% CI]} & \textbf{$p_{\text{PR}}$} & \textbf{$\Delta$ ROC} & \textbf{$p_{\text{ROC}}$} \\
+\midrule
+20 Full Causal vs. 16 Tabular & $+0.0196$ [$+0.0135, +0.0262$] & \textbf{0.001} & $+0.0030$ & \textbf{0.002} \\
+18 Device-Graph vs. 16 Tabular & $+0.0221$ [$+0.0161, +0.0288$] & \textbf{0.001} & $+0.0027$ & \textbf{0.001} \\
+18 Merchant-Proxy vs. 16 Tabular & $-0.0040$ [$-0.0068, -0.0014$] & 0.001 & $+0.0007$ & 0.316 \\
+75 Rich+Graph vs. 71 Rich Only & $+0.0016$ [$-0.0024, +0.0059$] & 0.438 & $+0.0001$ & 0.916 \\
+\midrule
+XGB+Platt vs. CatBoost & $-0.0007$ [$-0.0047, +0.0029$] & 0.742 & $+0.0042$ & \textbf{0.001} \\
+XGB+Platt vs. LightGBM & $-0.0009$ [$-0.0049, +0.0032$] & 0.664 & $+0.0006$ & 0.506 \\
+XGB+Platt vs. MLP & $+0.0520$ [$+0.0448, +0.0592$] & \textbf{0.001} & $+0.0233$ & \textbf{0.001} \\
+XGB+Platt vs. Hybrid (XGB+IF) & $+0.0076$ [$+0.0064, +0.0089$] & \textbf{0.001} & $+0.0293$ & \textbf{0.001} \\
+XGB+Platt vs. SMOTE & $+0.0134$ [$+0.0066, +0.0196$] & \textbf{0.001} & $+0.0230$ & \textbf{0.001} \\
+XGB+Platt vs. CS-XGBoost & $+0.0795$ [$+0.0706, +0.0885$] & \textbf{0.001} & $+0.0986$ & \textbf{0.001} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Five-seed stability (seeds 42, 101, 202, 303, 404; mean $\pm$ s.d.) of top-3 GBDTs on IEEE-CIS 20 causal features.}
+\label{tab:multiseed}
+\scriptsize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Model} & \textbf{PR-AUC} & \textbf{ROC-AUC} & \textbf{ECE} & \textbf{Sav@\$5 (\%)} \\
+\midrule
+XGBoost + Platt & $0.1531 \pm 0.0010$ & $\mathbf{0.7774 \pm 0.0007}$ & $0.00224 \pm 0.00008$ & $57.39 \pm 0.13$ \\
+LightGBM & $0.1504 \pm 0.0027$ & $0.7768 \pm 0.0011$ & $\mathbf{0.00200 \pm 0.00014}$ & $57.49 \pm 0.12$ \\
+CatBoost & $\mathbf{0.1536 \pm 0.0013}$ & $0.7731 \pm 0.0007$ & $0.00216 \pm 0.00022$ & $\mathbf{57.52 \pm 0.19}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Predict-then-Optimize vs. Cost-Sensitive Training, Resampling, and Hybrid Blending (RQ2)}
+\label{sec:calib_ablation}
+Tables~\ref{tab:calibration} and \ref{tab:cost_imbalance}, alongside Figures~\ref{fig:calibration} and \ref{fig:cost_imbalance}, expose a critical decision-support hazard spanning five common industry practices.
+
+First, among post-hoc calibrators on unweighted XGBoost (Table~\ref{tab:calibration}), Raw, Platt, Isotonic, and Temperature Scaling ($T=1.01$) all preserve tight calibration ($\mathrm{ECE} \in [0.00168, 0.00248]$) and strong Bayes savings (57.40\%--57.46\% at \$5; 43.98\%--44.31\% at \$10). By contrast, \textbf{every uncalibrated prior-distorting technique triggers severe calibration destruction and financial collapse under Bayes Eq.~(\ref{eq:bayes_rule})}:
+\begin{itemize}
+    \item \textbf{Hybrid Isolation Forest blend} inflates ECE \textbf{55$\times$} (0.11914), collapsing savings to 19.12\% at \$5 and \textbf{$-6.91\%$ net loss} at \$10 (reproduced at \textbf{96$\times$ ECE} on BAF and \textbf{676$\times$ ECE} on IBM AML).
+    \item \textbf{\texttt{scale\_pos\_weight} (28.56)} inflates ECE \textbf{159$\times$} (0.34377), flagging 75.99\% of transactions and crashing \$10 savings to \textbf{$-48.68\%$ net loss}.
+    \item \textbf{SMOTE ($k=5$)} inflates ECE \textbf{72$\times$} (0.15644), crashing \$10 savings to \textbf{$-24.26\%$ net loss} while hurting PR-AUC ($-0.0134, p=0.001$).
+    \item \textbf{Amount-Weighted CS-XGBoost} inflates ECE \textbf{119$\times$} (0.25758), crashing \$10 savings to \textbf{$-19.46\%$ net loss} and halving PR-AUC ($0.0742$ vs. $0.1537, p=0.001$) because outlier-dollar frauds dominate tree splits.
+    \item \textbf{Random Undersampling (1:4)} inflates ECE \textbf{62$\times$} (0.13358), dropping \$10 savings to +3.85\%.
+\end{itemize}
+Second, post-hoc validation Platt calibration rescues \textbf{+35 to +91 percentage points} across all distorted regimes (confirming \citet{dalpozzolo2015undersampling} and \citet{vanderschueren2022predict}). Crucially, even \emph{after} Platt recalibration, unweighted \emph{predict-then-optimize} (\textbf{XGBoost + Platt}) significantly outperforms \texttt{SMOTE + Platt} ($+1.81$~pp at \$5, $+1.78$~pp at \$10, $+0.0134$ PR-AUC), \texttt{scale\_pos\_weight + Platt} ($+1.43$~pp at \$10, $+0.0061$ PR-AUC), and \texttt{CS-XGBoost + Platt} (\textbf{+7.99~pp at \$10} and 2.07$\times$ higher PR-AUC). Transparently, \texttt{Undersampling 1:4 + Platt} matches Bayes dollar savings within $0.29$~pp (57.75\%/44.57\%) at the cost of a significant $-5.5\%$ PR-AUC drop ($0.1452$ vs. $0.1537, p=0.001$), confirming unweighted \texttt{XGBoost + Platt} as the cleanest general-purpose decision engine.
+
+\begin{table}[t]
+\centering
+\caption{Post-hoc probability calibration comparison vs. linear Hybrid IF blending on IEEE-CIS 20 causal features.}
+\label{tab:calibration}
+\scriptsize
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Calibration / Scoring Regime} & \textbf{PR-AUC} & \textbf{Brier} & \textbf{ECE} & \textbf{Sav@\$5 (\%)} & \textbf{Sav@\$10 (\%)} \\
+\midrule
+Uncalibrated (XGBoost Raw) & 0.1537 & \textbf{0.03113} & \textbf{0.00168} & 57.40 & 44.17 \\
+\textbf{Platt Scaling (Logit Sigmoid)} & \textbf{0.1537} & 0.03119 & 0.00216 & \textbf{57.46} & \textbf{44.31} \\
+Isotonic Regression & 0.1537 & 0.03122 & 0.00216 & 57.42 & 44.16 \\
+Temperature Scaling ($T = 1.01$) & 0.1537 & \textbf{0.03113} & 0.00248 & 57.42 & 43.98 \\
+\midrule
+Hybrid Blend (0.7 XGB + 0.3 IF) & 0.1461 & 0.04557 & 0.11914 & \textcolor{red!70!black}{19.12} & \textcolor{red!70!black}{\textbf{-6.91}} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table*}[t]
+\centering
+\caption{Predict-then-Optimize (\texttt{XGBoost + Platt}) vs. imbalance resampling and instance-dependent cost-sensitive training on IEEE-CIS (1,000-draw paired bootstrap vs. Champion). Uncalibrated reweighting/resampling causes severe net financial loss under Bayes Eq.~(\ref{eq:bayes_rule}).}
+\label{tab:cost_imbalance}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Training / Calibration Strategy} & \textbf{PR-AUC [95\% CI]} & \textbf{$p$ vs. Champ} & \textbf{ECE} & \textbf{Sav@\$5 (\%)} & \textbf{Sav@\$10 (\%)} & \textbf{Alert@\$10 (\%)} \\
+\midrule
+\textbf{XGBoost + Platt (Predict-then-Opt)} & \textbf{0.1537 [0.1444, 0.1634]} & --- & 0.00216 & 57.46 & 44.31 & 12.38 \\
+\midrule
+XGBoost (\texttt{scale\_pos\_weight}, Raw) & 0.1476 [0.1394, 0.1565] & 0.001 & 0.34377 & \textcolor{red!70!black}{13.68} & \textcolor{red!70!black}{\textbf{-48.68}} & 75.99 \\
+XGBoost (\texttt{scale\_pos\_weight} + Platt) & 0.1476 [0.1394, 0.1565] & 0.001 & 0.00250 & 57.30 & 42.88 & 12.35 \\
+XGBoost + Undersampling 1:4 (Raw) & 0.1452 [0.1371, 0.1540] & 0.001 & 0.13358 & 32.69 & \textcolor{red!70!black}{3.85} & 45.24 \\
+XGBoost + Undersampling 1:4 + Platt & 0.1452 [0.1371, 0.1540] & 0.001 & \textbf{0.00205} & \textbf{57.75} & \textbf{44.57} & 12.22 \\
+XGBoost + SMOTE $k=5$ (Raw) & 0.1403 [0.1321, 0.1505] & 0.001 & 0.15644 & \textcolor{red!70!black}{12.02} & \textcolor{red!70!black}{\textbf{-24.26}} & 61.00 \\
+XGBoost + SMOTE $k=5$ + Platt & 0.1403 [0.1321, 0.1505] & 0.001 & 0.00359 & 55.65 & 42.53 & 13.51 \\
+CS-XGBoost (Amount-Weighted, Raw) & 0.0742 [0.0696, 0.0794] & 0.001 & 0.25758 & 26.70 & \textcolor{red!70!black}{\textbf{-19.46}} & 58.96 \\
+CS-XGBoost (Amount-Weighted + Platt) & 0.0742 [0.0696, 0.0794] & 0.001 & 0.00545 & 53.83 & 36.32 & 18.20 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig3_calibration_reliability.pdf}
+\caption{Calibration reliability on IEEE-CIS: (a) quantile reliability diagram exposing upward probability distortion from linear Isolation Forest blending ($\mathrm{ECE}=0.1191$); (b) collapse in realized Bayes Bahnsen savings at $C_a=\$5$ and $C_a=\$10$.}
+\label{fig:calibration}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig5_imbalance_and_cost_calibration.pdf}
+\caption{Predict-then-Optimize vs. cost-sensitive training and resampling on IEEE-CIS: (a) 55$\times$--159$\times$ ECE inflation before validation Platt calibration; (b) realized Bahnsen savings at $C_a=\$10$ showing deep net losses rescued by +35 to +91~pp via Platt recalibration.}
+\label{fig:cost_imbalance}
+\end{figure*}
+
+\subsection{Silent Chronological Concept Drift and Adaptive Recovery (RQ4)}
+Partitioning IEEE-CIS into six ~30-day slices (98,423 rows/month), we train a static Champion on Months 1--3 and monitor Months 4--6 (Table~\ref{tab:drift}, Figure~\ref{fig:drift}). Static PR-AUC decays monotonically from 0.1702 (M4) to 0.1536 (M6, $-9.8\%$) while ECE rises $+55.8\%$ ($3.55 \to 5.53 \times 10^{-3}$), yet \textbf{unlabeled score PSI remains below 0.008 across all three months} (25$\times$ below the 0.20 alert threshold). Supervised \texttt{PageHinkleyDriftMonitor} fires in Month~4, triggering rolling-window adaptive refit + Platt recalibration that recovers \textbf{+6.1\% Month-6 PR-AUC} ($0.1536 \to 0.1630$) and cuts Month-6 ECE by \textbf{52.1\%} ($5.53 \to 2.65 \times 10^{-3}$). On Feedzai BAF Months 5--7, score PSI similarly stays silent ($0.009$--$0.010$) while fraud incidence climbs from 1.183\% (M5) to 1.475\% (M7) and static ECE triples ($0.00067 \to 0.00207$); because BAF Month~7 undergoes an abrupt prior-rate shift rather than gradual covariate drift, rolling retraining tracks static closely (M7 PR-AUC 0.2181 vs. 0.2203), highlighting that sudden prior shifts primarily require lightweight prior-intercept recalibration rather than discarding older training data.
+
+\begin{table}[t]
+\centering
+\caption{Six-month chronological concept-drift evaluation on IEEE-CIS (Months 4--6): static Champion vs. Page-Hinkley adaptive refit.}
+\label{tab:drift}
+\scriptsize
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Slice} & \textbf{Score PSI} & \textbf{PH} & \textbf{Static} & \textbf{Adaptive} & \textbf{Static ECE} & \textbf{Adaptive ECE} \\
+ & \textbf{(vs. M3)} & \textbf{Alarm} & \textbf{PR-AUC} & \textbf{PR-AUC} & \textbf{($\times 10^{-3}$)} & \textbf{($\times 10^{-3}$)} \\
+\midrule
+Month 4 & 0.0072 (OK) & \textbf{Yes (1)} & 0.1702 & 0.1702 & 3.55 & 3.55 \\
+Month 5 & 0.0016 (OK) & No & 0.1611 & \textbf{0.1671} (+3.7\%) & 4.20 & \textbf{2.36} (-43.8\%) \\
+Month 6 & 0.0008 (OK) & No & 0.1536 & \textbf{0.1630} (+6.1\%) & 5.53 & \textbf{2.65} (-52.1\%) \\
+\midrule
+\textbf{Mean M4--M6} & $< 0.008$ & 1 & 0.1616 & \textbf{0.1668 (+3.22\%)} & 4.43 & \textbf{2.85 (-35.7\%)} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig4_concept_drift_timeline.pdf}
+\caption{Chronological concept drift across IEEE-CIS Months 4--6: (a) monotonic static PR-AUC decay vs. Page-Hinkley adaptive recovery (+6.1\% in M6); (b) calibration error cut by 52.1\% in M6 while unlabeled Score PSI remains silently below 0.008.}
+\label{fig:drift}
+\end{figure*}
+
+%% ============================================================================
+\section{Cross-Dataset Generalization, Demographic Fairness, Financial Sensitivity, and Live Load}
+\label{sec:cross_ops}
+%% ============================================================================
+
+\subsection{Feedzai BAF (1M Rows): Generalization and Demographic Fairness Mitigation (RQ3)}
+Table~\ref{tab:baf_fairness} and Figure~\ref{fig:baf_aml}(a) report results on Feedzai BAF (205,011 test applications across Months 6--7). \textbf{XGBoost + Platt} achieves peak ROC-AUC (0.8944), peak \texttt{Recall@5\%FPR} (\textbf{58.48\%} vs. 47.26\% MLP, paired $p=0.002$), lowest ECE (\textbf{0.00141}, cutting Raw XGBoost ECE by 62.9\%), and highest Bahnsen \$10 credit-limit savings (\textbf{75.37\%}). Linearly blending Isolation Forest reproduces the exact IEEE-CIS failure mode: ECE inflates \textbf{95.6$\times$} (0.13481), triggering a 100\% alert flood and crashing savings to \textbf{11.52\%} ($p=0.002$).
+
+Crucially, auditing demographic fairness reveals that under a single validation-tuned 5\%-FPR threshold, applicants aged $\ge 50$ experience a \textbf{3.0$\times$ higher false-positive rate} (13.96\% vs. 4.59\%, Predictive Equality Ratio $\mathrm{PE}=0.3289$), replicating \citet{jesus2022baf}. Applying post-hoc \textbf{group-calibrated thresholds} ($\tau_{\ge 50}=0.08751, \tau_{<50}=0.03189$, fit solely on Month~5 validation) equalizes false-positive burdens (6.37\% vs. 6.03\%, raising \textbf{PE nearly threefold to 0.9468}) at a modest 2.36~pp recall trade-off (56.12\%) with unchanged overall FPR (6.09\%).
+
+\begin{table*}[t]
+\centering
+\caption{Feedzai BAF (NeurIPS 2022, 1M rows; Months 6--7 test $N=205{,}011$): discrimination, calibration, Bahnsen savings ($C_a=\$10$ on credit limit), and age-based Predictive Equality ($\text{age} \ge 50$ vs. $<50$).}
+\label{tab:baf_fairness}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+\textbf{Model / Thresholding} & \textbf{PR-AUC} & \textbf{ROC-AUC} & \textbf{ECE} & \textbf{Sav@\$10} & \textbf{R@5\%FPR} & \textbf{FPR $\ge 50$} & \textbf{FPR $<50$} & \textbf{PE Ratio} \\
+ & & & & \textbf{(\%)} & \textbf{(\%)} & \textbf{(\%)} & \textbf{(\%)} & \textbf{($\uparrow$ fairer)} \\
+\midrule
+Logistic Regression & 0.1579 & 0.8763 & 0.00680 & 72.55 & 49.51 & 12.58 & 3.51 & 0.2793 \\
+MLP (Neural Net) & 0.1527 & 0.8745 & 0.00610 & 71.95 & 47.26 & 11.73 & 3.32 & 0.2828 \\
+LightGBM & 0.1947 & 0.8929 & 0.00400 & 74.27 & 57.92 & 14.07 & 4.56 & 0.3238 \\
+CatBoost & \textbf{0.1963} & 0.8924 & 0.00449 & 74.81 & 57.54 & 14.33 & 4.24 & 0.2960 \\
+XGBoost (Raw) & 0.1961 & \textbf{0.8944} & 0.00380 & 74.56 & \textbf{58.48} & 13.96 & 4.59 & 0.3289 \\
+\textbf{XGBoost + Platt (Global)} & 0.1961 & \textbf{0.8944} & \textbf{0.00141} & \textbf{75.37} & \textbf{58.48} & 13.96 & 4.59 & 0.3289 \\
+\textbf{XGBoost + Platt (Group-Cal.)} & 0.1961 & \textbf{0.8944} & \textbf{0.00141} & \textbf{75.37} & 56.12 & \textbf{6.37} & \textbf{6.03} & \textbf{0.9468} \\
+\midrule
+Hybrid (XGB+Platt+IF) & 0.1879 & 0.8460 & 0.13481 & \textcolor{red!70!black}{11.52} & 58.96 & 17.43 & 4.98 & 0.2855 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{IBM AML (5.08M Rows): Real Counterparty Entity-Graph Validation (RQ1)}
+\label{sec:ibm_aml}
+Table~\ref{tab:ibm_aml} and Figure~\ref{fig:baf_aml}(b) test our $O(1)$ Causal Entity-Graph on 5,078,345 real account-to-account transfers (\texttt{HI-Small\_Trans.csv}, test $N=1{,}015{,}669$, USD audit subset $N=378{,}885$, \$199.71M illicit exposure). Adding our four causal counterparty fan-in features surges PR-AUC by \textbf{+84.2\%} ($0.2602 \to 0.4793$, paired $\Delta=+0.2190$ $[+0.1998, +0.2361], p=0.002$), cuts ECE by \textbf{41.2\%} ($0.00034 \to 0.00020$), lifts \texttt{Precision@0.1\%} from 45.91\% to \textbf{71.77\%} (404.6$\times$ lift), boosts \texttt{Recall@1\%} from 67.41\% to \textbf{79.61\%}, and cuts Bayes \$25 alert volume by \textbf{30\%} (6.15\% $\to$ 4.32\%) while increasing fraud recall ($82.74\% \to 85.42\%$) and beating validation-tuned global thresholding by \textbf{+15.76~pp} (99.61\% vs. 83.85\%) and naive 0.50 by \textbf{+72.43~pp} (27.18\%). Again, Hybrid IF inflates ECE \textbf{676$\times$} (0.13518), explodes Bayes alert volume 17$\times$ (4.32\% $\to$ 73.62\%), and increases realized financial cost nearly 9$\times$ (\$6.97M vs. \$780k).
+
+\begin{table*}[t]
+\centering
+\caption{IBM AML HI-Small (5.08M chronological transfers; test $N=1{,}015{,}669$; real-USD Bahnsen audit $N=378{,}885$ at $C_a=\$25$).}
+\label{tab:ibm_aml}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+\textbf{Feature / Scoring Regime} & \textbf{PR-AUC [95\% CI]} & \textbf{ROC} & \textbf{ECE} & \textbf{P@0.1\%} & \textbf{R@1\%} & \textbf{Bayes Sav} & \textbf{Global $\tau^*$} & \textbf{Bayes Alert} \\
+ & & \textbf{AUC} & & \textbf{(\%)} & \textbf{(\%)} & \textbf{(\%)} & \textbf{Sav (\%)} & \textbf{Rate (\%)} \\
+\midrule
+14 Causal Tabular Only & 0.2602 [0.2393, 0.2804] & 0.9788 & 0.00034 & 45.91 & 67.41 & 99.61 & 72.14 & 6.15 \\
+\textbf{18 Tab + Real Entity-Graph} & \textbf{0.4793 [0.4554, 0.5008]} & \textbf{0.9855} & \textbf{0.00020} & \textbf{71.77} & \textbf{79.61} & \textbf{99.61} & \textbf{83.85} & \textbf{4.32} \\
+\midrule
+Hybrid (18-Feat + 0.3 IF) & 0.4177 [0.3903, 0.4408] & 0.9065 & 0.13518 & --- & --- & 96.51 & --- & \textcolor{red!70!black}{\textbf{73.62}} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig6_baf_fairness_and_aml_graph.pdf}
+\caption{Extended modern benchmarks: (a) Feedzai BAF (1M rows) age-based FPR disparity ($\mathrm{PE}=0.329$) resolved via validation group-calibrated thresholds ($\mathrm{PE}=0.947$); (b) IBM AML (5.08M rows) real counterparty Entity-Graph lifting PR-AUC +84.2\% ($p=0.002$) and Precision@0.1\% to 71.8\%.}
+\label{fig:baf_aml}
+\end{figure*}
+
+\subsection{Instance-Dependent Financial Sensitivity Across All Five Benchmarks (RQ2)}
+Table~\ref{tab:financial_sens} and Figure~\ref{fig:financial} sweep IEEE-CIS Bahnsen savings across eight operational regimes ($C_a \in \{\$1, \$5, \$10, \$25\}$, $\gamma \in \{0.00, 0.02\}$). Naive $\tau=0.50$ saves $\le 1.00\%$, whereas \textbf{instance-dependent Bayes thresholding (Eq.~\ref{eq:bayes_rule}) beats validation-tuned global $\tau^*$ across every single regime}: +13.82~pp at \$5 (57.46\% vs. 43.64\%, saving an extra \$84,293), +16.45~pp at \$10 (44.31\% vs. 27.86\%), and +18.24~pp at \$25 (26.67\% vs. 8.43\%---over 3$\times$ higher savings while reviewing just 4.82\% of transactions). Under 2\% customer friction ($\gamma=0.02$), calibrated Bayes retains 20.00\%--50.60\% savings. Table~\ref{tab:cross_fin} unifies calibrated Bayes performance across all five datasets (including ULB CreditCard EUR 62.96\% vs. 48.29\% naive and PaySim 99.99\% vs. 97.30\% naive).
+
+\begin{table}[t]
+\centering
+\caption{IEEE-CIS Bahnsen savings (\%) across investigation cost $C_a$ and customer friction $\gamma$ (\$609,934.35 fraud exposure).}
+\label{tab:financial_sens}
+\scriptsize
+\begin{tabular}{@{}ccccccc@{}}
+\toprule
+\textbf{$C_a$ (\$)} & \textbf{$\gamma$} & \textbf{Bayes Cal.} & \textbf{VDR / Alert} & \textbf{Global $\tau^*$} & \textbf{Naive 0.50} & \textbf{Gain vs.} \\
+ & & \textbf{Sav. (\%)} & \textbf{(\% / \%)} & \textbf{Sav. (\%)} & \textbf{Sav. (\%)} & \textbf{Global (pp)} \\
+\midrule
+1.0 & 0.00 & \textbf{83.98} & 95.43 / 59.13 & 82.43 & 1.00 & +1.55 \\
+1.0 & 0.02 & \textbf{50.60} & 79.62 / 30.66 & 50.04 & 0.97 & +0.56 \\
+5.0 & 0.00 & \textbf{57.46} & 78.04 / 21.26 & 43.64 & 0.90 & +13.82 \\
+5.0 & 0.02 & \textbf{37.98} & 66.84 / 13.50 & 31.79 & 0.87 & +6.19 \\
+10.0 & 0.00 & \textbf{44.31} & 68.28 / 12.38 & 27.86 & 0.77 & +16.45 \\
+10.0 & 0.02 & \textbf{29.69} & 57.66 / 8.38 & 19.76 & 0.74 & +9.93 \\
+25.0 & 0.00 & \textbf{26.67} & 49.98 / 4.82 & 8.43 & 0.38 & +18.24 \\
+25.0 & 0.02 & \textbf{20.00} & 42.60 / 3.36 & 6.53 & 0.35 & +13.47 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table*}[t]
+\centering
+\caption{Unified five-benchmark discrimination, calibration, and real-amount Bahnsen savings summary (\texttt{XGBoost + Platt}, 9.72M total transactions).}
+\label{tab:cross_fin}
+\scriptsize
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Dataset (Chronological Test Regime)} & \textbf{PR-AUC [95\% CI]} & \textbf{ROC-AUC} & \textbf{ECE} & \textbf{Bayes Sav.} & \textbf{Naive 0.50} \\
+\midrule
+IEEE-CIS (20 causal, USD, $C_a=\$5$) & 0.1537 [0.1444, 0.1634] & 0.7784 & 0.00216 & \textbf{57.46\%} & 0.90\% \\
+ULB CreditCard (30 feat, EUR, $C_a=5$) & 0.7813 [0.6821, 0.8661] & 0.9853 & 0.00025 & \textbf{62.96\%} & 48.29\% \\
+PaySim (8 pre-txn causal, SIM, $C_a=50$) & 0.9580 [0.9543, 0.9617] & 0.9994 & 0.00173 & \textbf{99.99\%} & 97.30\% \\
+Feedzai BAF (50 feat, Credit Limit, $C_a=\$10$) & 0.1961 [0.1831, 0.2091] & 0.8944 & 0.00141 & \textbf{75.37\%} & --- \\
+IBM AML HI-Small (18 graph, USD, $C_a=\$25$) & 0.4793 [0.4554, 0.5008] & 0.9855 & 0.00020 & \textbf{99.61\%} & 27.18\% \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig2_financial_cost_sensitivity.pdf}
+\caption{Dual financial and operational HITL evaluation on IEEE-CIS: (a) Bahnsen savings advantage of calibrated Bayes thresholding across $C_a \in [\$1, \$25]$ and $\gamma \in \{0, 0.02\}$; (b) VDR and Recall across capped daily analyst budgets (0.5\%--10\%).}
+\label{fig:financial}
+\end{figure*}
+
+\subsection{End-to-End Concurrent Serving Latency and HITL Governance (RQ5)}
+Table~\ref{tab:load} reports exact end-to-end Docker Compose benchmarks ($N=2{,}000$ live requests/endpoint, 20 concurrent keep-alive clients, PostgreSQL~15 + Redis~7, 0.0\% errors across 12,000 requests, matched directly to \texttt{api\_load\_benchmark.json}). On a single Uvicorn worker running synchronous TreeSHAP unconditionally, GIL contention degrades \texttt{/internal/v1/score} p95 latency to 829.92~ms (33.3~TPS) and full transactional writes (\texttt{POST /api/v1/transactions}) to 2,158.19~ms (17.6~TPS). Scaling to four workers with \textbf{Conditional TreeSHAP} and \texttt{nthread=1} reduces \texttt{/score} p95 latency to \textbf{224.92~ms (138.8~TPS, a 4.2$\times$ throughput boost and 15.1\% lower p95 than even the 16-feature 4-worker full-SHAP baseline despite adding two live PostgreSQL Entity-Graph queries per request)} while sustaining \textbf{118.4~TPS (p95 258.41~ms)} on full transactional ingestion.
+
+\begin{table}[t]
+\centering
+\caption{End-to-end Docker Compose concurrent load benchmarks ($N=2{,}000$ requests/endpoint, 20 concurrent clients, PostgreSQL~15 + Redis~7, 0.0\% error rate across all runs).}
+\label{tab:load}
+\scriptsize
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+\textbf{Configuration} & \textbf{Endpoint} & \textbf{p50 (ms)} & \textbf{p95 (ms)} & \textbf{p99 (ms)} & \textbf{TPS} \\
+\midrule
+1w (16-feat, full SHAP) & \texttt{/internal/v1/score} & 584.52 & 829.92 & 983.53 & 33.3 \\
+1w (16-feat, full SHAP) & \texttt{/api/v1/transactions} & 958.45 & 2,158.19 & 2,675.99 & 17.6 \\
+4w (16-feat, full SHAP) & \texttt{/internal/v1/score} & 113.41 & 264.79 & 319.91 & 145.5 \\
+4w (16-feat, full SHAP) & \texttt{/api/v1/transactions} & 134.27 & 207.54 & 249.13 & 143.1 \\
+\textbf{4w (20-feat, Cond. SHAP)} & \texttt{/internal/v1/score} & \textbf{130.32} & \textbf{224.92} & \textbf{339.50} & \textbf{138.8} \\
+\textbf{4w (20-feat, Cond. SHAP)} & \texttt{/api/v1/transactions} & \textbf{160.09} & \textbf{258.41} & \textbf{388.82} & \textbf{118.4} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%% ============================================================================
+\section{Threats to Validity and Limitations}
+\label{sec:threats}
+%% ============================================================================
+
+We document five threats to validity to guide responsible adoption:
+\begin{enumerate}
+    \item \textbf{Synthetic vs. Proprietary Benchmarks:} While IEEE-CIS and ULB reflect real anonymized card payments, PaySim and IBM AML are agent-based financial simulators and Feedzai BAF is generated via a privacy-preserving tabular model calibrated to real bank applications. Live issuer/acquirer telemetry remains essential before production sign-off.
+    \item \textbf{Delayed Chargeback Verification:} Our IEEE-CIS and BAF drift experiments assume monthly label availability. Live card-scheme chargeback delays span 7--45 days \citep{dalpozzolo2018credit}, motivating delayed-feedback Page-Hinkley and semi-supervised calibration extensions.
+    \item \textbf{Entity Proxy Granularity:} Comparing IEEE-CIS (proxy \texttt{addr1:ProductCD}, $-0.0040$) against IBM AML (exact recipient IDs, $+0.2190$) demonstrates that graph feature utility depends heavily on identifier cleanliness and identity resolution.
+    \item \textbf{Legal Constraints on Group-Aware Thresholds:} Although group-calibrated thresholding elevates BAF Predictive Equality from 0.3289 to 0.9468, explicit use of age-conditioned thresholds may face disparate-treatment restrictions in certain jurisdictions; banks should evaluate proxy-free fairness constraints where legally mandated.
+    \item \textbf{Single-Host Concurrent Load Scope:} Our 4-worker Docker benchmarks verify single-host multi-process scaling (138.8~TPS) rather than multi-node Kubernetes autoscaling over sharded PostgreSQL/Flink clusters.
+\end{enumerate}
+
+%% ============================================================================
+\section{Conclusion and Future Work}
+\label{sec:conclusion}
+%% ============================================================================
+
+We presented \textbf{SentinelRisk AI} and \texttt{sentinelrisk-core}, a leakage-audited real-time fraud decision support architecture uniting amortized $O(1)$ Causal Entity-Graph extraction, logit-space Platt calibration, friction-aware Bahnsen Bayes decisioning, group-calibrated fairness governance, supervised Page-Hinkley drift detection, and conditional TreeSHAP serving. Across \textbf{9.72 million transactions spanning five public benchmarks}, our findings establish five actionable principles for financial DSS engineering: (i) strictly causal $O(1)$ entity-graph windows deliver +16.5\% PR-AUC lift from shared devices (IEEE-CIS, $p=0.001$) and +84.2\% lift from true counterparty fan-in rings (IBM AML, $p=0.002$) at 0.33~ms CPU p95; (ii) uncalibrated imbalance remedies (\texttt{scale\_pos\_weight}, SMOTE, undersampling, amount-weighted CS-XGBoost, and hybrid Isolation Forest blending) inflate ECE 55--676$\times$ and drive Bayes decisioning into deep net losses ($-48.68\%$ to $-6.91\%$), whereas unweighted \emph{predict-then-optimize} (\texttt{XGBoost + Platt}) consistently dominates; (iii) calibrated Bayes rules outperform validation-tuned global thresholds by +13.8 to +18.2~pp across cost and customer-friction regimes; (iv) validation group-calibrated thresholds raise BAF age fairness nearly threefold ($0.3289 \to 0.9468$) with minimal recall impact; and (v) supervised Page-Hinkley catches silent chronological drift missed by unlabeled PSI ($<0.008$), while conditional TreeSHAP with four workers sustains 138.8~TPS with 0.0\% errors.
+
+Future work will incorporate multi-hop temporal graph memory under delayed chargeback verification, conformal risk-band guarantees, and distributed Apache Flink state materialization.
+
+\section*{CRediT Authorship Contribution Statement}
+\textbf{Phan Vo Minh Dong:} Conceptualization, Methodology, Software, Validation, Formal analysis, Investigation, Data curation, Writing -- original draft, Writing -- review \& editing, Visualization.
+
+\section*{Declaration of Competing Interest}
+The author declares that there are no known competing financial interests or personal relationships that could have appeared to influence the work reported in this paper.
+
+\section*{Data and Code Availability}
+All five benchmark datasets are publicly accessible via their original repositories (IEEE-CIS, ULB CreditCard, PaySim, Feedzai BAF, and IBM AML). The complete SentinelRisk AI platform, reproducible experiment scripts, JSON result artifacts, and the standalone \texttt{sentinelrisk-core} Python package are openly available under the GNU Affero General Public License v3.0 (\texttt{AGPL-3.0-only}) at \url{https://github.com/minhdong-04/realtime-fraud-risk-ai}, on PyPI (\url{https://pypi.org/project/sentinelrisk-core/}), and archived with a permanent Zenodo Concept DOI (\url{https://doi.org/10.5281/zenodo.24865910}).
+
+\bibliographystyle{elsarticle-harv}
+\bibliography{dss_references}
+
+\end{document}

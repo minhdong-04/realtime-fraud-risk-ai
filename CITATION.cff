@@ -3,12 +3,13 @@ type: software
 title: "SentinelRisk AI: Real-Time Fraud & Transaction Risk Detection Platform"
 message: >-
   If you use SentinelRisk AI, the sentinelrisk-core Python package, or the
-  3.65M-transaction benchmark and experimental notebooks in your research,
+  9.72M-transaction benchmark suite and experimental notebooks in your research,
   please cite all versions via Concept DOI 10.5281/zenodo.24865910 (or the
   specific version DOI shown in the Citation panel). Raw third-party Kaggle
-  datasets (ULB CreditCard, IEEE-CIS, PaySim) are excluded from this archive
-  due to upstream licenses; see README.md, scripts/run_scientific_benchmark.py,
-  and notebooks/01_eda.ipynb through 07_shap.ipynb to reproduce all results
+  datasets (ULB CreditCard, IEEE-CIS, PaySim, Feedzai BAF, IBM AML) are excluded
+  from this archive due to upstream licenses; see README.md,
+  scripts/run_journal_experiments.py, scripts/run_extended_datasets.py, and
+  notebooks/01_eda.ipynb through 07_shap.ipynb to reproduce all results
   (Python 3.12, Next.js 16.5, AGPL-3.0-only License).
 authors:
   - family-names: "Phan"
@@ -43,5 +44,5 @@ abstract: >-
   feedback retraining, Shadow Deployment evaluation, streaming PSI/Page-Hinkley
   concept-drift monitoring, and the standalone sentinelrisk-core Python library
   and `sentinelrisk audit` CLI within a hardened FastAPI + PostgreSQL 15 +
-  Redis 7 + Next.js 16.5 stack—reproducibly benchmarked across 3.65M
-  transactions (ULB CreditCard, IEEE-CIS, PaySim).
+  Redis 7 + Next.js 16.5 stack—reproducibly benchmarked across 9.72M
+  transactions (ULB CreditCard, IEEE-CIS, PaySim, Feedzai BAF, IBM AML).

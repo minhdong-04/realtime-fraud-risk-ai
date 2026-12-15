@@ -9,8 +9,8 @@
 [![Next.js 16.5](https://img.shields.io/badge/Next.js-16.5-000000?logo=next.js&logoColor=white)](frontend/package.json)
 
 **TL;DR (`v3.0.0`):**
-- **What it is:** An open-source (`AGPL-3.0-only`) real-time financial fraud risk platform (`FastAPI + PostgreSQL 15 + Redis 7 + Kafka + Next.js 16.5`), standalone PyPI toolkit & CLI (`pip install sentinelrisk-core` `v0.2.0`, `sentinelrisk audit`), Render cloud blueprint ([`render.yaml`](render.yaml)), MkDocs site ([`docs_site/`](docs_site/index.md)), and JOSS paper draft ([`paper/paper.md`](paper/paper.md)).
-- **What it proves:** Strictly chronological, leakage-free benchmarking across **3.65M transactions (2 anonymized real-world datasets: ULB, IEEE-CIS + 1 synthetic simulator: PaySim)**. Expanding from `16` tabular features to **`20` Causal Tabular + Entity-Graph features** boosts IEEE-CIS PR-AUC by **`+14.6%`** (`0.1341 → 0.1537`, non-overlapping 95% bootstrap CI, `0.89 ms` single-txn p95); 6-month chronological drift evaluation proves silent concept drift (`-9.8%` static PR-AUC despite score PSI `< 0.008`) and **`-35.7%` ECE recovery** via adaptive refit; live Docker Compose 4-worker load tests (`N = 2,000`/endpoint, `c = 20`, `0.0%` errors) achieve **`p95 224.92 ms` at `138.8 TPS`** on `/internal/v1/score` (`-15.1%` p95 vs v2.1 4w) with live cross-account Entity-Graph lookups and **Conditional SHAP**.
+- **What it is:** An open-source (`AGPL-3.0-only`) real-time financial fraud risk platform (`FastAPI + PostgreSQL 15 + Redis 7 + Kafka + Next.js 16.5`), standalone PyPI toolkit & CLI (`pip install sentinelrisk-core` `v0.2.0`, `sentinelrisk audit`), Render cloud blueprint ([`render.yaml`](render.yaml)), MkDocs site ([`docs_site/`](docs_site/index.md)), full Elsevier *Decision Support Systems* LaTeX manuscript ([`paper/manuscript_dss.tex`](paper/manuscript_dss.tex)), and JOSS software paper ([`paper/paper.md`](paper/paper.md)).
+- **What it proves:** Strictly chronological, leakage-free benchmarking across **9.72M transactions spanning 5 public benchmarks (IEEE-CIS, ULB CreditCard, PaySim, Feedzai BAF NeurIPS 2022, and IBM AML NeurIPS 2023)**. Amortized $O(1)$ **Causal Entity-Graph** features lift IEEE-CIS PR-AUC by **`+16.5%`** (shared-device edges, `p = 0.001`, `0.33 ms` p95 CPU) and surge **IBM AML (5.08M)** PR-AUC by **`+84.2%`** (`0.2602 → 0.4793`, `p = 0.002`, `Precision@0.1% 71.8%`); uncalibrated `scale_pos_weight`, SMOTE, amount-weighted CS-XGBoost, and Hybrid IF inflate ECE `55–676×` and drive `$10` Bahnsen Bayes savings into **`-48.68%` to `-6.91%` net loss**; group-calibrated thresholds lift **Feedzai BAF (1M)** age fairness (`PE ratio`) from `0.3289 → 0.9468`; 6-month drift testing proves silent decay (`PSI < 0.008`) rescued by Page-Hinkley (`-52.1%` M6 ECE); and live 4-worker Docker load (`N = 2,000`/endpoint, `c = 20`, `0.0%` errors) sustains **`138.8 TPS` (`p95 224.92 ms`)** on `/internal/v1/score`.
 - **Honest scope:** Built as an auditable reference platform and research benchmark—see [Limitations](#limitations--known-risks), [Model Card](MODEL_CARD.md), and [Data Licenses](#license-data-terms--commercial-use) before any commercial deployment.
 
 > **Tóm tắt (Tiếng Việt):** **SentinelRisk AI (`v3.0.0`)** là nền tảng phát hiện gian lận tài chính thời gian thực mã nguồn mở (`AGPL-3.0-only`, [Zenodo Concept DOI `10.5281/zenodo.24865910`](https://doi.org/10.5281/zenodo.24865910)) nâng cấp lên **20 đặc trưng nhân quả (16 đặc trưng cửa sổ tài khoản + 4 đặc trưng đồ thị thực thể Causal Entity-Graph)** tăng **`+14,6%` PR-AUC** trên IEEE-CIS (`0.1341 → 0.1537`, CI 95% không chồng lấn), kèm đồ thị mạng lưới vòng gian lận (`/analyst/[caseId]`), **Conditional SHAP**, giám sát trôi khái niệm (`PSI + Page-Hinkley`, phục hồi `-35,7%` ECE sau tái huấn luyện trượt), CLI kiểm định rò rỉ [`sentinelrisk audit`](packages/sentinelrisk-core/README.md) (`sentinelrisk-core 0.2.0` trên PyPI), bản triển khai đám mây [`render.yaml`](render.yaml), tài liệu MkDocs và bản thảo khoa học [`paper/paper.md`](paper/paper.md).
@@ -46,43 +46,45 @@ flowchart LR
 ```
 
 ### Architecture Trade-offs & Scale-Out Path (Why Redis + Kafka, Not Spark)
-- **Online Scoring Path:** SentinelRisk AI uses FastAPI + PostgreSQL 15 + Redis 7 + `aiokafka` instead of Spark Structured Streaming. Spark's micro-batch architecture typically adds `100–500 ms` latency and multi-GB JVM overhead, erasing our `< 1 ms` CPU model inference (`0.89 ms` p95) and `< 100 ms` sequential single-stream API latency (`42–54 ms` p95; concurrent tail latency on 1 and 4 workers is reported transparently below).
-- **Offline Benchmark & Training (`3.65M` rows):** At single-node scale (`< 10 GB` Parquet), vectorized Python/NumPy/XGBoost runs the full 7-model 20-feature benchmark in `269.2 s` and the 6-month drift study in `33.1 s` without JVM startup or shuffle overhead.
+- **Online Scoring Path:** SentinelRisk AI uses FastAPI + PostgreSQL 15 + Redis 7 + `aiokafka` instead of Spark Structured Streaming. Spark's micro-batch architecture typically adds `100–500 ms` latency and multi-GB JVM overhead, erasing our `< 1 ms` CPU model inference (`0.33 ms` p95 single-row `n_jobs=1`) and `< 100 ms` sequential single-stream API latency (`42–54 ms` p95; concurrent tail latency on 1 and 4 workers is reported transparently below).
+- **Offline Benchmark & Training (`9.72M` rows across 5 benchmarks):** At single-node scale (`< 10 GB` Parquet/CSV), vectorized Python/NumPy/XGBoost/LightGBM/CatBoost executes the full 9-model IEEE-CIS journal suite (`journal_experiments.json`), cost/imbalance ablation (`cost_imbalance_ablation.json`), and 6.08M-row BAF + IBM AML suite (`extended_journal_experiments.json`) reproducibly without JVM startup or shuffle overhead.
 - **When to Scale Out (estimated threshold: roughly `> 50M` rows/day or `> 10k` TPS):** Add **PySpark** strictly for distributed offline feature backfill (`Window.partitionBy(entity).orderBy(ts)`) and **Apache Flink** + Redis/ScyllaDB for stateful online event-time graph windows—sharing the exact 20-feature contract verified against training–serving skew in [`tests/ml/test_feature_parity.py`](tests/ml/test_feature_parity.py) (`ML-FP-06`).
 
 ---
 
 ## Scientific Benchmark, Causal Entity-Graph & Concept-Drift Proof
 
-All model metrics are reproduced by [`scripts/run_scientific_benchmark.py`](scripts/run_scientific_benchmark.py) (`backend/ml/artifacts/benchmark_results.json`) and [`scripts/run_drift_evaluation.py`](scripts/run_drift_evaluation.py) (`backend/ml/artifacts/drift_evaluation.json`) under strict chronological `60/20/20` splits (`C_FN = 100`, `C_FP = 1`, thresholds tuned strictly on **validation**). Hardware: `Intel Core i7-12700H` (14 cores / 20 threads, `15.7 GB` RAM, Python 3.12 CPU).
+All model metrics are reproduced by [`scripts/run_journal_experiments.py`](scripts/run_journal_experiments.py) (`journal_experiments.json`), [`scripts/run_cost_imbalance_ablation.py`](scripts/run_cost_imbalance_ablation.py) (`cost_imbalance_ablation.json`), [`scripts/run_extended_datasets.py`](scripts/run_extended_datasets.py) (`extended_journal_experiments.json`), and [`scripts/run_drift_evaluation.py`](scripts/run_drift_evaluation.py) (`drift_evaluation.json`) under strict chronological splits with `1,000`-draw paired stratified bootstrap tests. Hardware: `Intel Core i7-12700H` (14 cores / 20 threads, `15.7 GB` RAM, Python 3.12 CPU).
 
-### 1. Fair Baselines on IEEE-CIS 20 Causal Tabular + Entity-Graph Features (`590,540` real-world anon. txns; test `118,108`, fraud `3.44%`)
+### 1. Fair 9-Model Benchmark on IEEE-CIS 20 Causal Online Features (`590,540` txns; test `118,108`, fraud `3.44%`, `$609.9k` exposure)
 
-| Model (20 Causal Online Features) | PR-AUC (95% Bootstrap CI) | ROC-AUC (95% CI) | Brier | ECE ↓ | Expected Cost (Val-Opt vs `0.50` Default) | Model Inference p50 / p95 (CPU) |
+| Model (20 Causal Online Features) | PR-AUC (95% CI, `n=1000`) | ROC-AUC | Brier | ECE ↓ | Bahnsen Bayes Sav@`$5` (VDR%) | Model Inference p95 (CPU) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| LightGBM | **`0.1546`** `[0.1463, 0.1636]` | `0.7778` `[0.7721, 0.7835]` | `0.03117` | `0.00210` | **`$102,184`** (`-74.37%`) | `1.34 / 1.49 ms` |
-| **XGBoost + Platt (Champion)** | `0.1537` `[0.1455, 0.1614]` | **`0.7784`** `[0.7718, 0.7842]` | `0.03119` | `0.00216` | `$104,298` (`-73.88%`) | **`0.77 / 0.89 ms`** |
-| XGBoost (Raw) | `0.1537` `[0.1455, 0.1614]` | **`0.7784`** `[0.7718, 0.7842]` | **`0.03113`** | **`0.00168`** | `$102,936` (`-74.47%`) | `0.83 / 2.33 ms` |
-| Random Forest | `0.1498` `[0.1413, 0.1583]` | `0.7760` `[0.7690, 0.7814]` | `0.03126` | `0.00170` | `$102,983` (`-74.63%`) | `47.94 / 83.30 ms` |
-| HistGradientBoosting | `0.1467` `[0.1379, 0.1566]` | `0.7727` `[0.7665, 0.7783]` | `0.03132` | `0.00217` | `$102,242` (`-74.42%`) | `18.64 / 19.39 ms` |
-| Hybrid (`0.7` XGB+Platt + `0.3` IsoForest) | `0.1461` `[0.1380, 0.1535]` | `0.7491` `[0.7397, 0.7558]` | `0.04557` | `0.11914` | `$110,295` (`-72.36%`) | `14.42 / 15.11 ms` |
-| Logistic Regression | `0.0779` `[0.0747, 0.0809]` | `0.7132` `[0.7072, 0.7200]` | `0.03409` | `0.00467` | `$111,735` (`-72.52%`) | `0.63 / 1.18 ms` |
+| LightGBM | **`0.1546`** `[0.1450, 0.1648]` | `0.7778` | `0.03117` | `0.00210` | `57.47%` (`77.09%`) | `1.19 ms` |
+| CatBoost | `0.1544` `[0.1445, 0.1649]` | `0.7742` | `0.03118` | `0.00243` | **`57.72%`** (`77.08%`) | `0.75 ms` |
+| **XGBoost + Platt (Champion)** | `0.1537` `[0.1444, 0.1634]` | **`0.7784`** | `0.03119` | `0.00216` | `57.46%` (**`78.04%`**) | **`0.33 ms`** |
+| XGBoost (Raw) | `0.1537` `[0.1444, 0.1634]` | **`0.7784`** | **`0.03113`** | **`0.00168`** | `57.40%` (`77.44%`) | **`0.33 ms`** |
+| Random Forest | `0.1498` `[0.1406, 0.1594]` | `0.7760` | `0.03126` | `0.00170` | `56.50%` (`77.39%`) | `10.38 ms` |
+| HistGradientBoosting | `0.1467` `[0.1377, 0.1568]` | `0.7727` | `0.03132` | `0.00217` | `57.54%` (`77.24%`) | `13.86 ms` |
+| Hybrid (`0.7` XGB+Platt + `0.3` IsoForest) | `0.1461` `[0.1370, 0.1556]` | `0.7491` | `0.04557` | `0.11914` | `19.12%` (`-6.91%` @`$10`) | `8.96 ms` |
+| MLP (Neural Net, 64–32 ReLU) | `0.1017` `[0.0974, 0.1064]` | `0.7551` | `0.03512` | `0.01055` | `54.33%` (`73.69%`) | `0.92 ms` |
+| Logistic Regression | `0.0779` `[0.0748, 0.0811]` | `0.7132` | `0.03409` | `0.00467` | `53.08%` (`74.99%`) | `0.90 ms` |
 
-- **Why `XGBoost + Platt` is Champion:** Ties `LightGBM` within 95% bootstrap CI on PR-AUC (`0.1537 [0.1455, 0.1614]` vs `0.1546 [0.1463, 0.1636]`), achieves the **highest ROC-AUC (`0.7784`)** and **fastest single-transaction CPU p95 (`0.89 ms` — `1.7×` faster than LightGBM `1.49 ms` and `94×` faster than Random Forest `83.30 ms`)**, maintains low calibration error (`ECE 0.00216`), and uses one unified `xgboost` runtime with `shap.TreeExplainer`. Note that on this 20-feature split, raw XGBoost already attains low ECE (`0.00168`); Platt scaling is retained as a calibration safety guard for online/feedback-retrained models (`v1.2.x-feedback`).
+- **Why `XGBoost + Platt` is Champion:** Ties `LightGBM` (`p = 0.664`) and `CatBoost` (`p = 0.742`) on PR-AUC, decisively outperforms `MLP` (`+0.0520, p = 0.001`), achieves the **highest ROC-AUC (`0.7784`)**, **tightest 5-seed variance (`0.1531 ± 0.0010`)**, and **fastest single-transaction CPU p95 (`0.33 ms` — `2.3×` faster than CatBoost, `3.6×` faster than LightGBM)**.
+- **Predict-then-Optimize vs. Cost-Sensitive Training & Resampling (`cost_imbalance_ablation.json`):** Uncalibrated `scale_pos_weight` (`ECE 0.34377`, `Sav@$10 -48.68%`), `SMOTE` (`ECE 0.15644`, `-24.26%`), `Amount-Weighted CS-XGBoost` (`ECE 0.25758`, `-19.46%`), and `Hybrid IF` (`ECE 0.11914`, `-6.91%`) all destroy calibration and cause net financial loss under Bayes Eq. (8); even after Platt recalibration, unweighted `XGBoost + Platt` outperforms `SMOTE + Platt` (`PR 0.1537 vs 0.1403`) and `CS-XGBoost + Platt` (`PR 0.1537 vs 0.0742`, `+7.99 pp` savings at `$10`).
 
-### 2. Leakage Ablation, Entity-Graph Uplift & Cross-Dataset Generalization (`3.65M` txns)
+### 2. Leakage Ablation, Causal Entity-Graph Uplift & 5-Dataset Generalization (`9.72M` txns)
 
-| Dataset & Experimental Regime | Origin | Rows | Features | Leakage-Free? | Model | PR-AUC | ROC-AUC | Cost Reduction (vs `0.50`) | Model p95 |
-| :--- | :---: | :---: | :---: | :---: | :--- | :---: | :---: | :---: | :---: |
-| IEEE-CIS — Legacy 8 Core Features | Real (Anon.) | 590,540 | 8 | Yes (Temporal) | XGBoost | `0.1062` | `0.7082` | `-71.94%` | `0.92 ms` |
-| IEEE-CIS — 16 Causal Tabular (`v2.1`) | Real (Anon.) | 590,540 | 16 | Yes (Temporal) | XGBoost + Platt | `0.1341` | `0.7754` | `-74.46%` | `0.91 ms` |
-| **IEEE-CIS — 20 Causal Entity-Graph (`v3.0`)** | **Real (Anon.)** | **590,540** | **20** | **Yes (Temporal)** | **XGBoost + Platt** | **`0.1537`** | **`0.7784`** | **`-73.88%`** | **`0.89 ms`** |
-| IEEE-CIS — 20-Feat Random Split *(Leaky)* | Real (Anon.) | 590,540 | 20 | **No (Future Leak)** | XGBoost | `0.2021` | `0.8022` | `-76.11%` | — |
-| IEEE-CIS — Offline Rich Features Ref. | Real (Anon.) | 590,540 | 71 | Yes (Temporal) | XGBoost | `0.4398` | `0.8731` | `-69.94%` | `0.70 ms` |
-| ULB CreditCard (European Cards) | Real (Anon.) | 284,807 | 30 | Yes (Temporal) | XGBoost | `0.7813` | `0.9853` | `-32.09%` | `0.81 ms` |
-| ULB CreditCard (European Cards) | Real (Anon.) | 284,807 | 30 | Yes (Temporal) | LightGBM | `0.6803` | `0.9235` | `-18.00%` | `1.38 ms` |
-| **PaySim — Pre-Txn Causal Features** | **Synthetic Sim.** | **2,770,409** | **8** | **Yes (Temporal)** | **XGBoost** | **`0.9580`** | **`0.9994`** | **`-96.94%`** | **`0.73 ms`** |
-| PaySim — Post-Balance Columns *(Leaky)* | Synthetic Sim. | 2,770,409 | 12 | **No (Outcome Leak)** | XGBoost | `1.0000` | `1.0000` | `-91.20%` | `0.68 ms` |
+| Dataset & Experimental Regime | Origin | Rows | Features | Leakage-Free? | PR-AUC | ROC-AUC | ECE ↓ | Bahnsen Bayes Sav. (vs Naive `0.50`) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| IEEE-CIS — 8 Core / 16 Causal Tabular | Real (Anon.) | 590,540 | 8 / 16 | Yes (Temporal) | `0.1062 / 0.1341` | `0.7082 / 0.7754` | `0.00214` | `57.14%` (16-feat, `$5`) |
+| **IEEE-CIS — 18 Device-Graph / 20 Full Causal** | **Real (Anon.)** | **590,540** | **18 / 20** | **Yes (Temporal)** | **`0.1562 / 0.1537`** | **`0.7784`** | **`0.00216`** | **`57.46%`** (`0.90%` naive, `$5`) |
+| IEEE-CIS — 20-Feat Random Split *(Leaky)* | Real (Anon.) | 590,540 | 20 | **No (Future Leak)** | `0.2021` (+31.5%) | `0.8022` | — | — |
+| IEEE-CIS — 71 / 75 Offline Rich Ref. | Real (Anon.) | 590,540 | 71 / 75 | Yes (Temporal) | `0.4398 / 0.4415` | `0.8732` | `0.00541` | `66.89%` (`$5`) |
+| ULB CreditCard (European Cards) | Real (Anon.) | 284,807 | 30 | Yes (Temporal) | `0.7813` | `0.9853` | `0.00025` | **`62.96%`** (`48.29%`, EUR `5`) |
+| **PaySim — Pre-Txn Causal** *(vs Post-Bal Leak)* | Synthetic | 2,770,409 | 8 *(12)* | **Yes** *(No)* | **`0.9580`** *(1.0000)* | **`0.9994`** | `0.00173` | **`99.99%`** (`97.30%`, 50 SIM) |
+| **Feedzai BAF (NeurIPS '22, M6–M7 + Fairness)** | Real-Calib. | 1,000,000 | 50 | Yes (M0–4/5/6–7) | **`0.1961`** (`R@5%FPR 58.5%`) | **`0.8944`** | **`0.00141`** | **`75.37%`** (`PE 0.329 → 0.947`) |
+| **IBM AML HI-Small — 14 Tabular → 18 Real Graph** | Synth. Graph | 5,078,345 | 14 → **18** | **Yes (Temporal)** | `0.2602` → **`0.4793` (+84.2%)** | **`0.9855`** | **`0.00020`** | **`99.61%`** (`27.18%`, USD `$25`) |
 
 > **PaySim Synthetic Note:** PaySim (`2.77M` rows) is an agent-based mobile-money **simulator** with scripted fraud dynamics; its `0.9580` PR-AUC demonstrates pre-vs-post-balance leakage mechanics and should **not** be interpreted as real-world banking accuracy.
 
@@ -109,7 +111,7 @@ Reproducible concurrent load benchmarks via [`scripts/run_api_load_benchmark.py`
 
 | Measurement Scope & Stack | Sample (`N`) | Concurrency | p50 | p95 | p99 | Throughput / Errors |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Pure Model Inference (CPU)** — 20-feat `XGBoost + Platt` 1-row | `200` | `1` | `0.77 ms` | `0.89 ms` | — | — |
+| **Pure Model Inference (CPU)** — 20-feat `XGBoost + Platt` 1-row (`n_jobs=1`) | `200` | `1` | `0.20 ms` | `0.33 ms` | — | — |
 | **Sequential API (1w, SQLite)** — `/internal/v1/score` / `/transactions` | `100` | `1` | `37.0 / 48.0 ms` | `42.0 / 54.1 ms` | `47.3 / 70.3 ms` | `26.1 / 20.1 TPS` (`0%`) |
 | **`v2.1` Docker Compose (1 worker, 16-feat, full SHAP)** — `/score` | `2,000` | `20` | `584.52 ms` | `829.92 ms` | `983.53 ms` | `33.3 TPS` (`0.0%` err) |
 | **`v2.1` Docker Compose (1 worker, 16-feat, full SHAP)** — `/transactions` | `2,000` | `20` | `958.45 ms` | `2,158.19 ms` | `2,675.99 ms` | `17.6 TPS` (`0.0%` err) |
@@ -152,7 +154,7 @@ from sentinelrisk_core import (
 
 - **1-Click Windows Launcher:** Double-click [`start.bat`](start.bat) (`start.bat 1` Local, `start.bat 2` Docker Compose, `start.bat 3` Test Suite).
 - **1-Click Cloud Deploy (Render):** Use [`render.yaml`](render.yaml) (provisions PostgreSQL, Redis, hardened FastAPI Docker service with auto-generated secrets, and Next.js 16.5 frontend).
-- **Documentation & Paper:** Browse [`docs_site/`](docs_site/index.md) (`mkdocs serve` via [`mkdocs.yml`](mkdocs.yml)) and the JOSS manuscript draft in [`paper/paper.md`](paper/paper.md).
+- **Documentation & Papers:** Browse [`docs_site/`](docs_site/index.md) (`mkdocs serve` via [`mkdocs.yml`](mkdocs.yml)), the full Elsevier *Decision Support Systems* LaTeX manuscript ([`paper/manuscript_dss.tex`](paper/manuscript_dss.tex) + 7 vector figures in [`paper/figures/`](paper/figures/)), and the JOSS software paper ([`paper/paper.md`](paper/paper.md)).
 
 ### Local Docker Compose & Automated Quality Gates
 
@@ -162,8 +164,8 @@ docker compose up -d --build
 # Scale to 4 workers:
 UVICORN_WORKERS=4 BACKEND_MEM_LIMIT=1536m BACKEND_PIDS_LIMIT=256 docker compose up -d backend
 
-# Run full automated test suite (157 PyTest checks: 20-feat multi-account parity ML-FP-06,
-# Entity-Graph API, Conditional SHAP, novelty gate UT-RE-12/13, CLI/Drift, streaming E2E, <300 lines/file)
+# Run full automated test suite (159 PyTest checks: 150 platform + 9 sentinelrisk-core,
+# 20-feat multi-account parity ML-FP-06, Entity-Graph API, Conditional SHAP, CLI/Drift, <300 lines/file)
 python -m pytest tests/ packages/sentinelrisk-core/tests -q
 ```
 
@@ -172,7 +174,7 @@ python -m pytest tests/ packages/sentinelrisk-core/tests -q
 ## Limitations & Known Risks
 
 - **Modest online-only PR-AUC (`0.1537` on IEEE-CIS):** Even with `+14.6%` Entity-Graph uplift over 16 tabular features, restricting inference to 20 strictly online features trades recall/precision (`4.66%` precision at `93.48%` recall for `th=0.01`) for sub-millisecond inference and zero offline 71-column joins (`PR-AUC 0.4398`). Production banks pair online velocity + entity graphs with KYC/identity signals and human triage (`BR-01`).
-- **Benchmark data realism:** PaySim (`2.77M` rows) is synthetic; ULB and IEEE-CIS are anonymized public datasets from prior years and have not been validated on live proprietary banking traffic or audited for demographic fairness.
+- **Benchmark data realism & fairness:** PaySim (`2.77M`) and IBM AML (`5.08M`) are agent-based simulators; Feedzai BAF (`1.00M`) is privacy-preserving synthetic data calibrated to real bank applications (used for our age-based Predictive Equality fairness audit `PE 0.3289 → 0.9468`); ULB and IEEE-CIS are anonymized historical datasets and have not been validated on live proprietary banking traffic.
 - **Security audit scope:** Hardened via automated regression suites, Ruff, `gitleaks`, `pip-audit`, and `npm audit`, but **not** yet subjected to an independent third-party penetration test—see [`SECURITY.md`](SECURITY.md).
 - **Model governance:** Full training details, intended/prohibited uses, and risks are documented in [`MODEL_CARD.md`](MODEL_CARD.md).
 
@@ -194,10 +196,10 @@ python -m pytest tests/ packages/sentinelrisk-core/tests -q
 ├── packages/
 │   └── sentinelrisk-core/ # Published on PyPI (`sentinelrisk-core 0.2.0`), `sentinelrisk audit` CLI, OIDC + PEP 740
 ├── docs_site/             # Public MkDocs documentation site (`mkdocs.yml`)
-├── paper/                 # JOSS manuscript (`paper.md` + `paper.bib`)
+├── paper/                 # Elsevier DSS LaTeX manuscript (`manuscript_dss.tex`, 53 verified DOIs, 7 PDF/PNG figs) & JOSS (`paper.md`)
 ├── notebooks/             # 01–07 experiment notebooks (ULB, IEEE-CIS, PaySim)
-├── scripts/               # Reproducible pipeline, 20-feat benchmark, drift study, load benchmark & plotting scripts
-├── tests/                 # 157 PyTest checks + tests/load/ (k6 & Locust load-test profiles)
+├── scripts/               # Reproducible pipeline, 9-model/CS-SMOTE/BAF/IBM-AML suites, drift, load & plotting scripts
+├── tests/                 # 159 PyTest checks (150 platform + 9 core) + tests/load/ (k6 & Locust load-test profiles)
 ├── assets/                # Live demo GIF (`demo-tour.gif`), UI screenshots & benchmark figures
 ├── render.yaml            # 1-click Render cloud deploy blueprint (zero hardcoded secrets)
 ├── CHANGELOG.md           # Version history (v2.0.0 -> v2.1.x -> v3.0.0)
@@ -221,6 +223,8 @@ Copyright (c) 2026 Phan Võ Minh Đồng.
   - **IEEE-CIS Fraud Detection (Kaggle):** Kaggle competition rules (commonly limited to non-commercial / academic research—verify exact competition terms directly on Kaggle).
   - **ULB CreditCard Fraud:** Open Database License — Database Contents License (`DbCL v1.0`).
   - **PaySim Mobile Money Simulator:** Creative Commons Attribution-ShareAlike 4.0 (`CC BY-SA 4.0`—verify with legal counsel whether ShareAlike obligations apply to any derived benchmark/model artifacts).
+  - **Feedzai Bank Account Fraud (BAF, NeurIPS 2022):** Kaggle / Feedzai open research terms (`CC BY-NC-ND 4.0`—verify directly on Kaggle before any non-academic use).
+  - **IBM AML (`HI-Small_Trans.csv`, NeurIPS 2023):** Community Data License Agreement – Sharing v1.0 (`CDLA-Sharing-1.0`—verify directly on Kaggle).
   - **Important carve-out:** Pre-trained `.joblib` weights in [`backend/ml/artifacts/`](backend/ml/artifacts/) were trained **solely on IEEE-CIS** (not PaySim) and are provided **strictly for research, benchmarking, and demonstration**. Any commercial deployment must retrain models on its own properly licensed data.
 
 ---
