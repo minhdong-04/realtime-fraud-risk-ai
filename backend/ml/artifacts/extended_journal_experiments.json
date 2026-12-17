@@ -250,7 +250,15 @@
       "realized_fpr_pct": 6.09,
       "fpr_age_ge50_pct": 6.37,
       "fpr_age_lt50_pct": 6.03,
-      "predictive_equality_ratio": 0.9468
+      "predictive_equality_ratio": 0.9468,
+      "bahnsen_c10_realized": {
+        "baseline_fraud_loss": 2316970.0,
+        "realized_cost": 889450.0,
+        "savings_pct": 61.61,
+        "vdr_pct": 67.62,
+        "alert_rate_pct": 6.79,
+        "recall_pct": 56.12
+      }
     },
     "paired_xgb_vs_mlp": {
       "delta_pr_auc": 0.0434,
@@ -314,7 +322,15 @@
         "static_ece": 0.00207,
         "adaptive_ece": 0.00294
       }
-    ]
+    ],
+    "global_5pct_fpr_bahnsen_c10": {
+      "baseline_fraud_loss": 2316970.0,
+      "realized_cost": 821340.0,
+      "savings_pct": 64.55,
+      "vdr_pct": 70.61,
+      "alert_rate_pct": 6.84,
+      "recall_pct": 58.48
+    }
   },
   "ibm_aml_hi_small": {
     "dataset": "IBM AML HI-Small (NeurIPS 2023)",
@@ -527,6 +543,13 @@
         0.0079
       ],
       "p_value_roc": 0.002
+    },
+    "usd_test_fraud_stats": {
+      "usd_test_rows": 378885,
+      "usd_fraud_count": 672,
+      "mean_illicit_usd": 297189.16,
+      "median_illicit_usd": 7305.15,
+      "total_illicit_usd": 199711114.8
     }
   }
 }

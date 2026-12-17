@@ -131,14 +131,15 @@ def evaluate_baf_neurips2022(baf_csv: Path) -> dict[str, Any]:
     pred_mit = np.where(prot_te, te_pl >= th_old, te_pl >= th_yng).astype(np.int32)
     fpr_old_m = float(pred_mit[(y_te == 0) & prot_te].mean())
     fpr_yng_m = float(pred_mit[(y_te == 0) & (~prot_te)].mean())
+    th_glob = float(np.quantile(va_pl[y_va == 0], 0.95))
+    fin_glob_5fpr = evaluate_predictions_financial(y_te, (te_pl >= th_glob).astype(np.int32), amt_te, c_admin=10.0)
     mitigated_fairness = {
-        "threshold_age_ge50": round(th_old, 5),
-        "threshold_age_lt50": round(th_yng, 5),
+        "threshold_age_ge50": round(th_old, 5), "threshold_age_lt50": round(th_yng, 5),
         "recall_at_5pct_fpr": round(float(pred_mit[y_te == 1].mean()) * 100.0, 2),
         "realized_fpr_pct": round(float(pred_mit[y_te == 0].mean()) * 100.0, 2),
-        "fpr_age_ge50_pct": round(fpr_old_m * 100.0, 2),
-        "fpr_age_lt50_pct": round(fpr_yng_m * 100.0, 2),
+        "fpr_age_ge50_pct": round(fpr_old_m * 100.0, 2), "fpr_age_lt50_pct": round(fpr_yng_m * 100.0, 2),
         "predictive_equality_ratio": round(min(fpr_old_m, fpr_yng_m) / max(fpr_old_m, fpr_yng_m, 1e-9), 4),
+        "bahnsen_c10_realized": evaluate_predictions_financial(y_te, pred_mit, amt_te, c_admin=10.0),
     }
 
     rng = np.random.default_rng(42)
@@ -192,7 +193,7 @@ def evaluate_baf_neurips2022(baf_csv: Path) -> dict[str, Any]:
         "test_fraud_rate_pct": round(float(y_te.mean()) * 100.0, 3),
         "num_encoded_features": int(X_tr.shape[1]),
         "elapsed_sec": round(time.time() - t0, 1),
-        "models": rows,
+        "models": rows, "global_5pct_fpr_bahnsen_c10": fin_glob_5fpr,
         "group_calibrated_fairness_xgb_platt": mitigated_fairness,
         "paired_xgb_vs_mlp": paired_bootstrap_test(y_te, te_pl, te_scores["MLP (Neural Net)"], n_boot=500),
         "paired_xgb_vs_hybrid": paired_bootstrap_test(y_te, te_pl, te_hyb, n_boot=500),
@@ -254,11 +255,17 @@ def evaluate_ibm_aml_real_graph(aml_csv: Path) -> dict[str, Any]:
         y_te, scores["18 Tabular + Real Counterparty Entity-Graph"][1],
         scores["14 Causal Tabular Only"][1], n_boot=500,
     )
+    usd_pos = amt_te[usd_te & (y_te == 1)]
     return {
         "dataset": "IBM AML HI-Small (NeurIPS 2023)", "total_rows": n,
         "train_rows": i1, "val_rows": i2 - i1, "test_rows": n - i2,
         "test_fraud_rate_pct": round(float(y_te.mean()) * 100.0, 4),
         "elapsed_sec": round(time.time() - t0, 1),
+        "usd_test_fraud_stats": {
+            "usd_test_rows": int(usd_te.sum()), "usd_fraud_count": int(len(usd_pos)),
+            "mean_illicit_usd": round(float(usd_pos.mean()), 2), "median_illicit_usd": round(float(np.median(usd_pos)), 2),
+            "total_illicit_usd": round(float(usd_pos.sum()), 2),
+        },
         "ablations": rows,
         "hybrid_if_collapse": {**hyb_m, "usd_bahnsen_c25_bayes": hyb_usd},
         "paired_graph_vs_tabular": sig,

@@ -245,11 +245,11 @@ def plot_fig4_concept_drift(drift: dict[str, Any]) -> None:
     x = np.arange(len(months))
 
     ax1.plot(x, [r["pr_auc"] for r in static], "--o", color=C_VERMILION, lw=2.2, markersize=6, label="Static Champion (Trained M1–M3)")
-    ax1.plot(x, [r["pr_auc"] for r in adapt], "-s", color=C_BLUE, lw=2.3, markersize=6, label="Page-Hinkley Adaptive Refit")
+    ax1.plot(x, [r["pr_auc"] for r in adapt], "-s", color=C_BLUE, lw=2.3, markersize=6, label="PH-Triggered / Monthly Refit")
     for xi, rs, ra in zip(x, static, adapt):
         ax1.text(xi, rs["pr_auc"] - 0.0022, f"{rs['pr_auc']:.4f}", ha="center", va="top", fontsize=8.2, color=C_VERMILION)
         ax1.text(xi, ra["pr_auc"] + 0.0018, f"{ra['pr_auc']:.4f}", ha="center", va="bottom", fontsize=8.2, fontweight="bold", color=C_BLUE)
-    ax1.annotate("PH alarm\ntriggers refit", xy=(0, 0.1702), xytext=(0.45, 0.1745), arrowprops={"arrowstyle": "->", "color": C_TEAL, "lw": 1.2}, fontsize=8.2, fontweight="bold", color=C_TEAL)
+    ax1.annotate("PH alarms (M4 & M5)\ntrigger M5 & M6 refits", xy=(0, 0.1702), xytext=(0.45, 0.1740), arrowprops={"arrowstyle": "->", "color": C_TEAL, "lw": 1.2}, fontsize=7.9, fontweight="bold", color=C_TEAL)
     ax1.set_xticks(x)
     ax1.set_xticklabels(months)
     ax1.set_ylabel("Monthly PR-AUC")
